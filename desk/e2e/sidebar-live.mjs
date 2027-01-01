@@ -1,0 +1,91 @@
+// Driven by sidebar.e2e.ts on an isolated desk, with no page data substituted.
+import assert from 'node:assert/strict';
+export default async ({ go, js, shot, nap, send }) => {
+  const wait = async (condition, what) => {
+    for (let i = 0; i < 80; i++) { if (await js(condition)) return; await nap(200); }
+    throw new Error('Timed out waiting for ' + what);
+  };
+  const press = async k => {
+    const button = `document.querySelector('[data-k="${k}"]')`;
+    await wait(button + ' != null', k);
+    await js(button + '.click()'); await nap(350);
+  };
+  const rows = '#side [data-thread]';
+  const size = (width,height) => send('Emulation.setDeviceMetricsOverride',{width,height,deviceScaleFactor:1,mobile:false});
+  await size(1190,1050);
+  await send('Page.addScriptToEvaluateOnNewDocument',{source:`localStorage.setItem('bakery.settings.v1',JSON.stringify({win:'glass',text:'plain',sound:false,time:'night'}));
+    localStorage.setItem('bakery.layout.v1',JSON.stringify({wins:{space:{x:280,y:148,w:630,h:450,state:'closed'}}}))`});
+  await go(process.env.DESK);
+  await wait(`document.querySelectorAll('${rows}').length === 10`, '10 chats beside Baker');
+  assert.ok(await js(`document.querySelector('#side .bk-row')?.offsetWidth > 0`));
+  assert.deepEqual(await js(`[...document.querySelectorAll('#side .kids .nm')].map(e => e.textContent).sort()`), ['12 done','2 done','2 done','4 done']);
+  assert.equal(await js(`document.querySelectorAll('#side [data-project]').length`),7);
+  await js(`for (const b of document.querySelectorAll('.win:not([hidden]) [aria-label^="Minimize "]')) b.click();
+    [...document.querySelectorAll('${rows}')].find(b => b.querySelector('.nm').textContent === 'Port map').click()`);
+  await wait(`!!document.querySelector('.apane')`,'chat pane');
+  await wait(`[...document.querySelectorAll('.apane')].some(p => p.offsetWidth && p.textContent.includes('rye-toast-look'))`, 'answer from git');
+  await nap(800);
+  await shot('sidebar-3',{x:0,y:0,width:930,height:1014});
+  const keys = await js(`[...document.querySelectorAll('#side .kids button')].map(b => b.dataset.k)`);
+  for (const k of keys) await press(k);
+  assert.equal(await js(`new Set([...document.querySelectorAll('${rows}')].map(b => b.dataset.thread)).size`),30);
+  assert.equal(await js(`document.querySelectorAll('#side [data-machine="laptop"] .below .at').length`),10);
+  for (const k of keys) await press(k);
+  await press('do-rye-toast');
+  await press('m-sidebar');
+  await wait(`!document.querySelector('#side [data-project="rye-toast"]')`, 'removed lead project');
+  await press('m-undo-sidebar');
+  await wait(`document.querySelectorAll('${rows}').length === 10`, 'lead chats restored');
+  const state = `(await (await fetch('/live/state')).json())`;
+  const saved = (id, yes) => wait(`(async () => (${state}.sidebar.home['${id}'] === '${id}') === ${yes})()`, `${id} ${yes ? 'on' : 'off'} the saved list`);
+  const drawn = (id, yes) => wait(`!!document.querySelector('#side [data-project="${id}"]') === ${yes}`, `${id} ${yes ? 'drawn' : 'not drawn'}`);
+  const projects = () => js(`(async () => ${state}.projects.map(p => [p.id, p.path]).sort())()`);
+  const label = text => wait(`document.querySelector('.k-menu [data-k="m-sidebar"]')?.textContent.includes('${text}')`, text);
+  const noOther = () => wait(`!document.querySelector('[data-k="fd-other:laptop"]')`,'nothing under Other');
+  const all = await projects();
+  // An empty project: Remove takes it out of sight, not into Other. The menu stays where it is, and its Undo brings the project back.
+  await press('fd-n:laptop');
+  const left = () => js(`Math.round(document.querySelector('.k-menu').getBoundingClientRect().left)`);
+  await press('do-draft-0');
+  const stood = await left();
+  await label('Remove from sidebar');
+  await press('m-sidebar');
+  await saved('draft-0',false);
+  await drawn('draft-0',false);
+  await noOther();
+  assert.equal(await left(),stood,'the menu did not move');
+  await press('m-undo-sidebar');
+  await saved('draft-0',true);
+  await drawn('draft-0',true);
+  // The same for the one that is open now. Later New, with its folder, brings back that project and makes no second one.
+  await press('pj-draft-0');
+  await press('do-draft-0');
+  await press('m-sidebar');
+  await saved('draft-0',false);
+  await drawn('draft-0',false);
+  await noOther();
+  assert.deepEqual(await projects(),all,'Paseo still has it');
+  await press('new');
+  await press('new-project');
+  const folder = all.find(([id]) => id === 'draft-0')[1];
+  await js(`{ const f = document.querySelector('[data-k="pk-path"]'); f.value = ${JSON.stringify(folder)}; f.dispatchEvent(new Event('input')); }`);
+  await press('pk-go');
+  await saved('draft-0',true);
+  await drawn('draft-0',true);
+  assert.deepEqual(await projects(),all,'the same project, and no second one');
+  // One with a chat goes to Other, and Make project there puts it back on the list.
+  await press('do-lighthouse');
+  await press('m-sidebar');
+  await saved('lighthouse',false);
+  await drawn('lighthouse',false);
+  await press('fd-other:laptop');
+  await drawn('lighthouse',true);
+  await press('do-lighthouse');
+  await label('Make project');
+  await press('m-sidebar');
+  await saved('lighthouse',true);
+  await noOther();
+  await drawn('lighthouse',true);
+  assert.deepEqual(await projects(),all);
+  console.log('Browser: 11 rows, 20 children, Remove and Undo, New on the same folder, Make project OK');
+};

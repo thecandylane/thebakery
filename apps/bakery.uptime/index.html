@@ -1,0 +1,188 @@
+<style>
+  html { color-scheme: dark; background: #0A1234; color: #D4EEFF; font-variant-numeric: tabular-nums }
+  body { overflow: auto; padding: 8px 12px 14px }
+  p { margin: 4px 0 } .sub { color: #B8C9E0 } .warn { color: #FF8A8A } .btn:disabled { opacity: .5; cursor: default }
+  .site { padding: 10px 0; border-bottom: 1px solid rgba(184, 201, 224, .25) }
+  .line { display: flex; flex-wrap: wrap; gap: 2px 12px; align-items: center }
+  .grow { flex: 1; min-width: 0; overflow-wrap: anywhere }
+  input { flex: 1; min-width: 80px; padding: 2px 6px; color: var(--white); background: none; border: 1px solid transparent; text-overflow: ellipsis }
+  input:hover, input:focus { border-color: #B8C9E0 }
+  .link { padding: 4px 0; color: #B8C9E0; background: none; border: 0; text-decoration: underline; cursor: pointer }
+
+  /* A state is a word and a shape, never a colour alone. */
+  .state { white-space: nowrap } .state i { display: inline-block; width: 10px; height: 10px; margin-right: 8px }
+  .up i { background: var(--lgreen) } .down i { background: var(--lred); transform: rotate(45deg) } .unsure i { border: 2px solid var(--yellow) }
+
+  /* 24 hours in half hours. Full and green: up. Low and red: down. Half and yellow: not sure. A dot: not checked. */
+  .day { display: flex; align-items: flex-end; gap: 1px; height: 24px; margin: 8px 0 2px }
+  .day i { flex: 1; height: 2px; background: #56648C } .day .up { height: 24px; background: var(--lgreen) } .day .unsure { height: 15px; background: var(--yellow) } .day .down { height: 8px; background: var(--lred) }
+</style>
+<main id="app"></main>
+<script>
+  // Two pages in one: the window, and the tile on the desk (widgets in bakery-app.json). `bakery.window` says which one this is.
+  const SITES = { one: 'Address 1', two: 'Address 2', three: 'Address 3', four: 'Address 4' };
+  const MINUTE = 60_000, EVERY = 5 * MINUTE, DAY = 24 * 60 * MINUTE, SLOW = 45_000;
+  const STATES = { up: 'Up', down: 'Down', unsure: 'Not sure' };
+
+  const app = document.getElementById('app');
+  const make = (tag, cls, ...inside) => { const n = document.createElement(tag); if (cls) n.className = cls; n.append(...inside.filter((x) => x !== '' && x != null)); return n; };
+  const two = (n) => String(n).padStart(2, '0');
+  const clock = (at) => { const d = new Date(at); return `${two(d.getHours())}:${two(d.getMinutes())}`; };
+
+  let names = {};       // what the owner calls each address
+  let logs = {};        // for each address the checks of the last 24 hours: { at, state, ms, why }
+  let set = {};         // for each address: 'yes', 'none' (nothing typed yet) or 'off' (the right is off). Empty until it was asked
+  let checking = false, keeps = true, sure = '';   // keeps: may it store. sure: whose history the next press clears
+
+  // ---- one check
+  // The desk makes the call and never tells us the address. What comes back is a result, or null when nothing was learned about the address.
+  async function look(site) {
+    const at = Date.now();
+    const call = (method) => bakery.fetch({ at: site, method });
+    try {
+      let answer = await call('HEAD');                         // only asks how it is, without the page itself
+      let ms = Date.now() - at;
+      if (answer.status >= 400) { const again = Date.now(); answer = await call('GET'); ms = Date.now() - again; }   // some servers do not know HEAD
+      set[site] = 'yes';
+      if (Date.now() - at > SLOW * 2) return null;             // this computer slept in the middle
+      const s = answer.status;
+      if (s >= 200 && s < 300) return { at, state: 'up', ms };
+      if (s >= 500 || s === 404 || s === 410) return { at, state: 'down', ms, why: `Answers with error ${s}` };
+      return { at, state: 'unsure', ms, why: `Answers with ${s}` };
+    } catch (e) {
+      const m = e.message;
+      if (/^No address yet/.test(m)) { set[site] = 'none'; return null; }
+      if (/^Not granted/.test(m)) { set[site] = 'off'; return null; }
+      set[site] = 'yes';
+      if (Date.now() - at > SLOW) return null;
+      if (/^It does not answer/.test(m)) return { at, state: 'down', why: 'No answer' };
+      if (/^It took too long/.test(m)) return { at, state: 'down', why: 'No answer in 30 seconds' };
+      if (/^Its certificate/.test(m)) return { at, state: 'down', why: 'Its certificate is not right' };
+      if (/^No such name/.test(m)) return { at, state: 'unsure', why: 'Name not found, or no network' };
+      if (/^Sent on to another host/.test(m)) return { at, state: 'unsure', why: 'Sends on to another address. Type that one' };
+      if (/^The answer is too big/.test(m)) return { at, state: 'unsure', why: 'Its answer is too big' };
+      return null;                                             // too many calls, no desk: that is about us, not about the address
+    }
+  }
+
+  // ---- a round of checks
+  // The window and the tile both keep time. Whoever writes down first that it starts a round does the round: `set` with a third value refuses when another one was faster.
+  async function mayStart(press) {
+    try {
+      const last = await bakery.get('round');
+      if (!press && last && Date.now() - last < EVERY - 5000 && last <= Date.now()) return false;
+      await bakery.set('round', Date.now(), last ?? '');
+      return keeps = true;
+    } catch (e) {
+      keeps = !/^Not granted/.test(e.message);
+      return !keeps && (press || Date.now() - mine >= EVERY - 5000);   // without the right to store each page works for itself
+    }
+  }
+  let mine = 0;   // when this page did its last round
+
+  async function round(press) {
+    if (checking || !await mayStart(press)) return;
+    checking = true;
+    mine = Date.now();
+    draw();
+    const found = {};
+    await Promise.all(Object.keys(SITES).map(async (site) => { found[site] = await look(site); }));
+
+    // Two or more, and not one of them answers: that is more likely our own network than all of them.
+    const all = Object.values(found).filter(Boolean);
+    if (all.length > 1 && all.every((r) => /^(No answer|Name not found)/.test(r.why))) for (const r of all) { r.state = 'unsure'; r.why = 'Nothing answers. Perhaps this computer is offline'; }
+
+    for (const site of Object.keys(SITES)) if (found[site]) await keep(site, [...logs[site] ?? [], found[site]].filter((r) => Date.now() - r.at < DAY));
+    checking = false;
+    draw();
+  }
+  async function keep(site, log) {
+    logs[site] = log;
+    await bakery.set(`log.${site}`, log).catch(() => { keeps = false; });
+  }
+
+  // ---- what is seen
+  function stateOf(site) {
+    const last = logs[site]?.at(-1);
+    if (!last) return make('span', 'state sub', checking ? 'Checking' : 'Not checked yet');
+    if (Date.now() - last.at > 3 * EVERY) return make('span', 'state unsure', make('i'), `Not checked since ${clock(last.at)}`);   // an old "up" is no "up"
+    return make('span', `state ${last.state}`, make('i'), STATES[last.state]);
+  }
+
+  // The worst of each half hour. One without a check stays a dot.
+  function day(site) {
+    const HALF = 30 * MINUTE, bars = Array(48).fill(''), rank = ['', 'up', 'unsure', 'down'];
+    for (const r of logs[site]) { const i = 47 - Math.floor((Date.now() - r.at) / HALF); if (i >= 0 && i < 48 && rank.indexOf(r.state) > rank.indexOf(bars[i])) bars[i] = r.state; }
+    const n = make('div', 'day', ...bars.map((state) => make('i', state)));
+    n.setAttribute('role', 'img');
+    n.setAttribute('aria-label', `Last 24 hours: ${tally(site)}`);
+    return n;
+  }
+  const tally = (site) => `up in ${logs[site].filter((r) => r.state === 'up').length} of ${logs[site].length} ${logs[site].length === 1 ? 'check' : 'checks'}`;
+
+  function row(site) {
+    const last = logs[site]?.at(-1);
+    const name = make('input'); name.value = names[site] ?? SITES[site]; name.maxLength = 60; name.dataset.k = `name.${site}`; name.setAttribute('aria-label', `Name of ${SITES[site]}`);
+    name.onchange = () => { names[site] = name.value.trim() || SITES[site]; name.value = names[site]; bakery.set('names', names).catch(() => { keeps = false; draw(); }); };
+    const clear = make('button', 'link', sure === site ? 'Press again to clear' : 'Clear history'); clear.dataset.k = `clear.${site}`;
+    clear.onclick = async () => { if (sure !== site) sure = site; else { sure = ''; await keep(site, []); } draw(); };
+    if (!last) return make('div', 'site', make('div', 'line', name, stateOf(site)));
+    return make('div', 'site', make('div', 'line', name, stateOf(site)),
+      make('p', 'line', make('span', 'sub grow', last.why ?? ''), make('span', '', last.ms === undefined ? '' : `${last.ms} ms`)),
+      day(site), make('div', 'line sub', make('span', 'grow', `24 hours: ${tally(site)}`), clear));
+  }
+
+  function draw() {
+    const used = Object.keys(SITES).filter((site) => set[site] === 'yes' || (set[site] === undefined && logs[site]?.length));
+    const tile = bakery.window === 'tile', off = Object.values(set).filter((s) => s === 'off').length, asked = Object.keys(set).length > 0;
+    document.body.dataset.page = tile ? 'tile' : 'main';
+    let parts;
+    if (!used.length) {
+      parts = [make('p', '', !asked ? 'Looking' : off === 4 ? 'It may not connect to an address. Switch that on in Mods, under Uptime.' : 'No address yet. Type up to four in Mods, under Uptime.')];
+      if (asked && !tile) parts.push(make('p', 'sub', 'It checks every 5 minutes, only while the Bakery is open with this window or its tile on the desk.'), now('Look again'));
+    } else if (tile) {
+      parts = used.map((site) => make('p', 'line', make('span', 'grow', names[site] ?? SITES[site]), stateOf(site)));
+    } else {
+      const last = Math.max(0, ...used.map((site) => logs[site]?.at(-1)?.at ?? 0));
+      parts = [make('div', 'line', make('span', 'sub grow', last ? `Last check ${clock(last)}` : ''), now(checking ? 'Checking' : 'Check now')), ...used.map(row),
+        keeps ? '' : make('p', 'warn', 'It may not keep anything: the history is lost when you close it. Switch that on in Mods.'),
+        make('p', 'sub', 'It checks every 5 minutes, only while the Bakery is open with this window or its tile on the desk. A gap means: not checked.')].filter(Boolean);
+    }
+    // What has the keyboard keeps it, and a name that is being typed is not touched.
+    const held = document.activeElement?.dataset?.k, typed = held?.startsWith('name.') ? document.activeElement : null, scroll = scrollY;
+    if (typed && typed.isConnected && used.some((site) => `name.${site}` === held)) { later = true; return; }
+    app.replaceChildren(...parts);
+    if (held) app.querySelector(`[data-k="${held}"]`)?.focus();
+    scrollTo(0, scroll);
+  }
+  function now(words) {
+    const b = make('button', 'btn', words); b.dataset.k = 'now'; b.setAttribute('aria-disabled', String(checking));
+    b.onclick = () => round(true);
+    return b;
+  }
+  let later = false;   // something new came while a name was typed: it is drawn when that is over
+  addEventListener('focusout', () => { if (later) { later = false; setTimeout(draw, 300); } });   // a moment later: a press that ended the typing must still find its button
+
+  // ---- begin
+  bakery.onChange((key, value) => {   // the other page of this app wrote something
+    if (key === 'names') names = value;
+    else if (key.startsWith('log.')) { const site = key.slice(4); logs[site] = value; if (value.length) set[site] = 'yes'; }
+    else return;
+    draw();
+  });
+  async function begin() {
+    try {
+      names = await bakery.get('names') ?? {};
+      for (const site of Object.keys(SITES)) logs[site] = (await bakery.get(`log.${site}`) ?? []).filter((r) => Date.now() - r.at < DAY);
+    } catch { keeps = false; }
+    draw();
+    // Which addresses are there is asked at each start. The answer counts as a check only when a round is due.
+    await round(false);
+    if (!Object.keys(set).length) { await ask(); draw(); }
+    setInterval(() => { round(false); draw(); }, MINUTE / 2);
+  }
+  // Finds out which addresses are typed, without writing down a result.
+  async function ask() { await Promise.all(Object.keys(SITES).map(look)); }
+  addEventListener('focus', () => { if (!Object.values(set).includes('yes') && !checking) round(true); });   // back from Mods: perhaps there is an address now
+  begin();
+</script>

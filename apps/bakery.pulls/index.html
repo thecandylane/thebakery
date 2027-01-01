@@ -1,0 +1,49 @@
+<style>
+  html { color-scheme: dark; background: #0A1234; color: #D4EEFF; font-variant-numeric: tabular-nums }
+  body { overflow: auto; padding: 8px 12px 14px }
+  p { margin: 2px 0 } .sub { color: #B8C9E0 } .warn { color: #FF8A8A }
+  select { font: inherit; color: var(--white); background: #0A1234; border: 1px solid #B8C9E0; padding: 4px 6px; max-width: 100% }
+  .bar { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; margin-bottom: 6px } .only { font: inherit; color: #D4EEFF; background: none; border: 1px solid #B8C9E0; padding: 4px 8px; cursor: pointer } .only[aria-pressed="true"] { background: var(--blue); color: var(--white) } .only:disabled { opacity: .5; cursor: default }
+  .row { padding: 8px 0; border-bottom: 1px solid rgba(184, 201, 224, .25) } .top, .low { display: flex; gap: 0 12px; align-items: baseline }
+  .name { flex: 1; min-width: 0; overflow-wrap: anywhere; color: var(--white) } .state { white-space: nowrap } .sq { display: inline-block; width: 8px; height: 8px; margin-right: 8px }
+  .low { color: #B8C9E0 } .low span:first-child { flex: 1; min-width: 0; overflow-wrap: anywhere } .low span:last-child { white-space: nowrap }
+  .end { display: flex; flex-wrap: wrap; gap: 4px 16px; align-items: center; margin-top: 6px } .end .btn { margin-left: auto } .btn:disabled { opacity: .5 }
+  .asof { font: inherit; color: #B8C9E0; background: none; border: 0; padding: 4px 0; margin-top: 10px; text-decoration: underline; cursor: pointer } .asof:disabled { opacity: .5 }
+</style>
+<main id="app"></main>
+<script>
+  const app = document.getElementById('app'), two = (n) => String(n).padStart(2, '0');
+  const el = (tag, cls, ...kids) => { const n = document.createElement(tag); if (cls) n.className = cls; n.append(...kids.filter(Boolean)); return n; };
+  const TURN = { yours: ['Your turn', 'yellow'], waiting: ['Waiting', 'lcyan'], unsure: ['Not sure', 'gray'] }, WHY = { review: 'Review asked', changes: 'Changes asked', failed: 'Checks failed', conflicts: 'Conflicts', ready: 'Ready to merge' };
+  const CHECKS = { running: ['Running', 'lcyan'], passed: ['Passed', 'lgreen'], failed: ['Failed', 'lred'], unsure: ['Not sure', 'yellow'] }, OFF = { signin: 'No sign-in for this project', answer: 'No answer from the host', limit: 'No answer from the host' };
+  const ONLY = { yours: ['Your turn', (p) => p.turn === 'yours'], waiting: ['Waiting', (p) => p.turn === 'waiting'], draft: ['Draft', (p) => p.draft] };
+  let got = null, titles = {}, project = '', only = '', mayOpen = true, busy = false, again = false, was = '';   // titles: null when the right to them is off
+  const mark = ([word, color]) => { const q = el('i', 'sq'); q.style.background = `var(--${color})`; return el('span', 'state', q, word); };
+  function row(p) {
+    const t = titles?.[p.id], b = mayOpen && el('button', 'btn', 'Open'), sure = p.turn !== 'unsure';
+    if (b) { b.setAttribute('aria-label', `Open ${p.project} #${p.number}`); b.onclick = () => bakery.do('open', { id: p.id }).catch((e) => { if (/^Not granted/.test(e.message)) { mayOpen = false; draw(); } else b.disabled = true; }); }
+    return el('div', 'row', el('div', 'top', el('span', 'name', `#${p.number}${t ? ` ${t.title}` : ''}`), mark(TURN[p.turn])), el('div', 'low', el('span', '', p.project + (t?.branch ? ` / ${t.branch}` : '')), el('span', '', WHY[p.why] ?? '')),
+      el('div', 'end', p.draft && el('span', 'sub', 'Draft'), sure && p.why !== 'failed' && CHECKS[p.checks] && mark(CHECKS[p.checks]), sure && p.why !== 'conflicts' && p.conflicts !== 'no' && mark([p.conflicts === 'yes' ? 'Conflicts' : 'Conflicts: Not sure', p.conflicts === 'yes' ? 'lred' : 'yellow']), b));
+  }
+  function draw() {
+    const at = scrollY, held = document.activeElement?.dataset?.k, names = [...new Set([...got.pulls, ...got.off].map((x) => x.project))].sort(); if (!names.includes(project)) project = '';
+    const here = (x) => !project || x.project === project, mine = got.pulls.filter(here), off = got.off.filter(here); if (only && !mine.some(ONLY[only][1])) only = '';
+    const pick = el('select', '', ...['', ...names].map((s) => { const o = el('option', '', s || 'All projects'); o.value = s; o.selected = s === project; return o; })); pick.dataset.k = 'project'; pick.setAttribute('aria-label', 'All projects'); pick.onchange = () => { project = pick.value; draw(); };
+    const press = Object.entries(ONLY).map(([k, [word, is]]) => { const b = el('button', 'only', word); b.dataset.k = k; b.setAttribute('aria-pressed', only === k); b.disabled = !mine.some(is); b.onclick = () => { only = only === k ? '' : k; draw(); }; return b; });
+    const d = new Date(got.at), as = el('button', 'asof', `As of ${two(d.getHours())}:${two(d.getMinutes())}`); as.dataset.k = 'asof'; as.onclick = () => load(true);
+    const rank = ['yours', 'waiting', 'unsure'], rows = mine.filter((p) => !only || ONLY[only][1](p)).sort((a, b) => rank.indexOf(a.turn) - rank.indexOf(b.turn));
+    app.replaceChildren(...[names.length > 0 && el('div', 'bar', pick, ...(mine.length ? press : [])), ...rows.map(row), ...off.map((x) => el('div', 'row', el('div', 'name', x.project), el('p', 'warn', OFF[x.why]))), !mine.length && !off.length && el('p', 'sub', 'No open pull requests'),
+      !titles && mine.length > 0 && el('p', 'sub', 'Titles are off. Switch that on in Mods'), !mayOpen && mine.length > 0 && el('p', 'sub', 'Opening is off. Switch that on in Mods'), as].filter(Boolean));
+    if (held) app.querySelector(`[data-k="${held}"]`)?.focus(); scrollTo(0, at);
+  }
+  // Asked of the desk while the window is there to be seen; the desk asks the host every 10 minutes at most.
+  async function load(press) {
+    if (busy) { again ||= press === true; return; } if (press !== true && (document.hidden || !innerWidth)) return; busy = true; const as = press === true && app.querySelector('.asof'); if (as) as.disabled = true;
+    try {
+      const g = await bakery.read('pulls', press === true), t = g.pulls.length ? await bakery.read('pull-titles').catch((e) => { if (/^Not granted/.test(e.message)) return null; throw e; }) : {};
+      busy = false; const s = JSON.stringify([g, t]); if (s !== was || press === true) { was = s; got = g; titles = t; draw(); }
+    } catch (e) { busy = false; was = ''; app.replaceChildren(el('p', 'warn', /^Not granted/.test(e.message) ? 'It may not see your pull requests. Switch that on in Mods' : 'No answer from the host')); }
+    if (again) { again = false; void load(true); }
+  }
+  void load(); setInterval(load, 15000); addEventListener('focus', () => { if (!mayOpen) setTimeout(() => { mayOpen = true; if (was) draw(); }, 400); void load(); });   // later: the press that brought the focus must still find its button
+</script>

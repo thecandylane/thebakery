@@ -1,0 +1,35 @@
+#!/bin/sh
+# Git for the engine (Paseo), first on its PATH by its login job: Paseo runs git unfenced in every project, and a fenced program can put a repo of its own
+# in a project's index as a submodule. git status, diff and fetch go into it and obey its own config (a filter, fsmonitor, sshCommand...). A .gitmodules in the
+# work tree beats every config, the environment's too (GIT_CONFIG_COUNT), so only the flag on the command line holds: status and diff look at a submodule's
+# commit and not into its files, fetch goes into none. A flag Paseo gives itself is left as it is.
+self=$(cd "$(dirname "$0")" && pwd -P)
+# The first git after this one on the PATH, or else one before it. Never another of these, an older one too: two on a PATH would start each other for ever. Its second line tells.
+ours() { l=; { read -r l; read -r l; } < "$1" 2>/dev/null; case $l in '# Git for the engine (Paseo), first on its PATH by its login job'*) return 0 ;; esac; return 1; }
+real= before=
+IFS=:; for d in $PATH; do
+  [ -n "$d" ] && [ -x "$d/git" ] || continue
+  if [ "$(cd "$d" 2>/dev/null && pwd -P)" = "$self" ]; then before=${before:-$real} real=; elif [ -z "$real" ] && ! ours "$d/git"; then real=$d/git; fi
+done; unset IFS
+real=${real:-$before}
+[ -n "$real" ] || { echo 'git: not found' >&2; exit 127; }
+# the subcommand: the first word past git's own options (some take one more)
+n=0 skip= sub=
+for a in "$@"; do
+  n=$((n + 1))
+  if [ -n "$skip" ]; then skip=; continue; fi
+  case $a in -c|-C|--git-dir|--work-tree|--namespace) skip=1 ;; -*) ;; *) sub=$a; break ;; esac
+done
+case $sub in
+  status|diff) flag=--ignore-submodules=dirty; has=--ignore-submodules ;;
+  fetch|pull) flag=--no-recurse-submodules; has=--recurse-submodules ;;
+  *) exec "$real" "$@" ;;
+esac
+for a in "$@"; do case $a in "$has"*|--no-recurse-submodules) exec "$real" "$@" ;; esac; done
+# the flag goes right after the subcommand: rebuild the list with it there
+i=0
+for a in "$@"; do
+  i=$((i + 1)); set -- "$@" "$a"; [ "$i" -eq "$n" ] && set -- "$@" "$flag"
+done
+shift "$i"
+exec "$real" "$@"

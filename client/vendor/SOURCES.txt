@@ -1,0 +1,209 @@
+Other people's files in client/vendor, client/fonts and desk/vendor. Each is saved byte for byte as downloaded, but those with "made" or "changed"; sha256 is of the saved file. To check every sum, in this folder: sed '1,/^sha256$/d' SOURCES.txt | shasum -a 256 -c
+The licence texts: licenses/ here, beside the fonts, and beside the files in desk/vendor. CREDITS.md at the top of this repository names them all.
+
+maplibre/maplibre-gl.js
+  url:     https://unpkg.com/maplibre-gl@6.19.0/dist/maplibre-gl.mjs
+  version: maplibre-gl 6.19.0 (BSD-3-Clause)
+  note:    saved with a .js name because serve.ts has no content type for .mjs
+maplibre/maplibre-gl-worker.js
+  url:     https://unpkg.com/maplibre-gl@6.19.0/dist/maplibre-gl-worker.mjs
+  version: maplibre-gl 6.19.0
+  note:    saved with a .js name for the same reason; windows/map.ts passes its url to setWorkerUrl
+maplibre/maplibre-gl.css
+  url:     https://unpkg.com/maplibre-gl@6.19.0/dist/maplibre-gl.css
+  version: maplibre-gl 6.19.0
+maplibre/maplibre-gl.d.ts
+  url:     https://unpkg.com/maplibre-gl@6.19.0/dist/maplibre-gl.d.ts
+  version: maplibre-gl 6.19.0
+natural-earth/ne_110m_land.geojson
+  url:     https://raw.githubusercontent.com/nvkelso/natural-earth-vector/v5.1.2/geojson/ne_110m_land.geojson
+  version: natural-earth-vector v5.1.2 (public domain)
+natural-earth/ne_110m_admin_0_boundary_lines_land.geojson
+  url:     https://raw.githubusercontent.com/nvkelso/natural-earth-vector/v5.1.2/geojson/ne_110m_admin_0_boundary_lines_land.geojson
+  version: natural-earth-vector v5.1.2 (public domain)
+xterm/xterm.js
+  url:     https://unpkg.com/@xterm/xterm@6.0.0/lib/xterm.mjs
+  version: @xterm/xterm 6.0.0 (MIT), published 2025-12-22
+  note:    every .mjs in xterm/ is saved with a .js name because serve.ts has no content type for .mjs
+xterm/xterm.css
+  url:     https://unpkg.com/@xterm/xterm@6.0.0/css/xterm.css
+  version: @xterm/xterm 6.0.0
+xterm/xterm.d.ts
+  url:     https://unpkg.com/@xterm/xterm@6.0.0/typings/xterm.d.ts
+  version: @xterm/xterm 6.0.0
+xterm/addon-fit.js
+  url:     https://unpkg.com/@xterm/addon-fit@0.11.0/lib/addon-fit.mjs
+  version: @xterm/addon-fit 0.11.0 (MIT)
+xterm/addon-webgl.js
+  url:     https://unpkg.com/@xterm/addon-webgl@0.19.0/lib/addon-webgl.mjs
+  version: @xterm/addon-webgl 0.19.0 (MIT)
+xterm/addon-search.js
+  url:     https://unpkg.com/@xterm/addon-search@0.16.0/lib/addon-search.mjs
+  version: @xterm/addon-search 0.16.0 (MIT)
+xterm/addon-serialize.js
+  url:     https://unpkg.com/@xterm/addon-serialize@0.14.0/lib/addon-serialize.mjs
+  version: @xterm/addon-serialize 0.14.0 (MIT)
+xterm/addon-unicode11.js
+  url:     https://unpkg.com/@xterm/addon-unicode11@0.9.0/lib/addon-unicode11.mjs
+  version: @xterm/addon-unicode11 0.9.0 (MIT)
+xterm/addon-web-links.js
+  url:     https://unpkg.com/@xterm/addon-web-links@0.12.0/lib/addon-web-links.mjs
+  version: @xterm/addon-web-links 0.12.0 (MIT)
+../fonts/PixelifySans-latin.woff2
+  url:     https://fonts.gstatic.com/s/pixelifysans/v3/CHylV-3HFUT7aC4iv1TxGDR9Jn0Ei0tSaJ0.woff2
+  version: Pixelify Sans v3, latin subset, variable weight 400-700 (OFL), from the Google Fonts css2 API
+../fonts/Silkscreen-latin.woff2
+  url:     https://fonts.gstatic.com/s/silkscreen/v6/m8JXjfVPf62XiF7kO-i9YLNla0GA1dM.woff2
+  version: Silkscreen v6, latin subset, regular (OFL)
+../fonts/Silkscreen-Bold-latin.woff2
+  url:     https://fonts.gstatic.com/s/silkscreen/v6/m8JUjfVPf62XiF7kO-i9aAhAfmyi2PmeBvY.woff2
+  version: Silkscreen v6, latin subset, bold (OFL)
+../fonts/VT323-latin.woff2
+  url:     https://fonts.gstatic.com/s/vt323/v18/pxiKyp0ihIEF2isfFJXUdVNF.woff2
+  version: VT323 v18, latin subset (OFL)
+../fonts/PixelifySans-OFL.txt, ../fonts/Silkscreen-OFL.txt, ../fonts/VT323-OFL.txt
+  the licence of each font, from https://github.com/google/fonts
+
+codemirror.js
+  made:    cd desk/editor && bun install --frozen-lockfile --ignore-scripts && bun build entry.ts --format=esm --minify --outfile=../../client/vendor/codemirror.js
+  version: CodeMirror 6 and Lezer, in the versions of desk/editor/bun.lock (MIT)
+
+render/marked.js
+  url:     https://unpkg.com/marked@18.4.0/lib/marked.esm.js
+  version: marked 18.4.0 (MIT), published 2026-11-30
+render/mermaid.js
+  url:     https://unpkg.com/mermaid@12.4.1/dist/mermaid.min.js
+  version: mermaid 12.4.1 (MIT)
+  note:    a plain script that sets globalThis.mermaid; loaded with the first diagram
+render/katex.js
+  url:     https://unpkg.com/katex@0.19.1/dist/katex.mjs
+  version: katex 0.19.1 (MIT)
+  note:    asked for MathML only, so it needs no fonts and no stylesheet
+
+quill/quill.js
+  url:     https://unpkg.com/quill@2.0.3/dist/quill.js
+  version: quill 2.0.3 (BSD-3-Clause, LICENSE.txt beside it; what is inside its file: licenses/quill.txt)
+  note:    a plain script that sets globalThis.Quill; loaded with the first document
+quill/quill.core.css
+  url:     https://unpkg.com/quill@2.0.3/dist/quill.core.css
+  version: quill 2.0.3
+quill/LICENSE.txt
+  url:     https://unpkg.com/quill@2.0.3/LICENSE
+  version: quill 2.0.3
+
+univer/univer.js, univer/univer.css
+  made:    from desk/sheets/editor.ts by desk/sheets/build.ts (bun 1.4.5); the exact versions are in desk/sheets/package.json and bun.lock
+  version: @univerjs/* 1.7.0 (Apache-2.0, univer/LICENSE.txt), the free part only; react and react-dom 19.3.1 (MIT), rxjs 7.8.2 (Apache-2.0) and what these bring, each with its text in licenses/univer.txt
+  note:    changed: the tables of where words may break are empty, and the label on an open cell while the sheet is scrolled is out. Loaded with the first sheet. Nothing of @univerjs-pro, which is paid
+../../desk/vendor/univer-calc.js
+  made:    the same way from desk/sheets/calc.ts: the formulas without a window, for the desk
+  version: @univerjs/* 1.7.0 (Apache-2.0)
+../../desk/vendor/exceljs.js
+  url:     https://unpkg.com/exceljs@4.4.0/dist/exceljs.min.js
+  version: exceljs 4.4.0 (MIT, exceljs-LICENSE.txt beside it; what is inside its file: exceljs-LICENSES.txt)
+  note:    only the desk loads it, in a worker of its own; this build has no unzipper in it, the package that has a known hole
+../../desk/vendor/data-engine.js, ../../desk/vendor/duckdb.wasm.br
+  url:     https://registry.npmjs.org, by desk/data/bun.lock
+  made:    cd desk/data && bun install --frozen-lockfile --ignore-scripts && bun build.ts
+  version: @duckdb/duckdb-wasm 1.33.1-dev57.0 (MIT) with DuckDB 1.5.4 (MIT), apache-arrow 17.0.0 (Apache-2.0), hyparquet 1.35.3, hyparquet-compressors 1.1.5, hysnappy 1.1.1, fzstd 0.1.1 (MIT); the licences, those of the libraries inside DuckDB too, are in data-LICENSES.txt beside it
+  note:    changed: the disk, the network and other processes are taken out of the JavaScript, and the wasm may take 2.5 GB at the most, not 4. Only the desk loads it, in a worker of its own, with the first look. 1.8 MB, and 5.3 MB for the wasm (35.9 MB unpacked). No add-ons of DuckDB are in it and none can be fetched
+../../desk/vendor/resvg.js, ../../desk/vendor/resvg.wasm.br, ../../desk/vendor/arimo-latin.woff2, -latin-ext, -greek, -cyrillic, the same as arimo-bold-*, ../../desk/vendor/gelasio-latin.woff2, -latin-ext, the same as gelasio-bold-*
+  url:     https://registry.npmjs.org, by desk/boards/bun.lock
+  made:    cd desk/boards && bun install --frozen-lockfile --ignore-scripts && bun build.ts
+  version: @resvg/resvg-wasm 2.6.2 (MPL-2.0; its source is at https://github.com/thx/resvg-js/tree/v2.6.2; its text and those of the Rust libraries in the wasm are in resvg-LICENSES.txt beside it), @fontsource/arimo 6.0.1 and @fontsource/gelasio 6.0.1 (OFL-1.1, arimo-LICENSE.txt and gelasio-LICENSE.txt beside them)
+  note:    unchanged, only packed. The picture of a board or a slide for a chat; only the desk loads it, in a worker of its own, with the first picture. 17 kB, 692 kB for the wasm (2.5 MB unpacked), 237 kB for the letters. The board and the slide in the window are our own drawing and load nothing of this
+
+manifold/manifold.js, manifold/manifold.wasm, manifold/letters.json
+  url:     https://registry.npmjs.org, by desk/models/bun.lock
+  made:    cd desk/models && bun install --frozen-lockfile --ignore-scripts && bun build.ts
+  version: manifold-3d 4.0.0 (Apache-2.0, manifold/LICENSE.txt; what it has built in: manifold/more-LICENSES.txt), unchanged; the outlines of the letters are those of @fontsource/arimo 6.0.1 (OFL-1.1, manifold/letters-LICENSE.txt), read with opentype.js 1.3.4 and wawoff2 2.0.1 (both MIT), which are only needed to make the file
+  note:    joins bodies and cuts holes, for 3D. The window loads it in a worker with the first model, the desk in a worker of its own. 87 kB, 602 kB for the wasm (173 kB packed), 299 kB for the letters, which come only with the first text
+
+../design-icons.ts, lucide-LICENSE.txt
+  url:     https://registry.npmjs.org/lucide-static/-/lucide-static-1.96.0.tgz
+  version: lucide-static 1.96.0 (ISC; some marks MIT, from Feather: both in lucide-LICENSE.txt)
+  sha256 of the package: 55faf332b704730797ac13af8158324f35ac6e700076f9850c537d342a21ee58
+  note:    some 140 of its 2212 marks, from icon-nodes.json; circles, lines and rectangles were written as paths, so that each mark is one path
+
+noble/post-quantum.js, noble/LICENSE.txt; noble/post-quantum.d.ts is our own
+  url:       https://registry.npmjs.org/@noble/post-quantum/-/post-quantum-0.8.2.tgz, with what it needs of @noble/hashes 2.5.1 and @noble/curves 2.5.2, by desk/pq/bun.lock
+  integrity: sha512-3E0/EBsEeqPSJJnksi9d7wSoDEcQn1wQDcgFtj7oNedjlJ/4dGXWcSWjueHEi96QrS6zqS0ZZmpwHbKeDWWUEg==
+  made:      cd desk/pq && bun install --frozen-lockfile --ignore-scripts && bun build.ts (bun 1.4.5)
+  version:   @noble/post-quantum 0.8.2, @noble/hashes 2.5.1, @noble/curves 2.5.2 (all MIT, the same author)
+  note:      unchanged, only joined: ML-KEM-1024 and ML-DSA-87 for a browser that has none of its own (pq.ts). Its authors have checked it themselves (0.6.1); nobody outside has audited it, and they claim no equal time for JavaScript. post-quantum.d.ts beside it is ours. 88 kB, 14 kB when made small and packed; a browser that has both loads nothing of it
+
+sha256
+  b495047bd93a9b06913511076f504daba17d5bbeb3e0650f3bb53a4220329c57  lucide-LICENSE.txt
+  c8564c4a4147326a587c9cc4c2a871c4b02a6c37c3f1ea51da55be3220d4b112  maplibre/maplibre-gl-worker.js
+  a90798a1953017790e590f7e1bd35ff103a8a4263972cb47290b78adf86f8c20  maplibre/maplibre-gl.css
+  daed1aba384ee98b8700d279b261ef424940c08112b18534ab57d642ec5cf35a  maplibre/maplibre-gl.d.ts
+  01590c9875ea5bb0e8cdc534479f607f7d1695ca5debbccaf730edf5fa5f39e5  maplibre/maplibre-gl.js
+  d42479fd79552cca4eec7f85fcdca717a790d29ff06be7676f1af0568c6d3f7c  natural-earth/ne_110m_admin_0_boundary_lines_land.geojson
+  9e0729ee253ca7d7a5c4ae9395fb1902264c5377c52e224d13dd85010e2835d9  natural-earth/ne_110m_land.geojson
+  2d87e1bddc73be9111de8beee5370c3bb7aac9c94e18e6f245f02ca741ef1769  xterm/addon-fit.js
+  3ea90162233f867b938cd29b8ad98f589643436bbb5445bd11b825dc99ff0c04  xterm/addon-search.js
+  6c93dff90bef3b7aac8664fa4c1cb4026bf4b701f3014a1fb88edde943dab906  xterm/addon-serialize.js
+  37bb2d573c615661c875398be2a3497e02bd21d7202a5d1159f6ab70a8cfc2f2  xterm/addon-unicode11.js
+  cce9cc1905c4d369dfa70ef0ed1eea12700754818a6c480d1fd94895dddd1a25  xterm/addon-web-links.js
+  5ac2cbbb8a861ba99176eda0ee91f10c08de32d091e3488edf699ad111131ebb  xterm/addon-webgl.js
+  b336ec65a086c056d4804b3d4c2347da5663d3f23c3f25be866467bd8857ad59  xterm/xterm.js
+  854a7c0fb70e8b1a083c16797ab827299fb18744f5ad34f227b48337e33293c6  xterm/xterm.css
+  99028aeff2d441798b242790750ee385ba621b460db5a7e2341ae1cab7f3e2af  xterm/xterm.d.ts
+  0f2216c1b7bf13b775e7b825c15e1c8414f3899cbd4120f275cdc96001a053a0  ../fonts/PixelifySans-latin.woff2
+  17bb6d80eeea10c69887aa64a1b48e70a3f540de50480da9ec933fac1996bf97  ../fonts/Silkscreen-latin.woff2
+  30ad65d8dff39d9154b3e43fedfaeaea9767468238ea633272304b6fc82bdca7  ../fonts/Silkscreen-Bold-latin.woff2
+  bf0068ef0cdeb934b4326fb2aa4fa76ef590537d967b24b9a9dd3bac38420371  render/marked.js
+  9b5293fd4b93ee841010d1089147c585d2a29a7f9605070d2a0d8d3c32f90820  render/mermaid.js
+  5f0c3749f8b28ce1a63b68de34d3950bb4aa1a9e0130865e4b09ecc9a250c8b7  render/katex.js
+  f6157c72ac9b3f51cdead426335688a027b12405d9d6a4daadd38a676b2d7ff2  quill/quill.js
+  1ad491e90881eaae64cdbbc87e82613c98350907e89c00e77faa4316d92098e5  quill/quill.core.css
+  395c12b616d6f58238b4be39284d4d9221b58dd6e1f1e34d9ab537e34abbb022  quill/LICENSE.txt
+  2746e3a1a3fe9bb468b8922e755cf7bf1e9be55b0aa7f1e5903209d6651a4af1  univer/univer.js
+  e72bad62f407281be2fa48dd6fce8784b24028b7d4ff3c1f1761e95f1b3ea211  univer/univer.css
+  a7e9bfcc158768fe99560c995b2abb1630e458da44e100829b3f92e170d5dcee  ../../desk/vendor/univer-calc.js
+  7e49da68588e250dbb8bba190d2caa8ab3787cc0284bda1d8b2f805c4df742c9  ../../desk/vendor/exceljs.js
+  2ed526b7e7c7681dc2347995b5036ddf73dc27d0539cdea59b6d4a72b63a57a0  ../../desk/vendor/exceljs-LICENSE.txt
+  5ea49ec5fe31de96cf64b768b53457273d85ee2ef1f0660576c379ca027e0a76  ../../desk/vendor/data-engine.js
+  56a9086a56980c187bdc505ff9521ef685b1a0c132f2c0c34db342398d131d9c  ../../desk/vendor/duckdb.wasm.br
+  82ff3f9c377bfad5efd2408519e1c4c0e570553f02e49dccbd02bac5a9b6e887  ../../desk/vendor/data-LICENSES.txt
+  10170d02d816f02ec76f9bc095b01d9becf536e7b1e12e5aa616652c84b237a1  ../../desk/vendor/resvg.js
+  ecdc1591f0060b2aa9662258d7ea0da586e5acfb79d48a7963bcf89d0778c7ca  ../../desk/vendor/resvg.wasm.br
+  def78d375e531acc7bd733c6309bcaeba2c2aa53ffbfcf3faadd86b38515685c  ../../desk/vendor/arimo-latin.woff2
+  278629041a5be5f3263246a4f5ee793a4f715d651ed975d4e6a3a72405782fbf  ../../desk/vendor/arimo-latin-ext.woff2
+  5c1104040c7f0d2636b581a01f449446557ec6e83eaffc6a9d0826b1d6020612  ../../desk/vendor/arimo-greek.woff2
+  638a9ddfa31a5f88f4b0b605f171bd0b0b54514031eff3cdd25408ca4e61ae90  ../../desk/vendor/arimo-cyrillic.woff2
+  11cce536cd2f3864d767003af5dcd739e2e15818cf2279b6175edeadd3960992  ../../desk/vendor/arimo-LICENSE.txt
+  4ad21ba4d2e8f66997a4e026cbb6f34d76e393e9260b2d831f10df4c39560377  ../../desk/vendor/arimo-bold-cyrillic.woff2
+  ad3ce951177fc13e29e4498416767cbf0c61e032e217948b45815c44252d231c  ../../desk/vendor/arimo-bold-greek.woff2
+  c1d59a99019b8bdcfc09b1bd2fd42eb3655471a4cc36a4a45a76323e2c9c8a76  ../../desk/vendor/arimo-bold-latin-ext.woff2
+  2f28ec0956004544016b08d39968de0b1002182cab11db7fcfa70f0f6490fc6f  ../../desk/vendor/arimo-bold-latin.woff2
+  863c17825cc2c2f52303c8eba914dcde240f6a2d723a06e679ab4d99eda1c542  ../../desk/vendor/gelasio-bold-latin-ext.woff2
+  fe1005b814774a2924f648edda2d142c019db63980bcc8d6114752c33c2fc20c  ../../desk/vendor/gelasio-bold-latin.woff2
+  7952d2d464308b5aedccc0697311c82e987520016d7133d3d22bf97b7d2a8109  ../../desk/vendor/gelasio-latin-ext.woff2
+  7e9c7039af77bfd63e04b068426b4bf00989380ccc33e03fa4f745f984b4ee91  ../../desk/vendor/gelasio-latin.woff2
+  b393cb01867c919b44381512120dc3e4c954c7b47e2035c405f3a324799a4d29  ../../desk/vendor/gelasio-LICENSE.txt
+  0dea4b70b40ca57e3cfe30186e3dbd245147fe4d83ac566e92e70203aac59034  noble/LICENSE.txt
+  09918208850eb3298deb6c5c5b90c00ad7511a80a6b8831999b59b0bc1a568fb  noble/post-quantum.d.ts
+  6a909a87b91141c33a49f6d80675ebab009c78c9f484274d82e617e9be7bed6a  noble/post-quantum.js
+  c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4  manifold/LICENSE.txt
+  11cce536cd2f3864d767003af5dcd739e2e15818cf2279b6175edeadd3960992  manifold/letters-LICENSE.txt
+  0a7026d137e91b1bb8fb4fdce060d82e886a62e6a9ab0c60ada550fe3fc9220f  manifold/letters.json
+  9219875177004a22843907ab8614dcc90f92e615f875a3d92d4ee928c0d6a56d  manifold/manifold.js
+  9d749c9e04e6c2af502f2748b4f2fc667e10ecb10ed04ecd63148d8a8f001695  manifold/manifold.wasm
+  921ba087e40693958a9b2519d489b8872a894a6f5b1a9bfae37639146c1effe9  ../fonts/PixelifySans-OFL.txt
+  86c5e9c9382cdcc5948704fdfe60f2aa164a719746931219a42736ecd9cefbd3  ../fonts/Silkscreen-OFL.txt
+  27d9af34210253e7ca1251fbace86c6f65b40031d6ce1a75493a1b2093631298  ../fonts/VT323-OFL.txt
+  043a60145af2ddbcd0a6452625cb0bfc4e18b222c76dcd1d4a0106715472faba  ../fonts/VT323-latin.woff2
+  e49f9352ff62d65b780521c68b6b0e47c5a7c3257ed37b83d1c080e1b2bdb9fc  codemirror.js
+  1333577cdfd9b0754cfb87e48dc2cbff38c498adbf5da0a53c545dcda46eb1d7  licenses/codemirror.txt
+  e02cbe2aee05382e2235314aec4eb9f868b7803c7ab0162c67b5c7f5c9eb53fa  licenses/katex.txt
+  d60e69e4db0a4fb88d512275aacd5f62e27b6bd53c5172a9901745f55825d368  licenses/maplibre-gl.txt
+  6022a85046af03613ea82311e0432440ab37766a3db6a092c50b2946f9a1e435  licenses/marked.txt
+  d568205f7611daacbfed2f951d45dca4379dfbc89036f516baf669d2d1de2396  licenses/mermaid.txt
+  daedfe5c6c3b966307c344cfed50002f29ab63bfac1c35c131205b10c9c6dc37  licenses/quill.txt
+  c73cebe4dda7640693fa310d5880cd6c99d65b26f2758adeb91e2f09dca9cba0  licenses/univer.txt
+  99bf9a4039df6c555f0c2d6c35ff1bb55c8a3c0d30258ba56df7435b0a0ec808  licenses/xterm.txt
+  f1830f9404e6346c42b724b46a6ea0478554c68e5399f2cdb0968339ad4bb55d  manifold/more-LICENSES.txt
+  a6cba85bc92e0cff7a450b1d873c0eaa2e9fc96bf472df0247a26bec77bf3ff9  univer/LICENSE.txt
+  7d7e50f625297cf7c03fcddf9fa6483b55065d5090146660086c112dd556519a  ../../desk/vendor/exceljs-LICENSES.txt
+  87877f2f9781abaf24ca583ddaf04e76449ac72735b0ae689855248dc722fc4f  ../../desk/vendor/resvg-LICENSES.txt

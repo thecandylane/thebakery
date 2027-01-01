@@ -1,0 +1,145 @@
+<style>
+  html { color-scheme: dark; background: #0A1234; color: #D4EEFF; font-variant-numeric: tabular-nums }
+  body { overflow: auto; padding: 8px 12px 14px }
+  p { margin: 4px 0 } h2 { margin: 0; font-size: inherit; color: var(--white) } .sub { color: #B8C9E0 } .warn { color: #FF8A8A } [hidden] { display: none !important }
+  .line { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center } .btn:disabled { opacity: .5; cursor: default }
+  #name { flex: 1; min-width: 160px; height: 30px; padding: 4px 8px; color: var(--white); background: #050A20; border: 1px solid #B8C9E0; border-radius: 0; font: inherit }
+  .who { margin: 8px 0 } .who label { display: flex; gap: 8px; align-items: baseline; padding: 3px 0; cursor: pointer } input[type=checkbox] { flex: none; width: 16px; height: 16px; accent-color: var(--lcyan) }
+  section { margin-top: 12px; padding: 8px 10px; border: 1px solid rgba(184, 201, 224, .4); overflow-wrap: anywhere }
+  dl { display: grid; grid-template-columns: minmax(70px, max-content) 1fr; gap: 4px 14px; margin: 6px 0 } dt { color: #B8C9E0 } dd { margin: 0; min-width: 0; user-select: text } dd div { overflow-wrap: anywhere }
+  .cert { padding: 6px 0; border-top: 1px solid rgba(184, 201, 224, .2) }
+</style>
+<div class="line"><input id="name" aria-label="Domain" placeholder="example.com" maxlength="300" spellcheck="false" autocapitalize="off" autocomplete="off"><button id="go" class="btn">Look up</button></div>
+<div class="who" role="group" aria-label="Who is asked">
+  <label><input type="checkbox" id="dns" checked><span>DNS records. <span class="sub">Cloudflare learns the name.</span></span></label>
+  <label><input type="checkbox" id="reg" checked><span>Registration. <span class="sub">The registry of its ending learns the name.</span></span></label>
+  <label><input type="checkbox" id="crt" checked><span>Certificates. <span class="sub">SSLMate learns the name.</span></span></label>
+</div>
+<p id="says" class="warn" role="alert"></p>
+<div id="out"><p class="sub">Type a domain. It reads public records and does not connect to the domain itself.</p></div>
+
+<script id="logic">
+  // Everything that only works things out: no page and no net in here, so it can be tried by itself.
+
+  // What the owner typed or pasted, as a plain domain: an address loses all but its host, other letters become xn--.
+  function domainOf(text) {
+    let t = String(text).trim(); if (!t) throw new Error('Type a domain first.');
+    let host; try { host = new URL(/^[a-z][a-z\d+.-]*:\/\//i.test(t) ? t.replace(/^[^:]+/, 'http') : `http://${t.replace(/^.*@/, '')}`).hostname.toLowerCase().replace(/\.$/, ''); } catch { throw new Error('This is not a domain.'); }
+    if (/^\[|^[\d.]+$/.test(host)) throw new Error('This is an IP address. Type a domain.');
+    if (host.length > 253 || !host.split('.').every((l) => /^[a-z\d_]([a-z\d_-]{0,61}[a-z\d_])?$/.test(l))) throw new Error('This is not a domain.');
+    if (!host.includes('.') || /\.(local|localhost|internal|lan|home|corp|test|example|invalid|onion|arpa|alt)$/.test(`.${host}`)) throw new Error('This name is not on the public internet, so it is not sent to anyone.');
+    return host;
+  }
+
+  // ---- DNS. Cloudflare's JSON answer: https://developers.cloudflare.com/1.1.1.1/encryption/dns-over-https/make-api-requests/dns-json/
+  const TYPES = { A: 1, AAAA: 28, CNAME: 5, MX: 15, NS: 2, TXT: 16, SOA: 6, CAA: 257, DS: 43 };
+  const STATUS = { 1: 'The question was not understood', 2: 'The name servers of this domain gave no right answer', 4: 'Not supported', 5: 'Refused' };
+  // TXT comes as "one" "piece" "after the other"; a CAA record sometimes as bare bytes: \# length, flags, length of the tag, tag, value (RFC 3597 and 8659)
+  function wordsOf(type, data) {
+    let d = String(data);
+    if (type === 'TXT') { const l = [...d.matchAll(/"((?:[^"\\]|\\.)*)"/g)].map((m) => m[1]); if (l.length) d = l.join('').replace(/\\(\d{3})|\\(.)/g, (_, n, c) => n ? String.fromCharCode(Number(n)) : c); }
+    const raw = type === 'CAA' && /^\\# \d+ ([\da-f\s]+)$/i.exec(d); if (raw) { const b = raw[1].replace(/\s/g, '').match(/../g).map((x) => parseInt(x, 16)), s = b.map((x) => String.fromCharCode(x)).join(''); d = `${b[0]} ${s.slice(2, 2 + b[1])} "${s.slice(2 + b[1])}"`; }
+    return d.slice(0, 2000);
+  }
+  function records(type, answer) {
+    if (!answer || typeof answer !== 'object' || !Number.isInteger(answer.Status)) throw new Error('an answer that cannot be read');
+    const all = Array.isArray(answer.Answer) ? answer.Answer.filter((r) => r && typeof r === 'object') : [], own = all.filter((r) => r.type === TYPES[type]).slice(0, 100);
+    return { none: answer.Status === 3, wrong: answer.Status && answer.Status !== 3 ? STATUS[answer.Status] ?? `Answer ${answer.Status}` : '', signed: answer.AD === true, list: own.map((r) => ({ data: wordsOf(type, r.data), ttl: Number(r.TTL) || 0 })) };
+  }
+  const short = (s) => s < 120 ? `${s} s` : s < 7200 ? `${Math.round(s / 60)} min` : s < 172800 ? `${Math.round(s / 3600)} h` : `${Math.round(s / 86400)} days`;
+
+  // ---- Registration (RDAP, RFC 9083). Which registry has an ending says IANA's list: { services: [[[endings], [addresses]]] }
+  function registryOf(list, name) {
+    if (!Array.isArray(list?.services)) throw new Error('a list that cannot be read');
+    const end = name.split('.').at(-1), row = list.services.find((s) => Array.isArray(s?.[0]) && s[0].includes(end)); if (!row) return null;
+    const url = (row[1] ?? []).find((u) => /^https:\/\//.test(u)); return url ? { url: url.endsWith('/') ? url : `${url}/`, host: new URL(url).hostname } : null;
+  }
+  // The names to ask for: registered are mostly two parts (example.com), sometimes three (example.co.uk). Never more, and never one part alone.
+  const askFor = (name) => { const l = name.split('.'); return [...new Set([l.slice(-2).join('.'), l.slice(-3).join('.')])]; };
+  const text = (x, n = 200) => typeof x === 'string' || typeof x === 'number' ? String(x).slice(0, n) : '';
+  function registration(j) {
+    if (!j || typeof j !== 'object' || !(j.ldhName || j.objectClassName === 'domain')) throw new Error('an answer that cannot be read');
+    const l = (x) => Array.isArray(x) ? x.filter((y) => y && typeof y === 'object') : [], when = (what) => text(l(j.events).find((e) => e.eventAction === what)?.eventDate), who = (role) => { const e = l(j.entities).find((x) => Array.isArray(x.roles) && x.roles.includes(role)), card = Array.isArray(e?.vcardArray?.[1]) ? e.vcardArray[1] : []; return text(card.find((x) => x?.[0] === 'org')?.[3]) || text(card.find((x) => x?.[0] === 'fn')?.[3]) || (e ? text(e.handle) : ''); };
+    return { name: text(j.ldhName).toLowerCase(), registrar: who('registrar'), holder: who('registrant'), from: when('registration'), until: when('expiration'), changed: when('last changed'), status: (Array.isArray(j.status) ? j.status : []).map((s) => text(s)).filter(Boolean).slice(0, 20), servers: l(j.nameservers).map((n) => text(n.ldhName).toLowerCase()).filter(Boolean).slice(0, 20), signed: typeof j.secureDNS?.delegationSigned === 'boolean' ? j.secureDNS.delegationSigned : null };
+  }
+
+  // ---- Certificates (Cert Spotter of SSLMate, https://sslmate.com/help/reference/ct_search_api_v1)
+  function certificates(j) {
+    if (!Array.isArray(j) || !j.every((c) => c && typeof c === 'object' && c.id)) throw new Error('an answer that cannot be read');
+    return j.filter((c) => c && typeof c === 'object').map((c) => ({ id: text(c.id), names: (Array.isArray(c.dns_names) ? c.dns_names : []).map((n) => text(n, 253)).filter(Boolean).slice(0, 200), by: text(c.issuer?.friendly_name) || text(c.issuer?.name) || 'not named', from: text(c.not_before), until: text(c.not_after), revoked: c.revoked === true }));
+  }
+  const day = (iso) => { const d = new Date(iso); return iso && !Number.isNaN(+d) ? d.toISOString().slice(0, 10) : ''; };
+</script>
+<script>
+  const at = (id) => document.getElementById(id);
+  const make = (tag, cls, ...inside) => { const n = document.createElement(tag); if (cls) n.className = cls; n.append(...inside.filter((x) => x !== '' && x != null)); return n; };
+  const two = (n) => String(n).padStart(2, '0'), clock = () => { const d = new Date(); return `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())} ${two(d.getHours())}:${two(d.getMinutes())}`; };
+  const LABEL = { A: 'IPv4', AAAA: 'IPv6', CNAME: 'Same as', MX: 'Mail', NS: 'Name servers', TXT: 'Text', SOA: 'Zone', CAA: 'May certify', DS: 'DNSSEC key' };
+  let run = 0, iana = null;
+
+  function plain(error) {
+    const m = error.message, host = /^Not granted: net (\S+)/.exec(m)?.[1];
+    if (/^Not granted/.test(m)) return `It may not ask ${host ?? 'there'}. Switch that on in Mods, under Domain lookup.`;
+    if (/^Too many calls/.test(m)) return 'Too many questions in this minute. Try again in the next.';
+    if (/no network$/.test(m)) return 'Not found. Perhaps this computer is offline.';
+    return `${m}.`;
+  }
+  async function ask(url, accept) {
+    const r = await bakery.fetch(url, { headers: { accept } });
+    if (!r.ok) throw Object.assign(new Error(r.status === 429 ? 'Too many questions for now. Try again later' : `It answers with ${r.status}`), { status: r.status });
+    try { return JSON.parse(r.body); } catch { throw new Error('It gave an answer that cannot be read'); }
+  }
+  // One box for each service: what it is, who said it and when. An error stays in its own box.
+  function box(title, name, work, mine) {
+    const state = make('p', 'sub', 'Asking'), body = make('div'), foot = make('p', 'sub'), n = make('section', '', make('h2', '', title), state, body, foot); n.setAttribute('aria-label', title); n.dataset.box = name;
+    const done = (async () => { try { const said = await work(body, state); if (mine !== run) return; state.hidden = !said.note; state.textContent = said.note ?? ''; foot.textContent = `${said.from}, ${clock()}`; } catch (e) { if (mine !== run) return; state.className = 'warn'; state.textContent = /^an? /.test(e.message) ? `No answer: it gave ${e.message}.` : `No answer: ${plain(e)}`; foot.textContent = 'This says nothing about the domain.'; } })();
+    return [n, done];
+  }
+  const rows = (l) => make('dl', '', ...l.filter((x) => x[1].length).flatMap(([k, v]) => [make('dt', '', k), make('dd', '', ...v.map((x) => make('div', '', x)))]));
+
+  async function dns(name, body) {
+    const wanted = [...Object.keys(TYPES).map((type) => ({ type, name, label: LABEL[type] })), { type: 'TXT', name: `_dmarc.${name}`, label: 'Mail rule (DMARC)', side: true }], got = []; let i = 0;
+    await Promise.all(Array.from({ length: 4 }, async () => { while (i < wanted.length) { const n = i++, w = wanted[n]; try { got[n] = records(w.type, await ask(`https://cloudflare-dns.com/dns-query?name=${encodeURIComponent(w.name)}&type=${w.type}`, 'application/dns-json')); } catch (e) { got[n] = { error: e }; } } }));
+    if (got.every((g) => g.error)) throw got[0].error;
+    const main = got.filter((g, n) => !wanted[n].side && !g.error), failed = wanted.filter((w, n) => got[n].error), wrong = main.find((g) => g.wrong)?.wrong;
+    if (main.length && main.every((g) => g.none)) return { note: 'There is no such name in DNS.', from: 'Cloudflare 1.1.1.1' };
+    body.append(rows(wanted.map((w, n) => [w.label, (got[n].list ?? []).map((r) => make('span', '', r.data, make('span', 'sub', `  ${short(r.ttl)}`)))])));
+    const empty = wanted.filter((w, n) => !w.side && !got[n].error && !got[n].wrong && !got[n].list.length).map((w) => w.type);
+    if (empty.length) body.append(make('p', 'sub', `No record: ${empty.join(', ')}`)); if (failed.length) body.append(make('p', 'warn', `No answer for: ${failed.map((w) => w.side ? 'DMARC' : w.type).join(', ')}`));
+    if (main.some((g) => g.list.length)) body.append(make('p', 'sub', 'The time after a record: how long others may remember it.'));
+    if (main.some((g) => g.signed)) body.append(make('p', '', 'Signed with DNSSEC, and Cloudflare found the signature right.'));
+    return { note: wrong ? `${wrong}.` : '', from: 'Cloudflare 1.1.1.1' };
+  }
+  async function registered(name, body) {
+    iana ??= await ask('https://data.iana.org/rdap/dns.json', 'application/json'); const r = registryOf(iana, name), end = name.split('.').at(-1);
+    if (!r) return { note: `The registry of .${end} has no public address in IANA's list, so there is nobody to ask here.`, from: 'IANA' };
+    for (const asked of askFor(name)) {
+      let j; try { j = await ask(`${r.url}domain/${asked}`, 'application/rdap+json'); }
+      catch (e) { if (/^Not granted/.test(e.message) && !OWN.has(r.host)) return { note: `.${end} is kept at ${r.host}. This app may only ask seven large registries, and that is not one of them.`, from: 'IANA' }; if (e.status === 404 || e.status === 400) continue; throw e; }
+      const g = registration(j); body.append(rows([['Name', [g.name || asked]], ['Registrar', g.registrar ? [g.registrar] : []], ['Holder', g.holder ? [g.holder] : []], ['Registered', [day(g.from)].filter(Boolean)], ['Runs until', [day(g.until)].filter(Boolean)], ['Changed', [day(g.changed)].filter(Boolean)], ['State', g.status], ['Name servers', g.servers], ['DNSSEC', g.signed === null ? [] : [g.signed ? 'Signed' : 'Not signed']]]));
+      return { from: r.host };
+    }
+    return { note: 'The registry has no such name.', from: r.host };
+  }
+  const OWN = new Set(['rdap.verisign.com', 'rdap.publicinterestregistry.org', 'rdap.identitydigital.services', 'pubapi.registry.google', 'rdap.centralnic.com', 'rdap.nominet.uk', 'rdap.radix.host']);   // as in bakery-app.json
+  async function certs(name, body, mine) {
+    const all = new Map(), names = make('p'), list = make('div'), more = make('button', 'btn', 'More'), says = make('p', 'sub'); let last = '';
+    const page = async () => {
+      const got = certificates(await ask(`https://api.certspotter.com/v1/issuances?domain=${encodeURIComponent(name)}&include_subdomains=true&expand=dns_names&expand=issuer${last ? `&after=${encodeURIComponent(last)}` : ''}`, 'application/json')); if (mine !== run) return 0;
+      const fresh = got.filter((c) => c.id && !all.has(c.id)); for (const c of fresh) { all.set(c.id, c); list.append(make('div', 'cert', make('div', '', c.names.slice(0, 12).join(', ') || 'no names', c.names.length > 12 ? ` and ${c.names.length - 12} more` : ''), make('div', 'sub', `${c.by}, ${day(c.from) || '?'} to ${day(c.until) || '?'}`), c.revoked ? make('div', 'warn', 'Taken back by its maker') : '')); }
+      last = got.at(-1)?.id || last; const own = [...new Set([...all.values()].flatMap((c) => c.names))].filter((n) => n === name || n.endsWith(`.${name}`)).sort();
+      names.textContent = own.length ? `${own.length} ${own.length === 1 ? 'name' : 'names'} so far: ${own.slice(0, 300).join(', ')}` : ''; return fresh.length;
+    };
+    if (!await page()) return { note: 'No certificate that still runs was found in the public logs.', from: 'Cert Spotter by SSLMate' };
+    more.onclick = async () => { more.disabled = true; says.className = 'sub'; says.textContent = 'Asking'; try { const n = await page(); says.textContent = n ? '' : 'That is all of them.'; more.hidden = !n; } catch (e) { says.className = 'warn'; says.textContent = `No answer: ${plain(e)}`; } more.disabled = false; };
+    body.append(names, list, make('p', 'line', more, says)); says.setAttribute('role', 'status'); return { note: 'Only certificates that still run, oldest first.', from: 'Cert Spotter by SSLMate' };
+  }
+
+  async function look() {
+    let name; at('says').textContent = ''; try { name = domainOf(at('name').value); } catch (e) { at('says').textContent = e.message; at('name').focus(); return; }
+    const mine = ++run, parts = [at('dns').checked && box('DNS records', 'dns', (b) => dns(name, b), mine), at('reg').checked && box('Registration', 'reg', (b) => registered(name, b), mine), at('crt').checked && box('Certificates', 'crt', (b) => certs(name, b, mine), mine)].filter(Boolean);
+    if (!parts.length) { at('says').textContent = 'Choose at least one to ask.'; return; }
+    at('go').disabled = true; const shown = make('p', '', 'About ', make('b', '', name)); at('out').replaceChildren(shown, ...parts.map((p) => p[0])); await Promise.all(parts.map((p) => p[1])); if (mine === run) at('go').disabled = false;
+  }
+  at('go').onclick = look; at('name').onkeydown = (e) => { if (e.key === 'Enter' && !e.isComposing && !at('go').disabled) look(); };
+</script>

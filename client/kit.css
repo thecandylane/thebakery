@@ -1,0 +1,228 @@
+/* The control kit, the Bakery way: square, a 2 px black edge, a stepped shadow, the chosen one yellow. One look for each part, made in one place:
+   toggle bar (k-seg), filter bar (k-fb), chip (k-chip), picker (k-sel), menu (k-menu, k-mi), button (k-btn), icon button (cb-i), switch (k-sw), tabs (k-tabs, k-tab, k-x), field (k-find), page (k-page), bar (k-bar).
+   Choice (k-picks) and main button: kit.choice.css.
+   windows/kit.html shows them all by these names. A page never draws one of its own and never bends one: it takes the part and sets only where it stands and how wide it is.
+   The kit's own cyan is the light one; temple.css's --cyan is the dark one, so the kit names it --k-cyan. */
+:root {
+  --k-navy: #000066; --k-deep: #00003a; --k-cyan: #55FFFF;
+  --k-hair: rgba(255, 255, 255, .28); --k-hair2: rgba(85, 255, 255, .5); --k-glass: rgba(0, 0, 90, .88);
+  --k-ui: 'Pixelify Sans', 'VT323', sans-serif; --k-mono: 'VT323', 'Courier New', monospace;
+  --k-ease: cubic-bezier(.2, .8, .2, 1); --k-t1: 100ms; --k-t2: 160ms;
+  --k-ring: 0 0 0 2px #000, 0 0 0 4px var(--yellow);
+  --k-line: 2px solid #000; --k-well: #123A63; --k-face: #2C6A9A; --k-on: var(--yellow); --k-on-ink: #000; --k-soft: #D6E6F7;
+  --k-step: 2px 2px 0 #000, inset .5px .5px 0 rgba(255, 255, 255, .45); --k-sunk: 2px 2px 0 #000, inset 1.5px 1.5px 0 rgba(0, 0, 0, .35);
+}
+html[data-text="plain"] { --k-ui: system-ui, -apple-system, 'Segoe UI', sans-serif; --k-mono: ui-monospace, 'SF Mono', Menlo, monospace }
+html[data-text="plain"] { -webkit-font-smoothing: antialiased }
+/* the phone (always data-text="plain") has sizes of its own (phone.css), made for the pixel letters of its headings and menus: it stays as it is */
+html.ph :is(.k-btn, .k-sel, .k-find) { font-size: 16px }   /* a phone zooms in on a field with smaller letters */
+html.ph {
+  --k-ui: 'Pixelify Sans', 'VT323', sans-serif; --k-mono: 'VT323', 'Courier New', monospace; --k-cap: 'Silkscreen', 'VT323', monospace;
+  -webkit-font-smoothing: none;
+}
+:is(.k-tabs, .k-seg, .k-chip, .k-sel, .k-btn, .k-sw, .k-menu) { font-variant-ligatures: none }
+:is(.k-tabs, .k-tab, .k-seg, .k-fb, .k-chip, .k-sel, .k-btn, .cb-i, .k-x, .k-find, .k-sw)[hidden] { display: none !important }   /* the kit's display would otherwise win over the hidden attribute */
+:is(.k-tab, .k-seg > button, .k-chip, .k-sel, .k-btn, .cb-i, .k-sw, .k-mi, .k-x, .k-page):focus-visible { outline: 0; box-shadow: var(--k-ring); position: relative; z-index: 3 }
+:is(.k-chip, .k-sel, .k-btn, .cb-i, .k-sw, .k-find, .k-seg > button):disabled, :is(.k-tab, .k-btn)[aria-disabled="true"], .k-seg[aria-disabled="true"] { opacity: .45; pointer-events: none }
+/* a press answers in the same frame; only the way back is slow */
+:is(.k-tab, .k-seg > button, .k-chip, .k-sel, .k-btn, .cb-i, .k-sw, .k-mi, .k-x):active { transition-duration: 0s }
+:is(.k-btn, .cb-i) svg { display: block; flex: none }
+
+/* tabs: the active one joins the body under it, with a 2 px yellow line on top; the close shows on hover or focus */
+.k-tabs { display: flex; align-items: flex-end; gap: 2px; height: 28px; min-width: 0; padding: 0 2px; background: var(--k-deep); border-bottom: .5px solid var(--k-hair) }
+.k-tabs.bare { padding: 0; background: none; border-bottom: 0 }   /* in a bar that has a ground of its own */
+.k-tab {
+  position: relative; display: inline-flex; align-items: center; gap: 6px; height: 28px; min-width: 0; padding: 0 6px 0 10px; color: var(--gray); background: rgba(0, 0, 0, .3);
+  border: 0; border-radius: 0; font-family: var(--k-ui); font-size: 15px; line-height: 20px; white-space: nowrap; cursor: pointer;
+  transition: transform var(--k-t1) var(--k-ease), background-color var(--k-t1) linear, color var(--k-t1) linear;
+}
+.k-tab:hover { transform: translateY(-1px); color: var(--white); background: rgba(85, 255, 255, .14) }
+.k-tab:active { transform: none; background: rgba(85, 255, 255, .28) }
+.k-tab[aria-selected="true"] { height: 28.5px; margin-bottom: -.5px; padding-bottom: .5px; color: var(--white); background: var(--tb, var(--blue)) }
+.k-tab[aria-selected="true"]:hover { transform: none }
+.k-tab[aria-selected="true"]::before { content: ''; position: absolute; left: 0; right: 0; top: 0; height: 2px; background: var(--yellow) }
+.k-tab .tt { min-width: 0; overflow: hidden; text-overflow: ellipsis }
+.k-tab .mark { flex: none }
+.k-x {
+  display: grid; place-items: center; flex: none; width: 14px; height: 14px; padding: 0; color: var(--gray); background: none; border: 0; border-radius: 0;
+  font-family: var(--k-mono); font-size: 17px; line-height: 14px; cursor: pointer; transition: opacity 150ms linear, background-color var(--k-t1) linear;
+}
+.k-x:hover { color: var(--white); background: rgba(255, 255, 255, .2) }
+.k-x:active { background: rgba(255, 255, 255, .4) }
+@media (hover: hover) { .k-tab:not(:hover, :focus-within) .k-x { opacity: 0 } }
+
+/* toggle bar: one choice of a few, sunk in a dark well. The yellow plate slides to the chosen one: its place comes from the anchor, so any number of any width works */
+:is(.k-seg, .k-fb) { flex: none; box-sizing: border-box; max-width: 100%; height: 30px; background: var(--k-well); border: var(--k-line); border-radius: 0; box-shadow: var(--k-sunk) }
+.k-seg { position: relative; isolation: isolate; display: inline-flex; anchor-scope: --k-chosen }
+.k-seg > button {
+  flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; padding: 0 10px; color: var(--k-soft); background: none; border: 0; border-radius: 0; font-family: var(--k-ui); font-size: 14px; line-height: 26px; white-space: nowrap; cursor: pointer;
+  transition: background-color var(--k-t1) linear, color var(--k-t2) linear;
+}
+.k-seg > button:has(> svg) { display: inline-flex; align-items: center; justify-content: center; gap: 6px }
+.k-seg > button > i { margin-left: 4px; font-style: normal; opacity: .7 }
+.k-seg > button > i:empty { display: none }
+.k-seg > button:hover { color: var(--white); background: rgba(255, 255, 255, .12) }
+.k-seg > button:active { background: rgba(255, 255, 255, .28) }
+.k-seg > button[aria-checked="true"], .k-seg > button[aria-checked="true"]:hover { anchor-name: --k-chosen; color: var(--k-on-ink); background: none }
+.k-seg > [aria-checked="true"] svg, .cb-i:not(.tog)[aria-pressed="true"] svg { filter: drop-shadow(1px 0 #000) drop-shadow(-1px 0 #000) drop-shadow(0 1px #000) drop-shadow(0 -1px #000) }   /* a yellow drawing on the yellow of what is chosen */
+.k-seg::before {
+  content: ''; position: absolute; z-index: -1; top: 0; bottom: 0; left: anchor(--k-chosen left); width: anchor-size(--k-chosen width); background: var(--k-on); box-shadow: 0 0 0 2px #000, inset .5px .5px 0 rgba(255, 255, 255, .9);
+  transition: left 180ms var(--k-ease), width 180ms var(--k-ease);
+}
+html.still .k-seg::before { transition: none }
+
+/* chip: a mark and a count */
+.k-chip {
+  display: inline-flex; align-items: center; justify-content: center; gap: 5px; height: 26px; padding: 0 9px 0 7px; color: var(--k-soft); background: var(--k-well); border: var(--k-line); border-radius: 0; box-shadow: var(--k-step);
+  font-family: var(--k-mono); font-size: 18px; line-height: 20px; cursor: pointer; transition: background-color var(--k-t1) linear, color var(--k-t1) linear;
+}
+.k-chip:hover { color: var(--white); background: var(--k-face) }
+.k-chip:active { transform: translate(1px, 1px); box-shadow: 1px 1px 0 #000 }
+.k-chip[aria-pressed="true"] { color: var(--k-on-ink); background: var(--k-on) }
+/* filter bar: the chips of one group in one well, all of one width, always one line. An empty state (none) is dim */
+.k-fb { display: flex }
+.k-fb > .k-chip { flex: 1 1 0; min-width: 0; padding: 0 4px; background: none; border: 0; box-shadow: none }
+.k-fb > .k-chip + .k-chip { border-left: 1px solid rgba(0, 0, 0, .55) }
+.k-fb > .k-chip:hover { background: rgba(255, 255, 255, .12) }
+.k-fb > .k-chip:active { transform: none; background: rgba(255, 255, 255, .28); box-shadow: none }
+.k-fb > .k-chip[aria-pressed="true"] { position: relative; z-index: 1; background: var(--k-on); box-shadow: 0 0 0 2px #000, inset .5px .5px 0 rgba(255, 255, 255, .9) }
+.k-fb > .k-chip.none:not([aria-pressed="true"]) { opacity: .45 }
+
+/* picker, and the menu it opens */
+.k-sel {
+  display: inline-flex; align-items: center; gap: 8px; height: 26px; min-width: 0; padding: 0 6px 0 8px; color: var(--white); background: var(--k-face); border: var(--k-line); border-radius: 0; box-shadow: var(--k-step);
+  font-family: var(--k-mono); font-size: 18px; line-height: 20px; white-space: nowrap; cursor: pointer; transition: transform var(--k-t1) var(--k-ease), box-shadow var(--k-t1) var(--k-ease), filter var(--k-t1) linear;
+}
+.k-sel:hover { filter: brightness(1.15) }
+.k-sel:active, .k-sel[aria-expanded="true"] { transform: translate(1px, 1px); box-shadow: 1px 1px 0 #000 }
+/* chosen for the next message, not for this one */
+.k-sel.next { color: var(--k-on) }
+.k-sel .k-t { min-width: 0; overflow: hidden; text-overflow: ellipsis }
+.k-sel .k-ar { flex: none; font-size: 14px; color: var(--k-soft) }
+.k-menu {
+  position: fixed; z-index: 5000; min-width: 150px; max-width: 320px; max-height: 70vh; overflow: auto; padding: 4px; color: var(--white); background: var(--k-well); border: var(--k-line); border-radius: 0;
+  box-shadow: 3px 3px 0 #000, inset .5px .5px 0 rgba(255, 255, 255, .45);
+}
+.k-menu, .k-list { scrollbar-color: rgba(127, 160, 200, .6) transparent }   /* no white track where scroll bars always show */
+.k-mi {
+  display: flex; align-items: center; gap: 8px; width: 100%; height: 24px; padding: 0 12px 0 6px; color: inherit; background: none; border: 0; border-radius: 0; text-align: left;
+  font-family: var(--k-mono); font-size: 18px; line-height: 20px; white-space: nowrap; cursor: pointer; transition: background-color var(--k-t1) linear;
+}
+.k-mi:hover, .k-mi:focus-visible { background: rgba(85, 255, 255, .2) }
+.k-mi:focus-visible { box-shadow: none }
+.k-mi:active { background: rgba(85, 255, 255, .4) }
+.k-mi .k-ck { flex: none; width: 14px; text-align: center; color: var(--k-cyan) }
+
+/* page: a small picture of a page in a strip of them, the chosen one with a yellow edge. new, other, gone: what a change that waits does to it */
+.k-page { position: relative; display: block; box-sizing: border-box; width: 100%; padding: 0; overflow: hidden; background: #fff; border: var(--k-line); border-radius: 0; box-shadow: 2px 2px 0 #000; cursor: pointer }
+.k-page > svg { display: block; width: 100%; height: auto; pointer-events: none }
+.k-page:hover { filter: brightness(1.05) }
+.k-page[aria-selected="true"] { box-shadow: 0 0 0 2px var(--yellow) }
+.k-page.dim > svg, .k-page.gone > svg { opacity: .35 }
+.k-page.new { border-color: #b7ebc0; box-shadow: 0 0 0 2px #b7ebc0 } .k-page.other { border-color: #fff475 } .k-page.gone { border-color: #fad2cf; box-shadow: 0 0 0 2px #fad2cf }
+
+/* bar: how far something is, from 0 to 1 (--of). --bar: its colour, green when it says nothing */
+.k-bar { display: block; height: 6px; background: linear-gradient(var(--bar, var(--lgreen)) 0 0) 0 / calc(var(--of, 0) * 100%) 100% no-repeat, rgba(140, 170, 210, .3) }
+
+/* tip: one line of help by what is typed; the part that is meant is bold */
+.k-tip { position: fixed; z-index: 5000; box-sizing: border-box; max-width: calc(100vw - 12px); padding: 2px 8px; color: var(--white); background: var(--k-well); border: var(--k-line); box-shadow: 3px 3px 0 #000; font: 18px/22px var(--k-mono); overflow-wrap: anywhere }
+.k-tip[hidden] { display: none }
+.k-tip b { font-weight: 700; color: var(--k-cyan) }
+
+/* buttons: 2 px black border, stepped shadow, a 1 px lift on hover, pressed at once */
+.k-btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 26px; padding: 0 10px; color: var(--black); background: var(--gray); border: 2px solid var(--black); border-radius: 0; text-decoration: none;
+  box-shadow: 2px 2px 0 var(--black), inset .5px .5px 0 rgba(255, 255, 255, .85); font-family: var(--k-ui); font-size: 15px; line-height: 20px; white-space: nowrap; cursor: pointer;
+  transition: transform var(--k-t1) var(--k-ease), box-shadow var(--k-t1) var(--k-ease), background-color var(--k-t1) linear;
+}
+.k-btn:hover { transform: translate(-1px, -1px); box-shadow: 3px 3px 0 var(--black), inset .5px .5px 0 #fff }
+.k-btn:active { transform: translate(1px, 1px); box-shadow: 1px 1px 0 var(--black); }
+.k-btn.go { background: var(--lgreen) }
+.k-btn.warn { background: var(--yellow) }
+.k-btn.stop { background: var(--lred) }
+/* the quiet one is blue, and so is a big one, its picture over its name: both are pressed like the icon button */
+.k-btn:is(.ghost, .big) { color: var(--white); background: var(--k-face); box-shadow: var(--k-step) }
+.k-btn:is(.ghost, .big):hover { transform: none; filter: brightness(1.15) }
+.k-btn:is(.ghost, .big):active { transform: translate(1px, 1px); box-shadow: 1px 1px 0 #000 }
+.k-btn.big { flex-direction: column; gap: 8px; height: auto }
+.k-btn[aria-pressed="true"] { color: var(--k-on-ink); background: var(--k-on) }
+.k-btn.sm { height: 22px; padding: 0 7px; font-size: 14px }
+.k-btn:focus-visible { box-shadow: var(--k-ring) }
+
+/* switch: a plate in a well, green while it is on */
+.k-sw { position: relative; display: inline-block; flex: none; box-sizing: border-box; width: 42px; height: 22px; padding: 0; background: var(--k-well); border: var(--k-line); border-radius: 0; box-shadow: 2px 2px 0 #000; cursor: pointer; transition: background-color var(--k-t2) linear }
+.k-sw::after { content: ''; position: absolute; top: 0; left: 0; width: 18px; height: 18px; background: var(--gray); box-shadow: 0 0 0 2px #000, inset .5px .5px 0 #fff; transition: transform var(--k-t2) var(--k-ease), background-color var(--k-t2) linear }
+.k-sw:hover { filter: brightness(1.15) }
+.k-sw:active { filter: brightness(.85) }
+.k-sw[aria-checked="true"] { background: var(--lgreen) }
+.k-sw[aria-checked="true"]::after { transform: translateX(20px); background: var(--white) }
+
+/* the menu of the + and of the chat bar: icon, name, note, key; heads, lines, a search field (menu.ts) */
+svg.bk { display: block; flex: none }
+.k-menu.big { display: flex; flex-direction: column; min-width: 230px; max-width: min(460px, calc(100vw - 16px)); padding: 0; overflow: hidden }
+.k-menu.big[hidden] { display: none }
+.k-list { flex: 1; min-height: 0; overflow: auto; padding: 5px }
+.k-menu.big .k-mi { height: 28px; gap: 10px; padding: 0 10px }
+.k-mi .k-ic { flex: none; display: grid; place-items: center; width: 20px; height: 20px }
+.k-mi .k-lb { flex: 1 0 auto; max-width: 300px; overflow: hidden; text-overflow: ellipsis }
+.k-mi .k-nt { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--k-dim, #9FB4D8) }
+.k-key { flex: none; margin-left: 12px; padding: 0 5px; font: 16px/18px var(--k-mono); color: #C9D8F2; background: rgba(0, 0, 0, .35); border: .5px solid var(--k-hair) }
+.k-mi .k-more { flex: none; color: var(--k-cyan) }
+.k-menu.big .k-mi[disabled] { opacity: .4; cursor: default; background: none }
+.k-menu.big .k-mi[aria-checked="true"], .k-menu.big .k-mi[aria-selected="true"], .k-list .k-mi[aria-selected="true"] { background: rgba(85, 255, 255, .2) }
+.k-menu.big .k-mi[aria-checked="true"] .k-lb { color: var(--k-cyan) }
+.k-hd { display: flex; align-items: center; gap: 8px; padding: 6px 10px 2px; color: #9FB4D8; font: 15px/20px var(--k-ui) }
+.k-ln { height: 0; margin: 4px 0; border-top: .5px solid var(--k-hair) }
+/* field: what is typed, sunk in the same well as a toggle bar. On top of a menu it is part of the menu: only the line under it */
+.k-find { box-sizing: border-box; width: 100%; min-width: 0; height: 28px; padding: 0 8px; color: var(--white); background: var(--k-well); border: var(--k-line); border-radius: 0; box-shadow: inset 1.5px 1.5px 0 rgba(0, 0, 0, .35); font: 18px/20px var(--k-mono) }
+.k-find:hover { background: #17477a }
+.k-find:focus { outline: 0; border-color: var(--k-cyan) }
+.k-find::placeholder { color: #8FA6C8 }
+.k-find.sm { height: 22px; padding: 0 6px }
+.k-menu > .k-find { flex: none; height: 32px; border-width: 0 0 2px }
+.pf-form { display: flex; flex-direction: column; gap: 6px; width: 420px; max-width: 100%; box-sizing: border-box; padding: 4px 10px 10px }
+.pf-form.rn { width: 280px; padding: 8px }
+.pf-form .k-hd { padding: 2px 0 }
+.rules-l { display: grid; gap: 4px; max-height: 280px; overflow: auto }
+.rules-l .rule { display: flex; align-items: flex-start; gap: 8px }
+.rules-l .rule .nm { flex: 1; min-width: 0; overflow-wrap: anywhere }
+.pf-form .k-nt { color: var(--k-dim, #9FB4D8) }
+.rules-full { color: var(--yellow) }
+.rules-full[hidden] { display: none }
+.osw { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 28px; cursor: pointer }
+.ojob { overflow-wrap: anywhere }
+.ojob + .ojob { margin-top: 8px }
+.ojob > div:first-child { display: flex; flex-wrap: wrap; gap: 8px }
+.ojob .files { color: var(--k-dim, #9FB4D8) }
+.ojob :is(.why, .st) { color: var(--yellow) }
+.pf-list { display: grid; gap: 4px }
+.pf { display: grid; grid-template-columns: 130px 1fr 18px; gap: 6px; align-items: center }
+.pf.go { grid-template-columns: max-content minmax(0, 1fr) max-content max-content; row-gap: 2px }
+.pf.go .sub { grid-column: 2 / -1; display: flex; flex-wrap: wrap; gap: 6px; min-width: 0 }
+.pf.go .out { color: var(--yellow) }
+.pf-ft { display: flex; gap: 8px }
+.pf-ft .grow { flex: 1 }
+/* icon button: a square that is its icon. .sm stands in the bar of a pane or a window */
+.cb-i { display: inline-grid; place-items: center; flex: none; box-sizing: border-box; min-width: 28px; height: 28px; padding: 0 3px; color: var(--white); background: var(--k-face); border: var(--k-line); border-radius: 0; box-shadow: var(--k-step); font: 18px/18px var(--k-mono); white-space: nowrap; cursor: pointer;
+  transition: background-color var(--k-t1) linear, border-color var(--k-t1) linear, transform var(--k-t1) var(--k-ease) }
+.cb-i.sm { min-width: 22px; height: 22px; padding: 0 1px }
+.cb-i:hover { filter: brightness(1.15) }
+.cb-i:active { transform: translate(1px, 1px); box-shadow: 1px 1px 0 #000 }
+.cb-i[aria-pressed="true"] { color: var(--k-on-ink); background: var(--k-on) }
+.cb-i.go { background: var(--lgreen) }
+.cb-i.red { background: var(--lred) }
+.cb-i.txt { padding: 0 8px; font: 17px/20px var(--k-mono) }
+/* a switch: its icon in colour while it is on, grey while it is off */
+.cb-i.tog svg { filter: grayscale(1) brightness(.75); transition: filter var(--k-t2) linear }
+.cb-i.tog[aria-pressed="true"] { border-color: var(--k-on); background: #404F5D }
+.cb-i.tog[aria-pressed="true"] svg { filter: none }
+.cb-i.tog.txt[aria-pressed="true"] { color: var(--yellow) }
+.cb-pop .k-mi .k-lb { flex: 0 0 auto }
+.cb-pop .k-mi .k-nt { flex: 1 1 0 }
+
+/* plain letters (Settings.text): the controls read in the system's face; their heights stay */
+html[data-text="plain"]:not(.ph) :is(.k-tab, .k-btn, .cb-i, .k-find, .k-tip) { font-family: var(--k-ui); font-size: 14px }
+html[data-text="plain"]:not(.ph) :is(.k-seg > button, .k-btn.sm, .k-find.sm, .k-chip, .k-sel, .k-mi, .k-hd, .cb-i.txt) { font-family: var(--k-ui); font-size: 13px }
+html[data-text="plain"]:not(.ph) .k-key { font-family: var(--k-ui); font-size: 12px }
+html[data-text="plain"]:not(.ph) .k-sel .k-ar { font-size: 16px }
+html[data-text="plain"]:not(.ph) .k-x { font-family: var(--k-ui); font-size: 14px }

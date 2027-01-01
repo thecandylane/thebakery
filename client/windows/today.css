@@ -1,0 +1,51 @@
+/* Today: the owner's day, once a calendar is there, and their tickets. Narrow: the next meeting, then lists. Wide: the day as a line, the tickets beside it. */
+body { padding: 0 8px 10px }
+.bad { color: var(--warn) }
+.top { display: flex; align-items: center; gap: 6px; padding: 6px 4px 2px; color: var(--ink2) }
+.top:empty { display: none }
+.top [aria-pressed="true"] { background: var(--blue); color: var(--white) }
+.fd { display: flex; align-items: center; gap: 8px; padding: 3px 4px; color: var(--ink2) }
+.fd .t { width: 70px }
+.fd input { padding: 1px 6px 2px; border: 1px solid currentColor; background: var(--field); color: var(--ink) }
+.next { display: flex; align-items: center; gap: 8px; margin: 6px 4px; padding: 6px 8px 8px; color: var(--ink2); border: 2px solid var(--lcyan) }
+.next .big { font-size: 40px; line-height: 34px }
+.ag { display: flex; align-items: center; gap: 8px; padding: 2px 4px; color: var(--ink2) }
+.ag .t { width: 42px; color: var(--mute) }
+.day { display: none }
+.g { display: flex; gap: 8px; padding: 8px 4px 2px; color: var(--head) }
+.g .n { color: var(--mute) }
+.jd { display: flex; align-items: center; gap: 8px; width: 100%; padding: 3px 4px; font: inherit; color: var(--ink2); text-align: left; background: none; border: 0; cursor: pointer }
+.jd:hover { background: var(--blue); color: var(--white) }
+.jd .t { flex: none; width: 130px; color: var(--mute) } .jd .t.bad { color: var(--warn) } .jd:hover .t { color: inherit }
+.jd .x { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+.tk { display: flex; align-items: center; gap: 8px; padding: 3px 4px; color: var(--ink2) }
+.tk + .tk { border-top: 1px solid var(--track) }
+.tk .w { flex: 1; min-width: 0 }
+.tk .w > * { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
+.tk .tl { color: inherit; text-decoration: none }
+.tk .tl:hover { text-decoration: underline }
+.tk .k { color: var(--ink); margin-right: 8px }
+.tk .pr { color: inherit; margin-right: 10px }
+.st { flex: none; display: inline-flex; align-items: center; gap: 6px; padding: 1px 6px 2px; border: 0; cursor: pointer }
+.st i { width: 8px; height: 8px; background: currentColor }
+.who { display: none }
+:root { --hour: var(--white) }
+html[data-win="glass"] { --hour: #06123a }
+@media (min-width: 560px) {
+  .who { display: inline }
+  body.on { height: 100vh; overflow: hidden }
+  body.on #app { height: 100%; display: flex; flex-direction: column }
+  body.on .two { flex: 1; min-height: 0; display: flex; gap: 8px }
+  body.on .tix { flex: 1; min-width: 0; overflow-y: auto }
+  .soon { display: none }
+  body.on .day { display: block; position: relative; flex: none; width: 316px; margin: 12px 0 14px; border-right: 1px solid var(--track) }
+  .hr { position: absolute; left: 0; right: 8px; border-top: 1px solid var(--track); color: var(--mute) }
+  .hr span { position: absolute; top: -10px; left: 0; padding-right: 5px; background: var(--hour) }
+  .ev { position: absolute; display: flex; align-items: center; gap: 8px; min-height: 20px; padding: 0 4px 0 8px; overflow: hidden; box-shadow: inset 0 1px var(--hour) }
+  .ev .x { white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
+  .ev.past { opacity: .5 }
+  .fr { position: absolute; left: 58px; color: var(--mute) }
+  .now { position: absolute; left: 0; right: 8px; border-top: 2px solid var(--lred); pointer-events: none }
+  .now span { position: absolute; top: -11px; left: 0; padding: 0 3px; background: var(--lred); color: var(--black) }
+}
+html[data-text="plain"]:not(.ph) .next .big { font-size: 28px }   /* plain letters (Settings.text) */

@@ -1,0 +1,26 @@
+{
+  "name": "Security research",
+  "about": "CVE lookup, findings, a decoder and domains",
+  "bakery": ">=1.0.0",
+  "apps": ["bakery.cve","bakery.findings","bakery.decoder","bakery.domain","bakery.hex"],
+  "windows": [
+    {"id": "bakery.cve:main", "x": 0, "y": 0, "w": 44, "h": 60},
+    {"id": "bakery.findings:main", "x": 44, "y": 0, "w": 56, "h": 60},
+    {"id": "bakery.decoder:main", "x": 0, "y": 60, "w": 38, "h": 40},
+    {"id": "bakery.domain:main", "x": 38, "y": 60, "w": 36, "h": 40},
+    {"id": "needs", "x": 74, "y": 60, "w": 26, "h": 40}
+  ],
+  "look": {"scene":"city","time":"night","win":"glass","calm":false,"fish":false,"pins":["baker","needs","bakery.findings:main","bakery.hex:main"]},
+  "baker": "away",
+  "workflow": [
+    {"kind": "build", "name": "Build"},
+    {"kind": "review", "name": "Security review", "words": "Read the change as someone who wants to break it. Look at input that is not checked, secrets in the code or the log, who may call it, and new packages. Name each finding with its file and how to show it."},
+    {"kind": "you", "name": "You"},
+    {"kind": "commit", "name": "Commit"}
+  ],
+  "prompts": [
+    {"title": "Threat model", "text": "Read this project and write a short threat model: what is worth protecting, who could reach it, and the three weakest places."},
+    {"title": "Check packages", "text": "List the packages this project uses that have known security problems, how bad each is here, and the smallest update that helps."},
+    {"title": "Write it up", "text": "Turn the notes I give you into a clear report: what it is, how to repeat it, what it can do, and how to fix it."}
+  ]
+}

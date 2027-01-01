@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en" data-text="plain">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' blob: data:; connect-src 'self' data:; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<title>Notepad</title>
+<link rel="preload" href="../vendor/quill/quill.js" as="script">
+<link rel="stylesheet" href="../temple.css">
+<link rel="stylesheet" href="../kit.css">
+<link rel="stylesheet" href="../vendor/quill/quill.core.css">
+<link rel="stylesheet" href="window.css">
+<link rel="stylesheet" href="papers.css">
+<link rel="stylesheet" href="../docs.css">
+<link rel="stylesheet" href="notepad.css">
+</head>
+<body class="docs flow papers notes">
+<aside id="side" aria-label="Notes">
+  <div class="top"><button type="button" id="new" class="k-btn">New note</button><button type="button" id="bin" class="k-btn ghost" aria-pressed="false">Bin</button></div>
+  <input id="q" class="k-find" type="search" placeholder="Search" aria-label="Search notes" spellcheck="false" autocomplete="off">
+  <div id="list" role="list"></div>
+  <div id="undo" role="status" hidden></div>
+</aside>
+<main id="main">
+  <div id="tools" role="toolbar" aria-label="Note"></div>
+  <div id="say" role="status" hidden></div>
+  <div id="scroll" tabindex="-1"><div id="paper" class="sheet"><div id="ed"></div><div id="was" hidden></div></div></div>
+</main>
+<script type="module" src="notepad.ts"></script>
+</body>
+</html>

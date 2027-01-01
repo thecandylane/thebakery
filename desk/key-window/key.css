@@ -1,0 +1,11 @@
+body { margin: 0; background: #000066; color: #fff; font: 14px -apple-system, system-ui, sans-serif; }
+form { padding: 20px 24px; }
+h1 { font-size: 17px; margin: 0 0 8px; }
+p { margin: 0 0 12px; color: #ccd; }
+input { width: 100%; box-sizing: border-box; padding: 8px 10px; font: 13px ui-monospace, monospace; background: #000033; color: #fff; border: 1px solid #446; border-radius: 6px; }
+#n { margin-bottom: 8px; }
+#said { min-height: 1.4em; margin-top: 10px; }
+#said.bad { color: #ffb0b0; }
+.row { display: flex; justify-content: flex-end; gap: 8px; }
+button { padding: 6px 16px; border-radius: 6px; border: 1px solid #446; background: #11117a; color: #fff; font: inherit; }
+button[type=submit] { background: #3a3aff; border-color: #3a3aff; }

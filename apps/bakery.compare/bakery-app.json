@@ -1,0 +1,15 @@
+{
+  "id": "bakery.compare",
+  "version": "1.0.0",
+  "title": "Compare",
+  "publisher": "bakery",
+  "bakery": ">=1.0.0",
+  "platforms": ["darwin", "linux", "win32"],
+  "windows": [{ "id": "main", "page": "index.html", "icon": "docs", "color": "blue", "w": 900, "h": 640 }],
+  "rights": {
+    "files": [
+      { "name": "before", "label": "File before", "pick": "file" },
+      { "name": "after", "label": "File after", "pick": "file" }
+    ]
+  }
+}

@@ -1,0 +1,100 @@
+<style>
+  html { background: #0A1234; color: #D4EEFF; color-scheme: dark }   /* dark, as the desk's own windows */
+  body { display: flex; flex-direction: column; gap: 8px; padding: 10px }
+  .row { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center }
+  .btn { min-height: 34px } select { min-height: 34px; border: 1px solid #B8C9E0; background: #050A20; color: var(--white) }
+  .count { color: var(--white); font-size: 1.4em; font-variant-numeric: tabular-nums }
+  #stage { flex: 1; min-height: 0; display: grid; place-items: center; overflow: hidden }
+  #sea { display: block; touch-action: none; cursor: pointer }   /* a finger steers here and does not scroll */
+  p { margin: 0; min-height: 40px; color: var(--white) } #keys { color: #B8C9E0; min-height: 0 } @media (hover: none) { #keys { display: none } }
+</style>
+
+<div class="row"><button class="btn" id="go">Start</button><select id="pace" aria-label="Speed"></select><span>Shrimps</span><span class="count" id="score">0</span><span id="best"></span></div>
+<div id="stage"><canvas id="sea" tabindex="0" role="application" aria-label="The sea. Arrow keys steer the eel"></canvas></div>
+<p id="news" role="status"></p>
+<p id="keys">Arrow keys steer, Space stops and goes on</p>
+
+<script>
+  // ==== Part 1: the rules. Nothing in this part touches the page, so the check runs it by itself (desk/e2e/app-snake.mjs).
+  // The sea is SIDE by SIDE squares, numbered row by row. eel: its squares, the head first. way: where it goes. turns: up to two turns that were pressed and not yet taken, so quick keys are not lost.
+  const SIDE = 17, WAYS = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] }, BACK = { up: 'down', down: 'up', left: 'right', right: 'left' };
+  const at = (x, y) => y * SIDE + x;
+  // A shrimp comes to one of the free squares. -1: there is none left.
+  function shrimp(eel, rnd) { const taken = new Set(eel), free = []; for (let i = 0; i < SIDE * SIDE; i++) if (!taken.has(i)) free.push(i); return free.length ? free[Math.floor(rnd() * free.length)] : -1; }
+  function fresh(rnd) { const y = SIDE >> 1, eel = [at(5, y), at(4, y), at(3, y), at(2, y)]; return { eel, way: 'right', turns: [], food: shrimp(eel, rnd), score: 0, state: 'ready' }; }
+  // It cannot turn back on itself, and the same way again is no turn.
+  function turn(g, way) { const last = g.turns.at(-1) ?? g.way; if (way === last || way === BACK[last] || g.turns.length > 1) return g; return { ...g, turns: [...g.turns, way] }; }
+  function step(g, rnd) {
+    const [way = g.way, ...turns] = g.turns, x = g.eel[0] % SIDE + WAYS[way][0], y = Math.floor(g.eel[0] / SIDE) + WAYS[way][1], next = { ...g, way, turns };
+    if (x < 0 || y < 0 || x >= SIDE || y >= SIDE) return { ...next, state: 'wall' };
+    const head = at(x, y), eats = head === g.food, body = eats ? g.eel : g.eel.slice(0, -1);   // the end of the tail moves on too, so the head may go where it was
+    if (body.includes(head)) return { ...next, state: 'bite' };
+    const eel = [head, ...body]; if (!eats) return { ...next, eel }; const food = shrimp(eel, rnd); return { ...next, eel, food, score: g.score + 1, state: food < 0 ? 'full' : g.state };
+  }
+  // ==== end of part 1
+
+  // ==== Part 2: the game
+  const $ = (id) => document.getElementById(id), sea = $('sea'), c = sea.getContext('2d');
+  // Steps a second. `press`: it moves one square each time you steer, and never by itself. That is where it begins under Reduce motion.
+  const PACES = { slow: ['Slow', 4], normal: ['Normal', 7], fast: ['Fast', 11], press: ['One square a press', 0] };
+  const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let g = fresh(Math.random), pace = 'normal', chosen = false, best = {}, timer = 0, trouble = '';
+  const over = () => ['wall', 'bite', 'full'].includes(g.state);
+
+  function go() { if (over()) g = fresh(Math.random); g = { ...g, state: 'on' }; clearTimeout(timer); if (PACES[pace][1]) timer = setTimeout(tick, 1000 / PACES[pace][1]); draw(); }
+  function tick() { move(); if (g.state === 'on' && PACES[pace][1]) timer = setTimeout(tick, 1000 / PACES[pace][1]); }
+  function move() { g = step(g, Math.random); if (over()) end(); draw(); }
+  function rest() { if (g.state !== 'on') return; clearTimeout(timer); g = { ...g, state: 'rest' }; draw(); }
+  function end() { clearTimeout(timer); if (g.score > (best[pace] ?? 0)) { best = { ...best, [pace]: g.score }; news = 'Your best so far'; void keep(); } else news = ''; }
+  let news = '';
+  function steer(way) {
+    if (over()) return; const began = g.state !== 'on'; if (began) { if (g.state === 'ready' && way === BACK[g.way]) return; go(); }
+    g = turn(g, way); if (!PACES[pace][1]) { if (way !== BACK[g.way] || g.turns.length) move(); }
+  }
+  // The best score for each speed. The higher one stays, also when another window wrote one meanwhile.
+  const higher = (a, b) => { const out = {}; for (const k of Object.keys(PACES)) { const n = Math.max(...[a?.[k], b?.[k]].filter(Number.isFinite), 0); if (n) out[k] = n; } return out; };
+  async function keep() {
+    try { for (let i = 0; i < 5; i++) { const was = await bakery.get('best'); best = higher(was, best); try { await bakery.set('best', best, was ?? ''); break; } catch (e) { if (!/changed since/.test(e.message)) throw e; } } trouble = ''; } catch (e) { trouble = /^Not granted/.test(e.message) ? 'Your best is not kept. Switch on its data in Mods' : `Not kept: ${e.message}`; }
+    draw();
+  }
+
+  // ==== Part 3: the page. The eel is drawn in whole squares, and nothing moves but by a step.
+  function fit() { const side = Math.max(170, Math.floor((Math.min($('stage').clientWidth, $('stage').clientHeight) - 8) / SIDE) * SIDE), px = Math.round(side * (devicePixelRatio || 1)); if (sea.width !== px) { sea.width = sea.height = px; sea.style.width = sea.style.height = `${side}px`; } paint(); }
+  function paint() {
+    const s = sea.width / SIDE, box = (i, a, b, w, h, colour) => { c.fillStyle = colour; c.fillRect((i % SIDE + a) * s, (Math.floor(i / SIDE) + b) * s, w * s, h * s); };
+    for (let i = 0; i < SIDE * SIDE; i++) box(i, 0, 0, 1.02, 1.02, (i % SIDE + Math.floor(i / SIDE)) % 2 ? '#0E4C8A' : '#0B4480');
+    if (g.food >= 0) { box(g.food, .2, .25, .5, .3, '#FF9C9C'); box(g.food, .55, .4, .25, .35, '#FF9C9C'); box(g.food, .3, .55, .1, .2, '#FFFFFF'); box(g.food, .5, .55, .1, .2, '#FFFFFF'); box(g.food, .28, .32, .1, .1, '#000000'); }
+    g.eel.forEach((i, n) => {
+      if (n) { const p = g.eel[n - 1], dx = p % SIDE - i % SIDE, dy = Math.floor(p / SIDE) - Math.floor(i / SIDE); box(i, dx < 0 ? -.1 : .1, dy < 0 ? -.1 : .1, dx ? 1 : .8, dy ? 1 : .8, n % 3 ? '#FFFF55' : '#E0B030'); }   // a little into the next one, so that it is one body
+      else box(i, .04, .04, .92, .92, '#FFFF55');
+    });
+    const [x, y] = WAYS[g.way], h = g.eel[0]; for (const side of [-1, 1]) box(h, .4 + x * .22 + (y ? side * .22 : 0), .4 + y * .22 + (x ? side * .22 : 0), .2, .2, '#000000');
+  }
+  function draw() {
+    paint(); $('score').textContent = g.score; $('best').textContent = best[pace] ? `Best ${best[pace]}` : ''; $('pace').value = pace; $('pace').disabled = g.state === 'on' && !!PACES[pace][1];
+    $('go').textContent = { ready: 'Start', on: 'Stop', rest: 'Go on' }[g.state] ?? 'New game';
+    const end = { wall: 'The eel swam into the rock', bite: 'The eel bit itself', full: 'The sea is full. There is no more to win' }[g.state];
+    const text = [end && `${end}. Shrimps: ${g.score}${news ? `. ${news}` : ''}`, g.state === 'ready' && 'Press Start, or steer with a key or a swipe', g.state === 'rest' && 'It stands still. Steer to go on', trouble].filter(Boolean).join('. '); if ($('news').textContent !== text) $('news').textContent = text;
+  }
+
+  // ---- the keys
+  addEventListener('keydown', (e) => {
+    if (e.metaKey || e.ctrlKey || e.altKey || e.target.tagName === 'SELECT') return; const way = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right', w: 'up', s: 'down', a: 'left', d: 'right' }[e.key.length === 1 ? e.key.toLowerCase() : e.key];
+    if (way) { e.preventDefault(); steer(way); } else if (e.key === ' ' && e.target.tagName !== 'BUTTON') { e.preventDefault(); toggle(); }
+  });
+  const toggle = () => (g.state === 'on' ? rest() : go());
+  $('go').onclick = () => { const was = g.state; toggle(); if (was !== 'on') sea.focus({ preventScroll: true }); };
+  // ---- a finger, a pen or the mouse: each stretch of 24 px is a turn, so one long bent swipe steers all the way
+  let from = null; sea.onpointerdown = (e) => { if (e.isPrimary) { from = [e.clientX, e.clientY]; sea.setPointerCapture(e.pointerId); } };
+  sea.onpointermove = (e) => { if (!from || !e.isPrimary) return; const dx = e.clientX - from[0], dy = e.clientY - from[1]; if (Math.max(Math.abs(dx), Math.abs(dy)) < 24) return; from = [e.clientX, e.clientY]; steer(Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'right' : 'left') : dy > 0 ? 'down' : 'up'); };
+  sea.onpointerup = sea.onpointercancel = () => { from = null; };
+  // ---- it stops when the window is not in front
+  addEventListener('blur', rest); document.addEventListener('visibilitychange', () => { if (document.hidden) rest(); });
+
+  // ==== Part 4: the start
+  for (const [k, [name]] of Object.entries(PACES)) $('pace').append(new Option(name, k));
+  $('pace').onchange = () => { pace = $('pace').value; chosen = true; if (g.score || over()) g = fresh(Math.random); else g = { ...g, state: 'ready' }; draw(); bakery.set('pace', pace).catch(() => {}); };
+  new ResizeObserver(fit).observe($('stage')); bakery.onChange((key, v) => { if (key === 'best') { best = higher(v, best); draw(); } });
+  if (calm()) pace = 'press'; fit(); draw();
+  (async () => { best = higher(await bakery.get('best'), best); const p = await bakery.get('pace'); if (PACES[p] && !chosen && g.state === 'ready' && !calm()) pace = p; draw(); })().catch(() => { trouble = 'Your best is not kept. Switch on its data in Mods'; draw(); });
+</script>

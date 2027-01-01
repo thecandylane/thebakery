@@ -1,0 +1,229 @@
+<style>
+  html { color-scheme: dark; background: #0A1234; color: #D4EEFF; font-variant-numeric: tabular-nums }
+  body { overflow: auto; padding: 10px 14px 14px }
+  [hidden] { display: none !important }
+  p { margin: 4px 0 } h2 { margin: 0; font: inherit; color: var(--white) }
+  .sub { color: #B8C9E0 } .warn { color: #FF8A8A } .line { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center } .grow { flex: 1; min-width: 0; overflow-wrap: anywhere }
+  .link { padding: 4px 0; color: #B8C9E0; background: none; border: 0; text-decoration: underline; cursor: pointer }
+  .btn[aria-disabled=true] { opacity: .5; cursor: default }
+  textarea, select, input:not([type]) { color: var(--white); background: #050A20; border: 1px solid #B8C9E0 }
+  select, input:not([type]) { min-height: 34px; padding: 2px 8px; min-width: 0 } input[type=checkbox] { width: 18px; height: 18px; margin: 0; accent-color: var(--lcyan) }
+  textarea { display: block; width: 100%; height: 62px; padding: 6px 8px; resize: vertical; font-family: var(--k-mono); overflow-wrap: anywhere } #body { height: 90px } #path { flex: 1; min-width: 140px; font-family: var(--k-mono) }
+  ::placeholder { color: #9DB0D0; opacity: 1 }
+  label.over { display: block; margin-top: 8px } label.check { display: flex; gap: 6px; align-items: center } summary { cursor: pointer; padding: 6px 0 }
+  pre { margin: 4px 0; padding: 6px 8px; max-height: 320px; overflow: auto; background: #050A20; color: var(--white); font-family: var(--k-mono); white-space: pre-wrap; overflow-wrap: anywhere } details pre { max-height: 160px }
+
+  /* A status is a word and a shape, never a colour alone. */
+  #status { font-size: 1.3em; line-height: 1.4 } #status i { display: inline-block; width: 12px; height: 12px; margin-right: 8px; border: 2px solid var(--yellow) } #status.good i { background: var(--lgreen); border-color: var(--lgreen) } #status.bad i { background: var(--lred); border-color: var(--lred); transform: rotate(45deg) }
+  section { margin-top: 16px } .past { padding: 4px 0; border-bottom: 1px solid rgba(184, 201, 224, .25) } .past .link { text-align: left; font-family: var(--k-mono) }
+</style>
+<main>
+  <p id="first" style="margin-bottom:8px">Type an address in Mods, under Requests. Then add a path here and press Send.</p>
+  <div class="line"><select id="to" aria-label="Address"></select><input id="named" class="grow" maxlength="40" autocomplete="off" aria-label="Your name for this address"></div>
+  <div class="line" style="margin-top:8px"><select id="method" aria-label="Method"></select><input id="path" maxlength="3900" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="/path?name=value" aria-label="Path"><button class="btn" id="send">Send</button></div>
+  <label class="over">Sign-in <select id="as"></select></label>
+  <label class="over">Headers, one on a line <textarea id="headers" spellcheck="false" autocapitalize="off" placeholder="Accept: application/json"></textarea></label>
+  <label class="over" id="body-label">Body <textarea id="body" spellcheck="false" autocapitalize="off"></textarea></label>
+  <p class="line"><button class="link" id="curl">Copy as curl</button><span id="said" class="grow" role="status"></span></p>
+
+  <section id="answer" hidden>
+    <div class="line"><p id="status" class="grow" role="status"><i></i><span></span></p><span id="facts"></span></div>
+    <details><summary id="heads-title">Headers</summary><pre id="heads" tabindex="0" role="region" aria-label="Headers of the answer"></pre></details>
+    <div class="line"><label class="check grow" id="lines-label"><input type="checkbox" id="lines" checked> JSON in lines</label><button class="link" id="copy">Copy answer</button></div>
+    <pre id="got" tabindex="0" role="region" aria-label="Answer"></pre>
+    <p id="more" class="sub"></p>
+  </section>
+
+  <section>
+    <div class="line"><h2 class="grow">History</h2><button class="link" id="clear" hidden>Clear history</button></div>
+    <div id="past"></div>
+    <p id="note" class="warn" role="status"></p>
+    <p class="sub">It keeps no bodies, no answers and no sign-ins. What looks like a secret is ***.</p>
+  </section>
+</main>
+<script>
+  // ==== Part 1: rules, as plain data. Nothing in this part touches the page, so the check runs it by itself (desk/e2e/app-requests.mjs).
+
+  // A sign-in belongs into Mods: the desk puts it on, and this page never has it. But someone may type one into a header or a path all the same.
+  // So what goes into the history or a curl line goes through here first: a value under such a name, or one that looks like a token, becomes ***.
+  const SECRET = 'pass(?:word|wd|phrase)?|pwd|secret|token|api[-_]?key|access[-_]?key|private[-_]?key|auth(?:orization)?|credentials?|session(?:[-_]?id)?|sid|sig(?:nature)?|jwt|cookie|otp|pin|code|key';
+  const NAMED = new RegExp(`(?:^|[-_.])(?:${SECRET})$|(?:password|secret|token|apikey|accesskey|signature)$`, 'i');
+  const LOOKS = /\beyJ[\w-]{8,}(?:\.[\w-]+)*|\b(?:gh[opsur]_|github_pat_|glpat-|sk-|pk_|sk_|rk_|xox[a-z]-|npm_|hf_|AIza|AKIA|ASIA|ya29\.)[\w-]{8,}|(?<!\d)\d{6,}:[\w-]{30,}|\b(?:Bearer|Basic)\s+[\w.~+/=-]{8,}/g;
+  const plain = (name) => { try { return decodeURIComponent(name.replace(/\+/g, ' ')); } catch { return name; } };
+  function veil(text) {
+    return text.replace(LOOKS, '***')
+      .replace(/("((?:[^"\\]|\\.)*)"\s*:\s*)("(?:[^"\\]|\\.)*"|-?\d[\w.+-]*)/g, (all, front, name) => (NAMED.test(name) ? `${front}"***"` : all))      // "password": "…"
+      .replace(/(^|[?&;\s])([^=&?;\s"{}]+)=([^&#;\s"]*)/g, (all, front, name, value) => (value && NAMED.test(plain(name)) ? `${front}${name}=***` : all));   // ?token=…
+  }
+
+  // "Name: value" lines as pairs. Wrong lines are named.
+  function headersOf(text) {
+    const out = [];
+    text.split('\n').forEach((l, i) => {
+      if (!l.trim()) return;
+      const m = /^\s*([A-Za-z0-9-]{1,60})\s*:\s*(.*?)\s*$/.exec(l);
+      if (!m) throw new Error(`Header line ${i + 1} is not “Name: value”.`);
+      if (/^(authorization|cookie|proxy-authorization)$/i.test(m[1])) throw new Error(`“${m[1]}” is a sign-in. Enter it in Mods, under Requests, and choose it above.`);
+      if (/[^\t\x20-\x7e]/.test(m[2])) throw new Error(`Header line ${i + 1} has a letter that no header can have.`);
+      if (out.some(([n]) => n.toLowerCase() === m[1].toLowerCase())) throw new Error(`“${m[1]}” is there twice.`);
+      out.push([m[1], m[2]]);
+    });
+    return out;
+  }
+  // A path on the address: with a / before it, and signs that no address can have written as %…
+  function pathOf(text) {
+    const t = text.trim();
+    if (!t) return '';
+    if (/^[a-z][a-z0-9+.-]*:\/\//i.test(t)) throw new Error('Only a path goes here. The address itself is typed in Mods, under Requests.');
+    if (/^\/\/|\\/.test(t)) throw new Error('This is not a path.');
+    let out; try { out = t.replace(/[^\x21-\x7e]+/g, encodeURIComponent); } catch { throw new Error('This path has half of a character in it.'); }
+    return /^[/?]/.test(out) ? out : out[0] === '#' ? '' : `/${out}`;
+  }
+  const BODY = ['POST', 'PUT', 'PATCH', 'DELETE'];
+  // What is sent. A body without a content-type gets one, so that curl sends the same.
+  function requestOf({ method, path, headers, body }) {
+    const h = headersOf(headers), has = BODY.includes(method) && body !== '';
+    if (has && !h.some(([n]) => n.toLowerCase() === 'content-type')) { let json = true; try { JSON.parse(body); } catch { json = false; } h.push(['Content-Type', json ? 'application/json' : 'text/plain; charset=utf-8']); }
+    return { method, path: pathOf(path), headers: h, ...(has ? { body } : {}) };
+  }
+
+  // As a line for the shell. The address and the sign-in are not known here, so they are names for the reader to fill in.
+  const quote = (s) => `'${s.replace(/'/g, `'\\''`)}'`;
+  const safe = ([name, value]) => [name, NAMED.test(name) && value ? '***' : veil(value)];
+  function curlOf(r, as) {
+    const path = veil(r.path), parts = ['curl -L'];
+    if (r.method === 'HEAD') parts.push('-I'); else if (r.method !== 'GET' && !(r.method === 'POST' && r.body !== undefined)) parts.push(`-X ${r.method}`);
+    if (/[[\]{}]/.test(path)) parts.push('-g');   // to curl these signs are a pattern
+    if (as === 'token') parts.push('-H "Authorization: Bearer $TOKEN"');
+    if (as === 'login') parts.push('-u "$LOGIN"');
+    for (const h of r.headers) { const [n, v] = safe(h); parts.push(`-H ${quote(v ? `${n}: ${v}` : `${n};`)}`); }
+    if (r.body !== undefined) parts.push(`--data-raw ${quote(veil(r.body))}`);
+    parts.push(`"$ADDRESS"${path ? quote(path) : ''}`);
+    return parts.join(' ');
+  }
+  // What the history keeps of one call
+  const pastOf = (r, to, as, got) => ({ at: got.at, to, as, method: r.method, path: veil(r.path), headers: r.headers.map(safe), body: r.body !== undefined, status: got.status, ms: got.ms, size: got.size });
+
+  // JSON with one thing on a line. It is the text itself with other spaces: no digit of a long number is lost. null: it is not JSON.
+  function pretty(s) {
+    try { JSON.parse(s); } catch { return null; }
+    const out = []; let pad = '\n';
+    const t = s.match(/"(?:[^"\\]+|\\.)*"|[[\]{},:]|[^\s[\]{},:"]+/g);
+    for (let i = 0; i < t.length; i++) {
+      const x = t[i];
+      if (x === '{' || x === '[') { if (t[i + 1] === (x === '{' ? '}' : ']')) { out.push(x + t[++i]); continue; } if (pad.length < 400) pad += '  '; else return null; out.push(x + pad); }
+      else if (x === '}' || x === ']') { pad = pad.slice(0, -2); out.push(pad + x); }
+      else out.push(x === ',' ? x + pad : x === ':' ? ': ' : x);
+    }
+    return out.join('');
+  }
+  // The bytes of an answer as text, or null when they are none
+  function textOf(bytes, type) {
+    const set = /charset\s*=\s*"?([\w-]+)/i.exec(type ?? '')?.[1] ?? 'utf-8';
+    let s; try { s = new TextDecoder(set, { fatal: true }).decode(bytes); } catch { return null; }
+    return /[\x00-\x08\x0e-\x1a]/.test(s) ? null : s;
+  }
+  const sizeOf = (n) => (n < 1000 ? `${n} ${n === 1 ? 'byte' : 'bytes'}` : n < 1e6 ? `${(n / 1000).toFixed(1)} kB` : `${(n / 1e6).toFixed(1)} MB`);
+  const WORDS = { 200: 'OK', 201: 'Created', 202: 'Accepted', 204: 'No content', 304: 'Not changed', 400: 'Bad request', 401: 'Sign-in needed', 403: 'Not allowed', 404: 'Not found', 405: 'Method not allowed', 409: 'Conflict', 410: 'Gone', 415: 'Wrong kind of body', 422: 'Not accepted', 429: 'Too many requests', 500: 'Server error', 502: 'Bad gateway', 503: 'Not available', 504: 'Gateway timed out' };
+  // ==== end of part 1
+
+  // ==== Part 2: the page. An answer is data: it goes in as text (textContent), never as a page.
+  const $ = (id) => document.getElementById(id);
+  const make = (tag, cls, ...inside) => { const n = document.createElement(tag); if (cls) n.className = cls; n.append(...inside); return n; };
+  const option = (value, words) => { const o = make('option', '', words); o.value = value; return o; };
+  const SITES = { one: 'Address 1', two: 'Address 2' }, SIGNS = { '': 'None', token: 'Token (Bearer)', login: 'Name and password (Basic)' }, SHOWN = 300_000;
+  let names = {}, past = [], busy = false, got = null, sure = false;
+
+  $('method').append(...['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'HEAD'].map((m) => option(m, m)));
+  $('as').append(...Object.entries(SIGNS).map(([k, w]) => option(k, w)));
+  const nameOf = (site) => names[site] || SITES[site];
+  function sites() { const v = $('to').value || 'one'; $('to').replaceChildren(...Object.keys(SITES).map((s) => option(s, nameOf(s)))); $('to').value = v; if (document.activeElement !== $('named')) $('named').value = nameOf(v); }
+  const said = (words, bad) => { $('said').className = `grow ${bad ? 'warn' : 'sub'}`; $('said').textContent = words; };
+  const now = () => requestOf({ method: $('method').value, path: $('path').value, headers: $('headers').value, body: $('body').value });
+  const kind = () => { $('body-label').hidden = !BODY.includes($('method').value); };
+
+  // The desk's words, and what to do about them
+  function help(message) {
+    const n = SITES[$('to').value];
+    if (/^No address yet/.test(message)) return `Type “${n}” in Mods, under Requests. Then press Send.`;
+    if (/^No sign-in yet/.test(message)) return 'This sign-in is empty. Enter it in Mods, under Requests.';
+    if (/^Not granted: (secret|as)/.test(message)) return 'It may not use this sign-in. Switch that on in Mods, under Requests.';
+    if (/^Not granted: typed/.test(message)) return `It may not connect to “${n}”. Switch that on in Mods, under Requests.`;
+    if (/^Sent on to another host|^Not a path/.test(message)) return message === 'Not a path' ? 'This is not a path.' : 'It was sent on to another address. Only the typed one is allowed.';
+    return `${message}.`;
+  }
+  async function send() {
+    if (busy) return;
+    let r; try { r = now(); } catch (e) { return said(e.message, true); }
+    const to = $('to').value, as = $('as').value, at = Date.now(), from = performance.now();
+    busy = true; $('send').setAttribute('aria-disabled', 'true'); $('answer').hidden = true; said('Waiting for the answer');
+    try {
+      const a = await bakery.fetch({ at: to, ...(r.path ? { path: r.path } : {}), method: r.method, headers: Object.fromEntries(r.headers), ...(r.body === undefined ? {} : { body: r.body }), ...(as ? { as: `${as}-${to}` } : {}) }, { bytes: true });
+      const ms = Math.round(performance.now() - from), text = textOf(a.body, a.headers['content-type']);
+      got = { status: a.status, headers: a.headers, ms, size: a.body.length, text, json: text ? pretty(text) : null, at, bytes: a.body, head: r.method === 'HEAD' };
+      said(''); show();
+      void remember(pastOf(r, to, as, got));
+    } catch (e) { said(help(e.message), true); }
+    busy = false; $('send').setAttribute('aria-disabled', 'false');
+  }
+  const nowShown = () => (got.text === null ? '' : got.json !== null && $('lines').checked ? got.json : got.text);
+  function show() {
+    const s = got.status;
+    $('answer').hidden = false;
+    $('status').className = `grow ${s >= 200 && s < 300 ? 'good' : s >= 400 ? 'bad' : ''}`;
+    $('status').lastChild.textContent = `${s}${WORDS[s] ? ` ${WORDS[s]}` : ''}`;
+    $('facts').textContent = `${got.ms} ms, ${sizeOf(got.size)}`;
+    const heads = Object.entries(got.headers); $('heads-title').textContent = `Headers (${heads.length})`; $('heads').textContent = heads.map(([n, v]) => `${n}: ${v}`).join('\n');
+    $('lines-label').style.visibility = got.json === null ? 'hidden' : '';
+    const t = nowShown();
+    $('got').hidden = $('copy').hidden = !t; $('got').textContent = t.slice(0, SHOWN);
+    $('more').textContent = got.head ? 'HEAD asks for the headers alone.' : !got.size ? 'The answer has no body.' : got.text === null ? `Not text: ${sizeOf(got.size)}, not shown.` : t.length > SHOWN ? 'Only the beginning is shown. Copy takes all of it.' : '';
+  }
+  $('lines').onchange = () => { if (got) show(); };
+
+  function copy(text, back) { const f = make('textarea'); f.value = text; document.body.append(f); f.select(); const ok = document.execCommand('copy'); f.remove(); back.focus(); return ok; }
+  $('copy').onclick = () => { $('more').textContent = copy(nowShown(), $('copy')) ? 'Copied.' : 'Select the answer and copy it with the keyboard.'; };
+  $('curl').onclick = () => {
+    let r; try { r = now(); } catch (e) { return said(e.message, true); }
+    const as = $('as').value, line = curlOf(r, as), stars = line.includes('***');
+    const fill = `$ADDRESS${as === 'token' ? ' and $TOKEN' : as === 'login' ? ' and $LOGIN (name:password)' : ''}`;
+    said(copy(line, $('curl')) ? `Copied. Fill in ${fill}${stars ? ', and what is ***' : ''} yourself.` : line);
+  };
+
+  // ---- history
+  const trouble = (e) => { $('note').textContent = /^Not granted/.test(e.message) ? 'It may not keep anything: the history is gone when the window closes. Switch that on in Mods, under Requests.' : 'Not kept: the desk does not answer.'; };
+  let loose = false;   // something is only here, since the desk did not take it: it is joined with what the desk has at the next write
+  async function change(how) {
+    past = how(past); draw();
+    for (let i = 0; i < 4; i++) try { const was = await bakery.get('past') ?? '', has = was || [], next = how(loose ? [...past.filter((p) => !has.some((x) => x.at === p.at)), ...has].sort((x, y) => y.at - x.at) : has); await bakery.set('past', next, was); past = next; loose = false; $('note').textContent = ''; break; } catch (e) { if (/changed since/.test(e.message) && i < 3) continue; loose = true; trouble(e); break; }
+    draw();
+  }
+  const remember = (p) => change((l) => [p, ...l.filter((x) => x.at !== p.at)].slice(0, 100));
+  function draw() {
+    const held = document.activeElement?.dataset.k;
+    $('first').hidden = past.length > 0;
+    $('clear').hidden = !past.length; $('clear').textContent = sure ? 'Press again to clear' : 'Clear history';
+    $('past').replaceChildren(...(past.length ? past.map((p) => {
+      const b = make('button', 'link grow', `${p.method} ${p.path || '(the address itself)'}`); b.dataset.k = String(p.at); b.title = 'Fill in again';
+      b.onclick = () => {
+        $('to').value = p.to; $('named').value = nameOf(p.to); $('method').value = p.method; $('path').value = p.path; $('as').value = p.as; $('headers').value = p.headers.map(([n, v]) => `${n}: ${v}`).join('\n'); $('body').value = ''; kind();
+        said(p.body ? 'Filled in, without its body. Nothing is sent yet.' : 'Filled in. Nothing is sent yet.'); $('send').focus();
+      };
+      return make('div', 'line past', b, make('span', 'sub', `${nameOf(p.to)}, ${p.status}, ${p.ms} ms, ${new Date(p.at).toLocaleString([], { dateStyle: 'short', timeStyle: 'short' })}`));
+    }) : [make('p', 'sub', 'Nothing sent yet.')]));
+    if (held) [...$('past').querySelectorAll('button')].find((b) => b.dataset.k === held)?.focus();
+  }
+  $('clear').onclick = () => { if (!sure) { sure = true; draw(); return; } sure = false; void change(() => []); $('send').focus(); };
+  $('clear').onblur = () => { if (sure) setTimeout(() => { sure = false; draw(); }, 200); };
+
+  // ---- presses and the start
+  $('send').onclick = send;
+  $('path').onkeydown = (e) => { if (e.key === 'Enter' && !e.isComposing) void send(); };
+  addEventListener('keydown', (e) => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); void send(); } });
+  $('method').onchange = kind;
+  $('to').onchange = sites;
+  $('named').onchange = async () => { const site = $('to').value; names = { ...names, [site]: $('named').value.trim() }; $('named').value = nameOf(site); sites(); draw(); try { await bakery.set('names', names); } catch (e) { trouble(e); } };
+  bakery.onChange((key, value) => { if (key === 'names') { names = value || {}; sites(); draw(); } if (key === 'past') { past = value || []; draw(); } });
+  (async () => { try { names = await bakery.get('names') ?? {}; past = await bakery.get('past') || []; } catch (e) { if (!/^Not granted/.test(e.message)) trouble(e); } sites(); draw(); })();
+  sites(); kind(); draw();
+</script>

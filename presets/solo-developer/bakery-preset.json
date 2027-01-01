@@ -1,0 +1,28 @@
+{
+  "name": "Solo developer",
+  "about": "Pull requests, checks, usage and a terminal",
+  "bakery": ">=1.0.0",
+  "apps": ["bakery.pulls","bakery.checks","bakery.usage","bakery.focus"],
+  "windows": [
+    {"id": "bakery.pulls:main", "x": 0, "y": 0, "w": 36, "h": 52},
+    {"id": "bakery.checks:main", "x": 0, "y": 52, "w": 36, "h": 48},
+    {"id": "bakery.usage:main", "x": 36, "y": 0, "w": 40, "h": 60},
+    {"id": "terminal", "x": 36, "y": 60, "w": 64, "h": 40},
+    {"id": "needs", "x": 76, "y": 0, "w": 24, "h": 26},
+    {"id": "bakery.focus:tile", "x": 76, "y": 28}
+  ],
+  "look": {"scene":"reef","time":"day","win":"glass","calm":false,"fish":true,"pins":["needs","baker","terminal","mods","bakery.pulls:main","bakery.checks:main"]},
+  "baker": "away",
+  "workflow": [
+    {"kind": "plan", "name": "Plan", "words": "Read the code this touches first. Then write a short plan: what changes, in which files, and what could break. Change nothing yet."},
+    {"kind": "build", "name": "Build", "words": "Follow the plan. Keep the change small, and add a test for what is new."},
+    {"kind": "review", "name": "Review"},
+    {"kind": "you", "name": "You"},
+    {"kind": "commit", "name": "Commit"}
+  ],
+  "prompts": [
+    {"title": "What next", "text": "Look at my projects and what is open in them. Name the three things worth doing next, with one line on why."},
+    {"title": "Small fix", "text": "Find one small bug or rough edge in this project, show me where it is, and fix it with a test."},
+    {"title": "Explain it", "text": "Explain how this project is built, for someone who opens it for the first time."}
+  ]
+}

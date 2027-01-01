@@ -1,0 +1,5 @@
+{
+  "id": "try.widgets", "version": "1.0.0", "title": "Try widgets", "publisher": "try", "bakery": ">=1.0.0", "platforms": ["darwin", "linux", "win32"],
+  "windows": [], "widgets": [{ "id": "tile", "page": "tile.html", "title": "Try tile", "w": 240, "h": 140 }],
+  "rights": { "storage": true }
+}

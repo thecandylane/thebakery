@@ -1,0 +1,29 @@
+<style>
+  textarea { display: block; width: 100%; height: 100%; padding: 8px 10px; border: 0; resize: none; background: var(--yellow); color: var(--black); outline-offset: -2px }
+  #late { position: fixed; right: 8px; bottom: 8px; padding: 0 6px; background: var(--red); color: var(--white) }
+</style>
+<textarea id="pad" aria-label="Pad" spellcheck="false" disabled></textarea>
+<div id="late" hidden>Not saved</div>
+<script>
+  // One text, kept by the desk under "text". A line can come in from outside while words are typed here: a write names the text it was made from, so neither goes over the other.
+  const pad = document.getElementById('pad'), late = document.getElementById('late');
+  let base = '', busy = false, open = false;   // base: the text as the desk has it
+  // Theirs, with what was typed here since.
+  const both = (mine, was, theirs) => (mine === was ? theirs : mine.startsWith(was) ? theirs + mine.slice(was.length) : theirs.startsWith(was) ? mine + theirs.slice(was.length) : theirs === mine ? mine : `${mine}\n${theirs}`);
+  const take = (theirs) => {
+    const text = both(pad.value, base, theirs); base = theirs; if (pad.value === text) return;
+    const { selectionStart: a, selectionEnd: b, scrollTop: y } = pad; pad.value = text; pad.setSelectionRange(a, b); pad.scrollTop = y;
+  };
+  const save = async () => {
+    if (busy || !open || pad.value === base) return; busy = true; const text = pad.value; let wait = 0;
+    try { await bakery.set('text', text, base); base = text; late.hidden = true; } catch (e) {
+      try { const now = await bakery.get('text') ?? ''; if (now === base) throw e; take(now); } catch { late.hidden = false; wait = 2000; }
+    }
+    busy = false; if (pad.value !== base) setTimeout(save, wait);
+  };
+  const load = async () => { try { take(await bakery.get('text') ?? ''); open = true; pad.disabled = false; late.hidden = true; } catch { late.hidden = false; setTimeout(load, 2000); } };
+  pad.addEventListener('input', save);
+  bakery.onChange((key, value) => { if (key === 'text' && typeof value === 'string' && !busy) { take(value); void save(); } });
+  addEventListener('focus', async () => { if (open && !busy && pad.value === base) try { const now = await bakery.get('text') ?? ''; if (!busy) take(now); } catch { /* the next word says it */ } });
+  void load();
+</script>

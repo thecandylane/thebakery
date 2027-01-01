@@ -1,0 +1,21 @@
+<!doctype html>
+<!-- The app's own window for an own key (app.mjs opens it). The key is typed or pasted here only, never on the desk's page, in a chat or on the phone. Nothing on this page loads from anywhere. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'">
+<title>Your Anthropic key</title>
+<link rel="stylesheet" href="key.css">
+</head>
+<body>
+<form id="f" autocomplete="off">
+  <h1 id="t">Your Anthropic key</h1>
+  <p id="lead">Kept on this computer, sent only to Anthropic. No chat sees it.</p>
+  <input id="n" type="text" spellcheck="false" autocomplete="off" hidden>
+  <input id="k" type="password" spellcheck="false" autocomplete="off" placeholder="sk-ant-…" aria-label="Anthropic API key">
+  <p id="said" role="status"></p>
+  <div class="row"><button type="button" id="no">Cancel</button><button type="submit" id="go">Save</button></div>
+</form>
+<script src="key.js"></script>
+</body>
+</html>

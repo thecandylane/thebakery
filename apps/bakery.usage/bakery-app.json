@@ -1,0 +1,10 @@
+{
+  "id": "bakery.usage",
+  "version": "1.0.0",
+  "title": "Usage",
+  "publisher": "bakery",
+  "bakery": ">=1.0.0",
+  "platforms": ["darwin", "linux", "win32"],
+  "windows": [{ "id": "main", "page": "index.html", "icon": "status", "color": "cyan", "w": 560, "h": 680 }],
+  "rights": { "read": ["usage"] }
+}

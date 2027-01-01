@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en" data-text="plain">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' blob: data:; connect-src 'self' data:; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<title>3D</title>
+<link rel="stylesheet" href="../temple.css">
+<link rel="stylesheet" href="../kit.css">
+<link rel="stylesheet" href="window.css">
+<link rel="stylesheet" href="papers.css">
+<link rel="stylesheet" href="panel.css">
+<link rel="stylesheet" href="solids.css">
+</head>
+<body class="solids papers">
+<aside id="side" aria-label="Models">
+  <div class="top"><button type="button" id="new" class="k-btn">New</button><button type="button" id="open" class="k-btn ghost">Open</button><button type="button" id="bin" class="k-btn ghost" aria-pressed="false">Bin</button></div>
+  <input id="q" class="k-find" type="search" placeholder="Search" aria-label="Search models" spellcheck="false" autocomplete="off">
+  <div id="list" role="list"></div>
+</aside>
+<main id="main">
+  <header id="head">
+    <button type="button" id="fold" class="cb-i" aria-label="Models" aria-expanded="true"></button>
+    <input id="title" aria-label="Title" spellcheck="false" autocomplete="off" maxlength="200">
+    <span id="saved" role="status"></span>
+    <button type="button" id="move" class="k-btn ghost" hidden></button>
+    <button type="button" id="more" class="cb-i" aria-label="Model" aria-haspopup="menu" aria-expanded="false"></button>
+  </header>
+  <div id="tools" role="toolbar" aria-label="Build"></div>
+  <div id="say" role="status" hidden></div>
+  <div id="room">
+    <div id="paper"><div id="ed" role="application" aria-label="Model"></div><p id="nogl" role="status" hidden>3D cannot be drawn here: WebGL is off</p><div id="foot"><span id="count"></span><span id="zoom"></span></div></div>
+    <aside id="parts" aria-label="Parts"><div id="tree" role="list"></div><div id="nums" role="group" aria-label="Numbers" hidden></div></aside>
+    <p id="none" class="none" hidden>No model</p>
+    <aside id="old" aria-label="Versions" hidden></aside>
+  </div>
+</main>
+<input id="in" type="file" accept=".stl,.obj,.glb" multiple hidden>
+<input id="body" type="file" accept=".stl,.obj,.glb" multiple hidden>
+<script type="module" src="solids.ts"></script>
+</body>
+</html>

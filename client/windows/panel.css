@@ -1,0 +1,12 @@
+/* The panel at the right of a model or a design: the things in it, and under them the numbers of what is chosen (numbers.ts). */
+#parts { flex: none; width: 236px; display: flex; flex-direction: column; min-height: 0; border-left: .5px solid var(--k-hair) } #paper[hidden] ~ #parts { display: none }
+#tree { flex: 1; min-height: 60px; overflow: auto; padding: 6px 0 }
+.part { display: flex; align-items: center; padding-right: 4px } .part > .open { flex: 1; min-width: 0; display: flex; align-items: center; gap: 7px; height: 26px; padding: 0 4px 0 calc(8px + var(--in) * 14px); color: var(--ink2); background: none; border: 0; text-align: left; cursor: pointer }
+.part .sq { flex: none; width: 11px; height: 11px; border: 1px solid rgba(0, 0, 0, .5) } .part .sq.hole { border: 1.5px dashed #e8710a; background: none } .part .sq.group { background: none; border: 0; font-size: 11px; line-height: 11px }
+.part .nm { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap } .part .nt { flex: none; margin-left: auto; color: var(--mute); font-size: 13px } .part .nt.bad { color: var(--warn) } .part.off .nm { opacity: .5 }
+.part:hover { background: rgba(85, 255, 255, .10) } .part[aria-current="true"] { background: rgba(85, 255, 255, .22) } html[data-win="paper"] .part:hover { background: rgba(0, 0, 170, .08) } html[data-win="paper"] .part[aria-current="true"] { background: rgba(0, 0, 170, .16) }
+.part .cb-i svg { width: 15px; height: 15px } @media (hover: hover) { .part:not(:hover, .off) > .cb-i:not(:focus-visible) { opacity: 0 } }
+#nums { flex: none; display: flex; flex-direction: column; gap: 7px; max-height: 60%; overflow: auto; padding: 9px 8px 10px; border-top: .5px solid var(--k-hair) }
+#nums .row { display: grid; grid-template-columns: 40px repeat(3, minmax(0, 1fr)); align-items: center; gap: 4px } #nums .row > span, #nums .pair > span { color: var(--mute); font-size: 13px } #nums .row input { width: 100%; text-align: right; font-variant-numeric: tabular-nums } #nums .row .wide { grid-column: 2 / -1; text-align: left }
+#nums .pair { display: flex; align-items: center; gap: 8px; padding: 0 6px } #nums .pair .k-sw { margin-left: auto } #nums .axes { height: 14px } #nums .axes > span { font-size: 12px; line-height: 14px; text-align: center }
+.papers.thin #parts { position: absolute; right: 0; top: 0; bottom: 0; z-index: 12; width: 224px; background: var(--panel); box-shadow: -4px 0 0 rgba(0, 0, 0, .45) } .papers.thin #room { position: relative } .papers.noparts #parts { display: none }

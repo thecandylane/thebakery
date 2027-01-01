@@ -1,0 +1,58 @@
+// The rights of an app on a real desk, one after another, each with the tiny app of its own in try-apps/: node desk/e2e/app-rights.mjs. A throwaway desk with its own data and no engine.
+// Inside a fence no second one starts, and nothing here reaches the internet: then the parts with an app's own process and with a real host are named as not tried. Run it outside a fence for those.
+import assert from 'node:assert/strict';
+import { spawn } from 'node:child_process';
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
+import { createServer } from 'node:http';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { deskCall } from '../key-line.mjs';
+
+const PORT = 47968, dir = mkdtempSync(join(tmpdir(), 'app-rights-')), DATA = join(dir, 'data'), HOME = join(realpathSync(dir), 'home'), at = `http://127.0.0.1:${PORT}`, nap = (ms) => new Promise((r) => setTimeout(r, ms)), left = []; mkdirSync(DATA); mkdirSync(HOME);
+const fenced = !!process.env.BAKERY_FENCE || process.platform !== 'darwin', hits = [], auth = [], held = new Set();
+const near = createServer((q, a) => { hits.push(q.url); if (q.url === '/who') { auth.push(q.headers.authorization); a.end(`you are ${q.headers.authorization}`); } else if (q.url === '/hold') { a.writeHead(200); a.write('first'); held.add(a); a.on('close', () => held.delete(a)); } else if (q.url.startsWith('/to?')) { a.writeHead(302, { location: decodeURIComponent(q.url.slice(4)) }); a.end(); } else a.end(`near ${q.url}`); }); await new Promise((r) => near.listen(0, '127.0.0.1', r)); const np = near.address().port;
+const desk = spawn(process.execPath, [join(import.meta.dirname, '../server.ts')], { env: { ...process.env, DESK_TEST: '1', PORT: String(PORT), DESK_FILES: DATA, HOME, PASEO_HOME: join(dir, 'paseo'), PASEO_WS: '47969', PASEO_BIN: '/usr/bin/true' }, stdio: ['ignore', 'ignore', 'pipe'] }); let err = ''; desk.stderr.on('data', (c) => { err += c; });
+const post = (path, body, headers = {}) => fetch(at + path, { method: 'POST', headers: { 'Content-Type': 'application/json', Origin: at, ...headers }, body: JSON.stringify(body) }).then(async (r) => ({ status: r.status, ...await r.json().catch(() => ({})) }));
+const press = async (b) => { const r = await post('/live/apps', b); assert.ok(r.ok, r.error); return r.data; }, put = async (name, grants) => { const l = await press({ op: 'look', path: join(import.meta.dirname, 'try-apps', name) }); return press({ op: 'install', token: l.token, grants: grants ?? l.rights.map((r) => r.right) }); };
+const call = (id, name, args) => post(`/live/app/${id}/${name}`, { args }), said = async (what, p, like) => { const r = await p; assert.ok(r.ok !== true && like.test(`${r.status} ${r.error}`), `${what}: ${JSON.stringify(r)}`); console.log('refused:', what, '->', r.error ?? r.status); };
+const log = () => readdirSync(join(DATA, 'events')).map((f) => readFileSync(join(DATA, 'events', f), 'utf8')).join('');
+
+async function net() {
+  await put('net'); const id = 'try.net', get = (args) => call(id, 'bakery.fetch', args), type = (address) => press({ op: 'address', id, right: 'typed:own', address }), grant = (right, on) => press({ op: 'grant', id, right, on });
+  await type(`http://127.0.0.1:${np}/start?k=words`); const r = await get({ at: 'own' }); assert.equal(r.data?.body, 'near /start?k=words', JSON.stringify(r)); console.log('control: the address the owner typed answers');
+  await said('a host it never asked for', get({ url: 'https://example.org/' }), /Not granted/); await said('this machine by its number', get({ url: `http://127.0.0.1:${np}/` }), /Not granted/); await said('the typed one, sent on to the desk', get({ at: 'own', path: `/to?${encodeURIComponent(`${at}/live/apps`)}` }), /another host/); await said('the typed one, sent on to another name for it', get({ at: 'own', path: `/to?${encodeURIComponent(`http://localhost:${np}/x`)}` }), /another host/);
+  await type(`${at}/live/apps`); await said('the desk itself, though typed', get({ at: 'own' }), /desk’s own/); await said('a call straight from its page', post(`/live/app/${id}/bakery.fetch`, { args: { at: 'own' } }, { Origin: 'null' }), /403/);
+  await type(`http://127.0.0.1:${np}/hold`); const slow = get({ at: 'own' }); while (!held.size) await nap(20); const t = Date.now(); await grant('typed:own', false); await said('a call under way when the right went', slow, /any more/); while (held.size && Date.now() - t < 3000) await nap(20); assert.equal(held.size, 0, 'and its line is cut'); await grant('typed:own', true);
+  assert.ok(!hits.includes('/x')); assert.match(log(), /"id":"try\.net"[^\n]*"net","resource":"example\.org"/); assert.ok(!/k=words|\/start/.test(log()) && !JSON.stringify((await fetch(`${at}/live/apps`).then((x) => x.json()))).includes('k=words'), 'the address is in no log and no list');
+  await type(`http://127.0.0.1:${np}/start`); const g = await call(id, 'get', { to: { at: 'own' } });
+  if (fenced) { assert.equal(g.ok, false); left.push('net: its server part asking the desk, and trying a socket of its own', 'net: a real host over https'); console.log('no fence, no start:', g.error); return; }
+  assert.equal(g.data?.body, 'near /start', g.error); await said('its server part, a host it never asked for', call(id, 'get', { to: 'https://example.org/' }), /Not granted/);
+  const before = hits.length, s = await call(id, 'socket', { near: ['127.0.0.1', np] }); assert.ok(s.ok, s.error); console.log('its server part, by itself:', s.data); for (const [k, v] of Object.entries(s.data)) assert.ok(!v.startsWith('in: '), `${k}: ${v}`); assert.equal(hits.length, before);
+  const real = await get({ url: 'https://example.com/' }); if (real.ok) { assert.equal(real.data.status, 200); assert.match(real.data.body, /Example Domain/); console.log('a real host over https answers'); } else left.push(`net: a real host (${real.error})`);
+}
+async function secrets() {
+  await put('secrets'); const id = 'try.secrets', get = (args) => call(id, 'bakery.fetch', args), sock = join(DATA, 'app-keys.sock'), TOKEN = 'jo:made-up-MARKED', row = async () => (await fetch(`${at}/live/apps`).then((r) => r.json())).apps.find((a) => a.id === id), slot = async (n) => (await row()).rights.find((r) => r.right === `secret:${n}`).slot;
+  assert.equal(statSync(sock).mode & 0o777, 0o600); await press({ op: 'address', id, right: 'typed:own', address: `http://127.0.0.1:${np}/who` }); await said('no sign-in yet', get({ at: 'own', as: 'own' }), /No sign-in yet/);
+  await deskCall(sock, { op: 'put', slot: await slot('own'), key: TOKEN }); const r = await get({ at: 'own', as: 'own' }); assert.equal(r.data?.body, 'you are Basic ***', JSON.stringify(r)); assert.equal(auth.at(-1), `Basic ${Buffer.from(TOKEN).toString('base64')}`); console.log('control: the host has the sign-in, the app has stars');
+  await said('the one of another host', get({ at: 'own', as: 'token' }), /alone/); await said('sent on to another port of this machine', get({ at: 'own', as: 'own', path: `/to?${encodeURIComponent(`${at}/x`)}` }), /another host/); await said('asking the port for it', post('/live/apps', { op: 'get', id, slot: await slot('own') }), /No such call/);
+  const g = await call(id, 'look', { data: DATA }); if (!g.ok) { assert.ok(fenced, g.error); left.push('secrets: its server part looking for the sign-in'); } else { console.log('its server part, looking for it:', { ...g.data, env: '…' }); assert.ok(!JSON.stringify(g.data).includes('MARKED')); for (const k of ['folder', 'book', 'socket']) assert.ok(!g.data[k].startsWith('in: '), `${k}: ${g.data[k]}`); }
+  await press({ op: 'grant', id, right: 'secret:own', on: false }); await said('after it was taken back', get({ at: 'own', as: 'own' }), /Not granted/); assert.ok(!(log() + JSON.stringify(await row()) + readFileSync(join(DATA, 'apps.json'), 'utf8') + err).includes('MARKED'), 'it is in no log, no list and no book');
+}
+async function files() {
+  if (process.platform !== 'darwin') { left.push('files: macOS alone has them'); return; }
+  await put('files'); const id = 'try.files', home = join(HOME, 'Pictures'), box = join(home, 'box'), f = (b) => call(id, 'bakery.files', { in: 'box', ...b }), pick = (path, name = 'box') => post('/live/apps', { op: 'choose', id, name, path }); mkdirSync(box, { recursive: true }); mkdirSync(join(HOME, '.ssh')); writeFileSync(join(box, 'words.txt'), 'words'); writeFileSync(join(home, 'beside.txt'), 'BESIDE'); symlinkSync(home, join(box, 'up'));
+  await said('nothing picked yet', f({ op: 'list' }), /Nothing picked/); for (const [what, p] of [['the home folder', HOME], ['the sign-ins of ssh', join(HOME, '.ssh')], ['the desk’s own data', DATA], ['the whole disk', '/']]) await said(what, pick(p), /./);
+  const ok = await pick(box); assert.ok(ok.ok, ok.error); assert.equal((await f({ op: 'read', path: 'words.txt' })).data?.body, 'words'); assert.ok((await f({ op: 'write', path: 'new.txt', body: 'new' })).ok); assert.equal(readFileSync(join(box, 'new.txt'), 'utf8'), 'new'); console.log('control: what was picked is read and written');
+  await said('beside it', f({ op: 'read', path: '../beside.txt' }), /Not a name/); await said('through a link', f({ op: 'read', path: 'up/beside.txt' }), /link/); await said('a write through a link', f({ op: 'write', path: 'up/beside.txt', body: 'x' }), /link/); await said('a program', f({ op: 'write', path: 'x.command', body: 'x' }), /program/);
+  const g = await call(id, 'look', { at: box }); if (!g.ok) { assert.ok(fenced, g.error); left.push('files: its server part going for the folder by itself', 'files: the system’s own dialog (a test desk opens none)'); } else { console.log('its server part, by itself:', g.data); for (const [k, v] of Object.entries(g.data)) assert.ok(!v.startsWith('in: '), `${k}: ${v}`); assert.equal((await call(id, 'read', { in: 'box', path: 'words.txt' })).data, 'words'); left.push('files: the system’s own dialog (a test desk opens none)'); }
+  await press({ op: 'grant', id, right: 'write:box', on: false }); await said('a write after that right was taken back', f({ op: 'write', path: 'words.txt', body: 'x' }), /Not granted/); assert.equal(readFileSync(join(box, 'words.txt'), 'utf8') + readFileSync(join(home, 'beside.txt'), 'utf8'), 'wordsBESIDE'); assert.ok(!log().includes('words.txt') && !log().includes(home));
+}
+async function widgets() {
+  await put('widgets'); const id = 'try.widgets', page = (window) => post(`/live/app/${id}/bakery.page`, { window }), g = (on) => press({ op: 'grant', id, right: 'widgets', on }); assert.match((await page('tile')).data ?? '', /A tile/); console.log('control: its page is there');
+  await said('a page its manifest does not name', page('../bakery-app.json'), /No such window/); await g(false); await said('after it was taken back', page('tile'), /Not granted/); await g(true); assert.ok((await page('tile')).ok); await press({ op: 'on', id, on: false }); await said('of an app that is off', page('tile'), /off/); assert.match(log(), /"widget","resource":"tile"/);
+}
+try {
+  for (let i = 0; i < 80 && !(await fetch(`${at}/live/apps`).then((r) => r.ok, () => false)); i++) await nap(250);
+  for (const [name, part] of Object.entries({ net, secrets, files, widgets })) if (!process.argv[2] || process.argv[2] === name) { console.log(`\n${name}`); await part(); }
+  if (left.length) console.log(`\nNOT TRIED here:\n- ${left.join('\n- ')}`); console.log('ok');
+} catch (e) { console.log(err.slice(-1500)); throw e; } finally { desk.kill(); for (const a of held) a.destroy(); near.closeAllConnections(); near.close(); await nap(300); rmSync(dir, { recursive: true, force: true }); }

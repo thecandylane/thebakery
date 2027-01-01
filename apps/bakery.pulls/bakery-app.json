@@ -1,0 +1,10 @@
+{
+  "id": "bakery.pulls",
+  "version": "1.0.0",
+  "title": "Pull requests",
+  "publisher": "bakery",
+  "bakery": ">=1.0.0",
+  "platforms": ["darwin", "linux", "win32"],
+  "windows": [{ "id": "main", "page": "index.html", "icon": "space", "color": "lmagenta", "w": 520, "h": 560 }],
+  "rights": { "read": ["pulls", "pull-titles"], "do": ["open"] }
+}

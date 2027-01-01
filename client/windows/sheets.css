@@ -1,0 +1,13 @@
+/* Sheets. Around the sheet it is the desk's look (papers.css, kit.css); the sheet itself is Univer's, light, with plain letters in its cells. */
+.sheets #paper { flex: 1; min-width: 0; display: flex; flex-direction: column }
+.sheets #none { flex: 1; padding: 14px 12px }
+#bar { flex: none; display: flex; gap: 4px; padding: 4px 8px } #at { width: 84px } #fx { flex: 1 }
+#ed { flex: 1; min-height: 0; position: relative; background: #fff }
+#ed canvas { outline: 0 }
+#tabs { flex: none; display: flex; align-items: center; gap: 6px; min-height: 34px; padding: 2px 8px }
+#strip { flex: 0 1 auto; overflow-x: auto; scrollbar-width: none } #strip .k-tab { flex: none; max-width: 180px }
+#strip .hue { flex: none; width: 8px; height: 8px }
+.sheets #foot { margin-left: auto; padding: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
+#fns .k-list { max-height: 234px; overflow-x: hidden }
+#tools #shape { width: 112px }
+.few { display: flex; gap: 6px; padding: 6px 8px } .few input { width: 180px }

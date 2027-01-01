@@ -1,0 +1,53 @@
+/* real git in the space panel: the Changes drawer and the diff pane of a real space */
+.sp-drawer.git { width: 300px; padding: 0; display: flex; flex-direction: column; min-height: 0; overflow: hidden }
+#desk.phone .sp-drawer.git { width: 220px }
+.gv { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 4px; padding: 4px 6px }
+.gv-top { display: flex; align-items: center; gap: 8px; color: var(--ink2) }
+.gv-br { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: bold }
+.gv-chip { flex: none; padding: 0 6px; border: 1px solid var(--mute); color: var(--ink2) }
+.gv-msg { width: 100%; resize: none; padding: 2px 4px; font: inherit; color: var(--ink2); background: var(--field); border: 1px solid var(--mute) }
+.gv-go { width: 100%; justify-content: center }
+.gv-err { color: var(--warn); overflow-wrap: anywhere }
+.gv-err[hidden], .gv-undo[hidden], .gv-chip[hidden] { display: none }
+.gv-list { flex: 1; min-height: 0; overflow: auto }
+.gv-cap { margin: 4px 0 0; font: inherit; color: var(--mute); letter-spacing: 1px }
+.gv-row { display: flex; align-items: center; min-width: 0 }
+.gv-row:hover, .gv-row:focus-within { background: rgba(128, 128, 128, .25) }
+.gv-name { flex: 1; min-width: 0; display: flex; gap: 6px; padding: 0 4px; background: none; color: inherit; border: 0; text-align: left; cursor: pointer; overflow: hidden; white-space: nowrap; text-overflow: ellipsis }
+.gv-p { color: var(--mute); overflow: hidden; text-overflow: ellipsis }
+.gv-st { flex: none; width: 1ch; text-align: center }
+.gv-st.sM { color: var(--brown) }
+.gv-st.sA { color: var(--green) }
+.gv-st.sD { color: var(--red) }
+.gv-st.sR { color: var(--blue) }
+.gv-st.sq { color: var(--mute) }
+html[data-win="glass"] .gv-st.sM { color: var(--yellow) }
+html[data-win="glass"] .gv-st.sA { color: var(--lgreen) }
+html[data-win="glass"] .gv-st.sD { color: var(--lred) }
+html[data-win="glass"] .gv-st.sR { color: var(--lcyan) }
+.gv-acts { flex: none; display: none; gap: 2px }
+.gv-row:hover .gv-acts, .gv-row:focus-within .gv-acts { display: flex }
+.gv-undo { flex: none; display: flex; align-items: center; gap: 8px; padding: 2px 6px; border: 1px solid var(--mute); color: var(--ink2) }
+.gv-un { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+/* the Trash of the project (trash-view.ts) */
+.gv-trash { flex: none; display: flex; flex-direction: column; gap: 2px; max-height: 40%; overflow: auto; border-top: 1px solid var(--mute); padding-top: 2px }
+.gv-trash[hidden] { display: none }
+.gv-trhd { display: flex; align-items: baseline; gap: 8px; padding: 0 4px; background: none; color: inherit; border: 0; text-align: left; cursor: pointer }
+.gv-trhd .gv-cap { margin: 0 }
+.gv-trhd:hover { background: rgba(128, 128, 128, .25) }
+.gv-trrow { display: flex; flex-wrap: wrap; align-items: center; gap: 0 6px; min-width: 0; padding: 0 4px }
+.gv-trnm { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+.gv-trrow .gv-p { flex: 1; min-width: 0; white-space: nowrap }
+.gv-trrow[data-trash] .gv-p { order: 3; flex-basis: 100% }
+.gv-trrow .k-btn { flex: none }
+/* the diff pane */
+.gv-diff { display: flex; flex-direction: column; gap: 4px }
+.gv-diff > * { flex: none }
+.gv-diff .gv-undo { position: sticky; bottom: 0; background: var(--panel) }
+.gv-hunk .hh { align-items: center }
+.gv-hunk pre { padding: 0 }
+.gl { display: flex; white-space: pre; padding: 0 6px 0 0 }
+.gl .gn { flex: none; width: 5ch; padding-right: 6px; text-align: right; font-style: normal; color: var(--mute) }
+.gl.add { background: rgba(0, 170, 0, .22) }
+.gl.del { background: rgba(255, 85, 85, .22) }
+html[data-text="plain"]:not(.ph) .gv-br { font-weight: 600 }   /* plain letters (Settings.text) */

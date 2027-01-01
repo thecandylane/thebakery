@@ -1,0 +1,169 @@
+<style>
+  html { color-scheme: dark; background: #0A1234; color: #D4EEFF; font-variant-numeric: tabular-nums }
+  body { overflow: auto; padding: 8px 12px 14px }
+  p { margin: 4px 0 } .sub { color: #B8C9E0 } .warn { color: #FF8A8A }
+  .line { display: flex; gap: 12px; align-items: center } .grow { flex: 1; min-width: 0; overflow-wrap: anywhere }
+  .row { min-height: 40px; padding: 6px 0; border-bottom: 1px solid rgba(184, 201, 224, .25) }
+  .link { padding: 4px 0; color: #B8C9E0; background: none; border: 0; text-decoration: underline; cursor: pointer }
+  #find { width: 100%; margin: 6px 0; padding: 4px 8px; color: var(--white); background: #050A20; border: 1px solid #B8C9E0 }
+  label.row { cursor: pointer } label input { width: 18px; height: 18px; accent-color: var(--lgreen) }
+
+  /* On and off are a word and a place, not only a colour. */
+  .switch { flex: none; display: flex; align-items: center; gap: 8px; padding: 2px; color: inherit; background: none; border: 0; cursor: pointer }
+  .switch i { width: 44px; height: 22px; padding: 3px; background: #26325C; border: 1px solid #B8C9E0 } .switch i::before { content: ''; display: block; width: 14px; height: 14px; background: #B8C9E0; transition: translate .12s }
+  .switch[aria-checked="true"] i { background: #0B6B2E } .switch[aria-checked="true"] i::before { translate: 22px 0; background: var(--white) }
+  .switch span { width: 2em; text-align: right } .switch[aria-disabled="true"] { opacity: .5; cursor: default }
+</style>
+<main id="app"></main>
+<script>
+  // Talks to Home Assistant by its REST API: https://developers.home-assistant.io/docs/api/rest/
+  // The desk makes each call. It knows the address and the token; this page has neither, only their names in bakery-app.json: `home` and `token`.
+  const KINDS = ['light', 'switch', 'sensor'];
+  const kindOf = (thing) => thing.entity_id.split('.')[0];
+  const nameOf = (thing) => String(thing.attributes?.friendly_name || thing.entity_id);
+
+  const app = document.getElementById('app');
+  const make = (tag, cls, ...inside) => { const n = document.createElement(tag); if (cls) n.className = cls; n.append(...inside.filter((x) => x !== '' && x != null)); return n; };
+  const two = (n) => String(n).padStart(2, '0');
+  const clock = (at) => { const d = new Date(at); return `${two(d.getHours())}:${two(d.getMinutes())}`; };
+
+  let things = null;      // every light, switch and sensor, as Home Assistant told it last. null: not one answer yet
+  let shown = [];         // the ids the owner chose
+  let at = 0;             // when that answer came
+  let problem = '';       // what is in the way now, in words for the owner
+  let choosing = false, keeps = true, asking = false;
+  const busy = new Set(); // pressed, and no answer yet
+  let turns = 0;          // counts the presses: a list that was asked for before one is old when it comes
+
+  // ---- Home Assistant
+  async function ask(path, body) {
+    const answer = await bakery.fetch({ at: 'home', path, as: 'token', ...(body ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : {}) });
+    if (answer.status === 401) throw new Error('Token refused');
+    if (!answer.ok) throw new Error(`Status ${answer.status}`);
+    try { return JSON.parse(answer.body); } catch { throw new Error('Not Home Assistant'); }
+  }
+  function plain({ message: m }) {
+    if (/^Not granted: typed/.test(m)) return 'It may not connect to your Home Assistant. Switch that on in Mods, under Smart home.';
+    if (/^Not granted: secret/.test(m)) return 'It may not use your token. Switch that on in Mods, under Smart home.';
+    if (/^No address yet/.test(m)) return 'First step: in Mods, under Smart home, type the address of your Home Assistant by its number, such as http://192.168.1.20:8123';
+    if (/^No sign-in yet/.test(m)) return 'Next step: make a long-lived access token on your profile page in Home Assistant. Then enter it in Mods, under Smart home.';
+    if (/private network/.test(m)) return 'Type the address by its number, such as http://192.168.1.20:8123';
+    if (/^Token refused/.test(m)) return 'Home Assistant does not accept this token. Enter a new one in Mods.';
+    if (/^(Status 404|Not Home Assistant)/.test(m)) return 'There is no Home Assistant at this address.';
+    if (/^Status/.test(m)) return `Home Assistant answers with an error (${m.slice(7)}).`;
+    if (/^(It does not answer|It took too long)/.test(m)) return 'Home Assistant does not answer.';
+    return `${m}.`;
+  }
+
+  async function look() {
+    if (asking) return;
+    asking = true;
+    const before = turns;
+    try {
+      const all = await ask('/api/states');
+      if (!Array.isArray(all)) throw new Error('Not Home Assistant');
+      if (turns === before || !things) things = all.filter((t) => /^\w+\.\w+$/.test(t?.entity_id) && KINDS.includes(kindOf(t))).sort((a, b) => nameOf(a).localeCompare(nameOf(b)));
+      at = Date.now();
+      problem = '';
+    } catch (e) { problem = plain(e); }
+    asking = false;
+    if (!choosing) draw();
+  }
+
+  // Turns one on or off. What is drawn afterwards is what Home Assistant says, not what we hoped for.
+  async function turn(thing) {
+    const id = thing.entity_id, on = thing.state !== 'on';
+    if (problem || busy.has(id) || !['on', 'off'].includes(thing.state)) return;
+    busy.add(id);
+    turns++;
+    draw();
+    try {
+      await ask(`/api/services/${kindOf(thing)}/turn_${on ? 'on' : 'off'}`, { entity_id: id });
+      for (let tries = 0; tries < 4; tries++) {   // some lamps need a moment
+        const now = await ask(`/api/states/${id}`);
+        things = things.map((t) => (t.entity_id === id ? now : t));
+        if (now.state === (on ? 'on' : 'off')) break;
+        await new Promise((r) => setTimeout(r, 700));
+      }
+    } catch (e) { problem = plain(e); }
+    busy.delete(id);
+    turns++;
+    draw();
+  }
+
+  // ---- what is seen
+  function row(thing, id) {
+    if (!thing) return make('div', 'row line', make('span', 'grow', id), make('span', 'sub', 'Not there any more'));
+    const kind = kindOf(thing), name = make('span', 'grow', nameOf(thing));
+    if (thing.state === 'unavailable') return make('div', 'row line', name, make('span', 'sub', 'Not reachable'));
+    if (kind === 'sensor' || !['on', 'off'].includes(thing.state)) return make('div', 'row line', name, make('span', problem ? 'sub' : '', value(thing)));
+    const on = thing.state === 'on', b = make('button', 'switch', make('span', '', on ? 'On' : 'Off'), make('i'));
+    b.dataset.k = id;
+    b.setAttribute('role', 'switch');
+    b.setAttribute('aria-checked', String(on));
+    b.setAttribute('aria-label', nameOf(thing));
+    b.setAttribute('aria-disabled', String(busy.has(id) || !!problem));
+    b.onclick = () => turn(thing);
+    return make('div', 'row line', name, b);
+  }
+  function value({ state, attributes }) {
+    if (state === 'unknown') return 'Unknown';
+    if (attributes?.device_class === 'timestamp' && !Number.isNaN(Date.parse(state))) { const d = new Date(state); return `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())} ${clock(d)}`; }
+    return [state, attributes?.unit_of_measurement].filter(Boolean).join(' ');
+  }
+
+  function draw() {
+    const tile = bakery.window === 'tile', parts = [];
+    document.body.dataset.page = tile ? 'tile' : 'main';
+    if (choosing && !tile) return choose();
+    if (problem) parts.push(make('p', things ? 'warn' : '', problem), !tile && make('p', '', button('Look again', look, 'btn')));
+    if (problem && things) parts.push(make('p', 'sub', `As of ${clock(at)}`));
+    if (!things) { if (!problem) parts.push(make('p', 'sub', 'Asking Home Assistant')); }
+    else if (!shown.length) parts.push(make('p', '', !things.length ? 'Home Assistant has no light, switch or sensor yet.' : tile ? 'Open Smart home to choose what to show.' : 'Connected. Now choose what to show.'), !tile && things.length > 0 && make('p', '', button('Choose', start, 'btn')));
+    else {
+      const chosen = shown.map((id) => [things.find((t) => t.entity_id === id), id]), sensor = ([, id]) => id.startsWith('sensor.');
+      parts.push(...[...chosen.filter((c) => !sensor(c)), ...chosen.filter(sensor)].map(([thing, id]) => row(thing, id)));
+      if (!tile) parts.push(make('p', 'line', make('span', 'sub grow', problem ? '' : `As of ${clock(at)}`), button('Choose', start, 'link')));
+    }
+    if (!keeps && shown.length && !tile) parts.push(make('p', 'warn', 'Your choice is not kept. Switch that on in Mods, under Smart home.'));
+    const held = document.activeElement?.dataset?.k;
+    app.replaceChildren(...parts.filter(Boolean));
+    if (held) [...app.querySelectorAll('[data-k]')].find((n) => n.dataset.k === held)?.focus();
+  }
+  function button(words, press, cls) { const b = make('button', cls, words); b.dataset.k = words; b.onclick = press; return b; }
+
+  // The list to choose from. It stands still while it is open.
+  const start = () => { choosing = true; draw(); };
+  function choose() {
+    const find = make('input'); find.id = 'find'; find.placeholder = 'Find'; find.setAttribute('aria-label', 'Find');
+    const list = make('div');
+    const fill = () => {
+      const words = find.value.trim().toLowerCase(), hits = things.filter((t) => `${nameOf(t)} ${t.entity_id}`.toLowerCase().includes(words));
+      list.replaceChildren(...hits.slice(0, 100).map((t) => {
+        const box = make('input'); box.type = 'checkbox'; box.checked = shown.includes(t.entity_id);
+        box.onchange = () => { shown = box.checked ? [...shown, t.entity_id] : shown.filter((id) => id !== t.entity_id); };
+        return make('label', 'row line', box, make('span', 'grow', nameOf(t), make('div', 'sub', t.entity_id)));
+      }), !hits.length ? make('p', 'sub', 'Nothing found') : hits.length > 100 ? make('p', 'sub', `The first 100 of ${hits.length}. Type to find the others`) : '');
+    };
+    find.oninput = fill;
+    const done = button('Done', async () => {
+      choosing = false;
+      try { await bakery.set('shown', shown); keeps = true; } catch { keeps = false; }
+      draw();
+    }, 'btn');
+    fill();
+    app.replaceChildren(make('div', 'line', make('span', 'grow', 'What to show'), done), find, list);
+    find.focus();
+  }
+
+  // ---- begin
+  bakery.onChange((key, value) => { if (key === 'shown' && !choosing) { shown = value; draw(); } });
+  async function begin() {
+    try { shown = await bakery.get('shown') ?? []; } catch { keeps = false; }
+    draw();
+    await look();
+    setInterval(() => { if (!document.hidden && innerWidth && !choosing && !busy.size) look(); }, bakery.window === 'tile' ? 30_000 : 10_000);
+  }
+  addEventListener('focus', () => { if (problem && !choosing) look(); });   // back from Mods: perhaps it is there now
+  begin();
+</script>

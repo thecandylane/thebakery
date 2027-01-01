@@ -1,0 +1,76 @@
+/* the terminal panel: a header strip, the active group side by side, the tab list on the right. Black screen, the sixteen colours. */
+.tp-host { flex: 1; display: flex; min-width: 0; min-height: 0 }
+.tp { flex: 1; position: relative; display: flex; flex-direction: column; min-width: 0; min-height: 0; background: #000000; color: #AAAAAA; --tp-line: .5px solid #5555FF }
+.tp button, .tp input { font-family: inherit }
+.tp-head { flex: none; display: flex; align-items: center; gap: 6px; height: 28px; padding: 0 4px 0 6px; font: 400 16px/20px var(--k-bar); color: #FFFFFF; background: linear-gradient(#0000CC, #000077); border-bottom: var(--tp-line) }
+.tp-name { display: inline-flex; align-items: center; gap: 6px; min-width: 0; max-width: 55%; padding: 0 6px; height: 22px; cursor: text }
+.tp-name b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 700 }
+.tp-sw { flex: none; font: 700 14px/20px var(--k-bar); font-style: normal; color: #55FF55 }
+.tp-sw::before { content: '>_' }
+.tp-mach { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 0 6px; height: 22px; color: #55FFFF; background: #003333; border: .5px solid #00AAAA }
+.tp-gap { flex: 1; min-width: 4px }
+.tp-ren { width: 140px; height: 18px; padding: 0 2px; color: #FFFFFF; background: #000000; border: 0; outline: 1px solid #FFFF55; font: inherit }
+.tp-main { flex: 1; display: flex; min-height: 0; min-width: 0 }
+.tp-body { flex: 1; display: flex; min-width: 0; min-height: 0 }
+.tp-cell { flex: 1 1 0; display: flex; flex-direction: column; position: relative; min-width: 0; min-height: 0; border: .5px solid transparent }
+.tp-cell:not(.lone).on { border-color: #55FFFF }
+.tp-strip { flex: none; display: flex; align-items: center; gap: 6px; height: 20px; padding: 0 6px; overflow: hidden; white-space: nowrap; background: #111111; border-bottom: .5px solid #333333 }
+.tp-cn { font: 700 14px/20px var(--k-bar); color: #FFFFFF }
+.tp-m { flex: none; padding: 0 4px; color: #55FFFF; font: 400 12px/16px var(--k-bar); border: .5px solid #00AAAA }
+.tp-strip[hidden] { display: none }
+.tp-view { flex: 1; position: relative; min-height: 0; min-width: 0; overflow: hidden; background: #000000 }
+.tp-view .xterm { height: 100%; padding: 2px 4px }
+.tp-view .xterm-viewport { background: #000000 !important }
+.tp-div { flex: none; width: 6px; cursor: col-resize; touch-action: none; background: #333333 }
+.tp-div:hover { background: #55FFFF }
+.tp-list { flex: none; width: 176px; overflow-y: auto; padding: 4px 0; background: linear-gradient(#000044, #000022); border-left: var(--tp-line) }
+.tp-list[hidden], .tp-menu[hidden], .tp-find[hidden], .tp-away[hidden] { display: none }
+.tp-grp { position: relative; margin: 0 4px 0 6px }
+.tp-grp.multi { padding-left: 5px; margin-top: 2px; margin-bottom: 2px }
+.tp-grp.multi::before { content: ''; position: absolute; left: 0; top: 4px; bottom: 4px; width: 4px; border: .5px solid #5555FF; border-right: 0 }
+.tp-row { display: flex; align-items: center; height: 26px; padding-right: 2px; font: 400 12px/26px var(--k-cap); color: #AAAAAA; border: .5px solid transparent }
+.tp-row.on { color: #FFFFFF; background: #0000AA; border-color: #5555FF }
+.tp-row:hover:not(.on) { background: rgba(255, 255, 255, .08) }
+.tp-row.d-join { outline: 1px dashed #55FFFF; outline-offset: -1px }
+.tp-row.d-up { box-shadow: 0 -2px 0 #55FFFF }
+.tp-row.d-down { box-shadow: 0 2px 0 #55FFFF }
+.tp-rm { flex: 1; display: flex; align-items: center; gap: 6px; min-width: 0; height: 100%; padding: 0 4px; color: inherit; background: none; border: 0; font: inherit; text-align: left; cursor: pointer }
+.tp-ic { flex: none; font-style: normal; font-weight: 700 }
+.tp-rn { overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+.tp-gl { flex: none; display: inline-block; width: 14px; text-align: center; font-family: var(--k-term); font-size: 20px }
+.tp-gl[data-st="busy"] { color: #55FFFF; animation: tp-spin 1s steps(8) infinite }
+.tp-gl[data-st="fail"] { color: #FF5555 }
+.tp-gl[data-st="ok"] { color: #555555 }
+@keyframes tp-spin { to { transform: rotate(360deg) } }
+.tp-rb { display: none; flex: none; align-items: center; justify-content: center; width: 20px; height: 20px; padding: 0; color: #FFFFFF; background: transparent; border: 0; font-family: var(--k-term); font-size: 20px; cursor: pointer }
+.tp-rb:hover { background: rgba(255, 255, 255, .2) }
+.tp-rb svg { display: block }
+.tp-row:hover .tp-rb, .tp-row:focus-within .tp-rb { display: inline-flex }
+.tp-menu { position: absolute; z-index: 8; min-width: 150px; padding: 3px; background: #000044; color: #FFFFFF; border: 2px solid #5555FF; box-shadow: 3px 3px 0 rgba(0, 0, 0, .6); font: 400 16px/20px var(--k-bar) }
+.tp-menu button { display: flex; gap: 6px; width: 100%; padding: 0 8px 0 2px; color: inherit; background: none; border: 0; font: inherit; text-align: left; cursor: pointer }
+.tp-menu button:hover, .tp-menu button:focus-visible { background: rgba(255, 255, 255, .22) }
+.tp-menu i { flex: none; width: 14px; font-style: normal; color: #55FF55 }
+.tp-menu kbd { margin-left: auto; padding-left: 12px; color: #AAAAAA; font: inherit }
+.tp-ln { height: 0; margin: 3px 2px; border-top: .5px solid #5555FF }
+.tp-menu.grid { display: grid; grid-template-columns: repeat(5, 24px); gap: 3px; min-width: 0; width: max-content }
+.tp-menu.grid button { width: 24px; height: 20px; padding: 0; border: .5px solid #FFFFFF }
+.tp-menu.grid button:not(.sw) { justify-content: center; grid-column: 1 / -1; width: auto; border: 0 }
+.tp-find { position: absolute; z-index: 4; top: 22px; right: 8px; display: flex; align-items: center; gap: 2px; padding: 2px; background: #000044; border: 1px solid #5555FF; box-shadow: 2px 2px 0 rgba(0, 0, 0, .6); font: 400 14px/18px var(--k-bar) }
+.tp-fi { width: 150px; height: 20px; padding: 0 4px; color: #FFFFFF; background: #000000; border: .5px solid #5555FF; font: inherit }
+/* the plain log: where xterm cannot run, and the smokes */
+.term { flex: 1; min-height: 0; display: flex; flex-direction: column; background: #000000; color: #9CFFB0 }
+.tlog { flex: 1; overflow: auto; padding: 4px 8px; white-space: pre-wrap; overflow-wrap: anywhere }
+.tlog .in { color: #FFFFFF }
+.tprompt { flex: none; display: flex; gap: 6px; padding: 2px 8px; border-top: 1px solid #333333; color: #FFFFFF }
+.tin { flex: 1; min-width: 0; padding: 0; background: transparent; color: #FFFFFF; border: 0; font: inherit }
+#desk.phone .tp-list { width: 128px }
+/* another machine's shell that does not answer now: what is wrong, and Try again */
+.tp-away { position: absolute; z-index: 4; top: 22px; right: 8px; display: flex; align-items: center; gap: 8px; padding: 2px 2px 2px 8px; color: #FF5555; background: #000044; border: 1px solid #5555FF; box-shadow: 2px 2px 0 rgba(0, 0, 0, .6); font: 400 14px/18px var(--k-bar) }
+
+/* plain letters (Settings.text) */
+html[data-text="plain"]:not(.ph) .tp-head { font-size: 14px }
+html[data-text="plain"]:not(.ph) :is(.tp-row, .tp-menu, .tp-find, .tp-away, .tp-cn) { font-size: 13px }
+html[data-text="plain"]:not(.ph) .tp-m { font-size: 12px }
+html[data-text="plain"]:not(.ph) :is(.tp-gl, .tp-rb) { font-size: 14px }
+html[data-text="plain"]:not(.ph) :is(.tp-name b, .tp-sw, .tp-cn, .tp-ic) { font-weight: 600 }
+html[data-text="plain"]:not(.ph) .term { font-family: var(--k-mono); font-size: 13px }

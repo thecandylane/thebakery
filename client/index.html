@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Bakery</title>
+<script src="head.js"></script>
+</head>
+<body>
+<main id="desk"><canvas id="sea0" class="sea" aria-hidden="true"></canvas><canvas id="sea1" class="sea" aria-hidden="true"></canvas><canvas id="sea2" class="sea" aria-hidden="true"></canvas><div id="snap" hidden></div><div id="mods" aria-hidden="true"></div><aside id="side" class="side" aria-label="Sidebar"></aside></main>
+<footer id="bar" class="bg-blue">
+  <button id="launch" class="launch" aria-haspopup="menu" aria-expanded="false" aria-controls="menu"><span id="loaf"></span>Bakery</button>
+  <div id="menu" role="menu" aria-label="Apps" hidden></div>
+  <button id="spaces" class="chip spaces" hidden></button>
+  <div id="shelf"></div>
+  <span class="grow"></span>
+  <button id="needs" class="needs bg-red" hidden><span class="blink" aria-hidden="true">!</span> <span id="needs-n"></span> need you</button>
+  <button id="tray" class="tray" aria-label="Control center" aria-haspopup="dialog" aria-expanded="false" aria-controls="center"></button>
+  <div id="center" class="center" role="dialog" aria-label="Control center" hidden></div>
+</footer>
+<script type="module" src="boot.ts"></script>
+</body>
+</html>

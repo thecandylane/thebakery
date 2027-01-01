@@ -1,0 +1,185 @@
+/* The phone's screens (phone.ts), and what the desk's pane, menus and Changes need under a finger: every target 44 px, no text under 13 px,
+   nothing that waits for a pointer, nothing that scrolls sideways. The looks of the screens that are loaded later are in phone-more.css. */
+html.ph, html.ph body { height: 100%; overflow: hidden; overscroll-behavior: none; background: #06102e }
+#phone-loading { margin: 40px 14px; color: #B8C9E0; text-align: center; font: 16px system-ui }
+html.ph *, html.ph *::before, html.ph *::after { animation: none !important; transition: none !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important }
+html.phone-old #phone::before { content: 'Old list · reconnecting'; display: block; padding: 5px 14px; color: var(--yellow); font-size: 13px; text-align: center }
+#phone .ph-older { margin-top: 0; min-height: 44px; height: auto; width: 100%; justify-content: center }
+#phone {
+  position: fixed; left: 0; right: 0; top: 0; height: 100dvh; display: flex; flex-direction: column;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left);
+  font: 16px/22px system-ui, -apple-system, sans-serif; color: #EAF4FF; background: linear-gradient(180deg, #0a2350, #071540 40%, #06102e);
+  -webkit-font-smoothing: antialiased; -webkit-text-size-adjust: 100%; -webkit-tap-highlight-color: transparent; touch-action: manipulation;
+}
+#phone [hidden] { display: none !important }
+#phone :is(h1, h2, p) { margin: 0 }
+
+.ph-page { flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column }
+.ph-page.deep { background: rgba(5, 8, 28, .94) }
+.ph-body { flex: 1; min-height: 0; overflow: hidden auto; padding: 0 14px calc(16px + env(safe-area-inset-bottom)) }
+.ph-hd { flex: none; display: flex; align-items: center; gap: 10px; padding: 8px 14px 10px }
+#phone .ph-ib { flex: none; width: 44px; height: 44px }
+.ph-ib.none { visibility: hidden }
+.ph-ti { flex: 1; min-width: 0; text-align: center }
+#phone .ph-ti h1 { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 600 19px/22px var(--k-ui) }
+.ph-ti small { display: flex; justify-content: center; align-items: center; gap: 8px; min-width: 0; font-size: 13px; line-height: 17px; color: #B8C9E0; white-space: nowrap }
+.ph-ti small > span:first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis }
+/* how the chat runs, said and not pressed */
+#phone .ph-ti .fn-l { flex: none; pointer-events: none; font-size: 13px; line-height: 17px }
+
+/* ---- the lists of chats */
+#phone .ph-find { flex: none; width: auto; height: 44px; margin: 0 14px 6px }
+/* the rest of Idle: a row of its own, with an arrow that says it opens */
+.ph-more { display: flex; align-items: center; justify-content: center; gap: 9px; width: 100%; min-height: 48px; padding: 0 13px; color: #8FE9FF; background: rgba(255, 255, 255, .06); border: 0; font: 500 15px/18px var(--k-ui) }
+.ph-more::after { content: ''; width: 7px; height: 7px; margin-top: -4px; border: solid currentColor; border-width: 0 2px 2px 0; transform: rotate(45deg) }
+.ph-card { border-radius: 14px; background: rgba(14, 26, 66, .84); box-shadow: inset 1px 1px 0 rgba(255, 255, 255, .22), inset -1px -1px 0 rgba(0, 0, 0, .35); overflow: hidden }
+.ph-card.needs { background: rgba(92, 14, 30, .88) }
+.ph-card > * + * { border-top: 1px solid rgba(255, 255, 255, .09) }
+.ph-row { display: flex; align-items: center; gap: 12px; width: 100%; min-width: 0; min-height: 62px; padding: 11px 13px; color: inherit; background: none; border: 0; font: inherit; text-align: left }
+.ph-row .mark { flex: none; width: 39px; height: 36px; image-rendering: pixelated }
+.ph-row .t { flex: 1; min-width: 0 }
+.ph-row :is(b, small) { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+.ph-row b { font-weight: 600 }
+.ph-row small { font-size: 13px; line-height: 17px; color: #B8C9E0 }
+.ph-none { padding: 40px 0; text-align: center; color: #B8C9E0 }
+#phone .ph-go { justify-content: center; flex: none; height: 48px; font-size: 16px }
+
+/* ---- the Baker, where the phone opens: a greeting, what waits, and the box at the bottom */
+.ph-hello { flex: 1; min-height: 0; overflow: hidden auto; padding: 14px 14px 16px; display: flex; flex-direction: column; align-items: center; gap: 14px }
+.ph-hello > * { flex: none }
+#phone .ph-hello > h1 { font: 600 27px/34px var(--k-ui); text-shadow: 0 1px 3px rgba(0, 0, 0, .8) }
+.ph-hello > .ph-card { width: 100%; margin-top: 8px }
+.ph-ask { display: flex; align-items: center; gap: 10px; padding-right: 13px }
+.ph-ask .ph-row .q { white-space: normal; overflow-wrap: anywhere }
+#phone .ph-ask > .k-btn, #phone .ph-hello > .k-btn { flex: none; min-height: 44px; height: auto; padding: 0 16px }
+.ph-ask + .cerr { padding: 0 13px 11px; border: 0; font-size: 14px; color: var(--lred); overflow-wrap: anywhere }
+#phone .ph-page:not(.deep) > .ph-talk { flex: none; max-height: 70% }
+.ph-page:not(.deep) > .ph-talk :is(.awrap, .acrew, .doing) { display: none !important }
+#phone .ph-page:not(.deep) > .ph-talk .apane { background: none }
+#phone.typing .ph-hello > svg { display: none }
+
+/* ---- the menu */
+.ph-mb { position: relative; flex: none; display: flex }
+.ph-mb .bd, .ph-tile .bd { position: absolute; top: -5px; right: -5px; min-width: 20px; height: 20px; padding: 0 4px; border-radius: 10px; background: #D22; color: #fff; font: 700 13px/20px system-ui; text-align: center }
+.ph-veil { position: absolute; inset: 0; z-index: 20; width: 100%; padding: 0; background: rgba(0, 0, 0, .6); border: 0 }
+.ph-menu { position: absolute; z-index: 21; top: 0; bottom: 0; left: 0; width: min(86%, 420px); display: flex; flex-direction: column; padding: env(safe-area-inset-top) 0 0 env(safe-area-inset-left); background: linear-gradient(180deg, #0a2350, #071540 40%, #06102e); box-shadow: 1px 0 0 rgba(255, 255, 255, .25), 0 0 40px rgba(0, 0, 0, .7) }
+.ph-menu > header { flex: none; display: flex; align-items: center; gap: 10px; min-height: 62px; padding: 8px 14px 10px 18px }
+#phone .ph-menu h1 { flex: 1; min-width: 0; font: 600 27px/36px var(--k-ui); text-shadow: 0 1px 3px rgba(0, 0, 0, .8) }
+#phone .ph-menu .ph-find { flex: 1; min-width: 0; margin: 0 }
+.ph-menu > .in { flex: 1; min-height: 0; overflow: hidden auto; padding: 0 8px 12px }
+.ph-menu > footer { flex: none; display: flex; justify-content: space-between; padding: 10px 14px calc(12px + env(safe-area-inset-bottom)) 18px }
+#phone .ph-menu > footer .k-btn { gap: 10px; min-height: 44px; padding: 0 18px }
+.ph-mr { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 46px; padding: 6px 10px; color: inherit; background: none; border: 0; font: inherit; text-align: left }
+.ph-mr > .m { flex: none; width: 24px; height: 24px; display: grid; place-items: center }
+.ph-mr > .m canvas { width: 24px; height: 24px; image-rendering: pixelated }
+.ph-mr > b { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500 }
+.ph-mr small { flex: none; display: flex; align-items: center; gap: 7px; max-width: 42%; font-size: 14px; color: #B8C9E0; white-space: nowrap }
+.ph-mr small > span { min-width: 0; overflow: hidden; text-overflow: ellipsis }
+.ph-mr small > i { flex: none; border: solid transparent; border-width: 5px 0 5px 9px; border-left-color: var(--pc) }
+.ph-mr[aria-current] { background: rgba(255, 255, 255, .12) }
+.ph-mr.bk { min-height: 52px; background: rgba(255, 255, 85, .13); box-shadow: inset 3px 0 0 var(--yellow) }
+.ph-mr.hd { min-height: 44px; margin-top: 4px; font: 500 15px/18px var(--k-ui); letter-spacing: .04em; color: #B8C9E0 }
+.ph-mr.hd.needs { color: #FF8A8A }
+.ph-tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px }
+.ph-tile { position: relative; min-height: 64px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; padding: 4px 0; color: inherit; background: none; border: 0; font: 500 13px/14px var(--k-ui) }
+.ph-tile .bd { top: 0; right: 14px }
+
+/* ---- a chat: the desk's pane */
+.ph-box { flex: 1; min-height: 0; display: flex; flex-direction: column }
+#phone .ph-pw { align-self: center; height: 44px; margin-bottom: 8px }
+#phone .apane { --ui: system-ui, -apple-system, sans-serif; --mono: ui-monospace, 'SF Mono', Menlo, monospace; --p: 400 16px/23px var(--ui); --m: 13px/19px var(--mono) }
+#phone .apane :is(button, summary, input, select) { min-width: 44px; min-height: 44px }
+#phone .apane .md :is(button.mlink, a.mlink) { min-width: 0; min-height: 0 }   /* a link inside a line of words */
+#phone .apane :is(.k-btn, .k-sel) { justify-content: center; height: auto }
+#phone .apane :is(.cap, .thd .tl, .mlang, .need, .mbox, .cb-qh, .cb-qh span, .qopt .note) { font-size: 13px; line-height: 16px }
+#phone .apane .acard .need { width: 18px; height: 18px }
+#phone .apane .acard .ans { min-height: 44px; padding: 11px 8px; font-size: 16px; line-height: 21px }
+#phone .apane .acard, #phone .apane .showpage { max-width: 100% }
+#phone .apane .showpage .addr { overflow-wrap: anywhere }
+#phone .apane .alog { padding-right: 12px }
+#phone .apane .alog > .grp { position: relative; padding-left: 32px }   /* in line with the rows around it */
+#phone .apane .grp > summary { line-height: 44px }
+#phone .apane .latest { min-width: 0; min-height: 0; width: 30px; height: 30px }
+#phone .apane .latest::after { content: ''; position: absolute; inset: -9px }   /* small to the eye, 44 px to the finger */
+#phone .apane .acrew-bar { height: auto }
+#phone .apane .acrew-row { height: 44px }
+#phone .apane .k-x { width: 44px; height: 44px }
+#phone .apane .cb-i { width: 44px; height: 44px }
+#phone .apane .mcode > .mcopy { opacity: 1 }
+#phone .apane .mcode pre { min-height: 48px; padding: 8px 52px 8px 8px; white-space: pre-wrap; overflow-wrap: anywhere }
+#phone .apane .mlang { right: 52px }
+#phone .apane .mtab table { width: 100%; overflow-wrap: break-word }
+#phone .apane .mtab :is(th, td) { padding: 4px 6px }
+#phone .apane .gl { white-space: pre-wrap; overflow-wrap: anywhere }
+#phone .apane .gl > span { min-width: 0 }
+/* copy, rewind and fork of a message: after a press on it */
+#phone .apane .itools { opacity: 0; pointer-events: none }
+#phone .apane .tapped > .itools, #phone .apane .itools:focus-within { opacity: 1; pointer-events: auto }
+/* the message box, clear of the home bar; with the keyboard up there is none to clear */
+#phone .apane .comp { margin-bottom: calc(8px + env(safe-area-inset-bottom)) }
+/* --room: what the keyboard leaves of the screen (phone.ts). A long message grows to a part of it, then scrolls. */
+#phone .apane :is(.comp .ta, .acard .ans) { max-height: calc(var(--room, 100dvh) * .36); overflow-y: auto; overscroll-behavior: contain }
+#phone .apane .comp.live .ta { font: var(--p) }
+#phone .apane .comp.live .cb-hint { display: none }
+/* One line, the same in every chat: attach, model, ring, mic, send or stop. Only the model's name gives way to a small screen or a large text. */
+#phone .apane .comp.live .ta { min-height: 44px; padding: 10px 0 }
+#phone .apane .comp.live .crow { flex-wrap: nowrap; gap: 4px; margin-top: 2px }
+#phone .apane .comp.live .crow > * { flex: none }
+#phone .apane .comp.live .crow > .grow { flex: 1 1 0; min-width: 0 }
+#phone .apane .comp.live .crow > .cb-p { flex: 0 1 auto; height: 44px }
+#phone .apane .comp.live .cb-p .k-ar { display: none }
+#phone .apane .comp.live .crow .cring { width: 24px; height: 24px; margin: 0 }
+#phone .apane .comp.live .crow .cring .arc { -webkit-mask: radial-gradient(circle, transparent 7px, #000 7.5px); mask: radial-gradient(circle, transparent 7px, #000 7.5px) }
+/* words for a chat that works: they can wait, or go now, and the agent can be stopped */
+#phone .apane .comp.live .crow.some:has(> [data-k="stop"]:not([hidden])) > [data-k="mic"] { display: none }
+/* What waits: the words on lines of their own, what can be done with them under these. With the keyboard up it is one line, how many and the newest, with Send now, Edit and remove; a press on the words puts the keyboard away. */
+#phone .apane .cb-q { max-height: calc(var(--room, 100dvh) * .4); margin: 0 0 6px; overscroll-behavior: contain }
+#phone .apane .cb-qh { font-size: 14px; line-height: 20px }
+#phone .apane .cb-qr { flex-wrap: wrap }
+#phone .apane .cb-qr .nm { flex: 1 0 100%; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; white-space: pre-wrap; overflow-wrap: anywhere }
+#phone .apane .cb-qr .k-btn { height: 44px; min-width: 44px }
+#phone .apane .cb-qr .k-x { margin-left: auto }
+#phone.typing .apane .cb-q { grid-row: 1; flex-direction: row; align-items: center; gap: 8px; margin: 0; padding: 0 0 4px 4px; overflow: hidden }
+#phone.typing .apane :is(.cb-q[hidden], .cb-qr:not(:last-child)) { display: none }
+#phone.typing .apane .cb-qh { flex: none }
+#phone.typing .apane .cb-qr { flex: 1; flex-wrap: nowrap }
+#phone.typing .apane .cb-qr > [data-k="q-cut"] { display: none }
+#phone.typing .apane .cb-qr .nm { flex: 1; display: block; white-space: nowrap }
+/* With the keyboard up the room is for the chat: the message, what sends it, and a head of one line. */
+#phone.typing .ph-hd { padding: 0 14px }
+#phone.typing .ph-ti small { display: none }
+#phone.typing .apane .acrew { display: none !important }
+#phone.typing .apane .comp.live { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; align-items: end; column-gap: 6px; margin-bottom: 4px; padding: 4px 6px }
+#phone.typing .apane .comp.live > :is(.cb-q, .cb-chips, .cerr) { grid-column: 1 / -1 }
+#phone.typing .apane .comp.live > .cb-chips { grid-row: 2; margin: 2px 0 }
+#phone.typing .apane .comp.live > .cerr { grid-row: 4 }
+#phone.typing .apane .comp.live > .ta { grid-area: 3 / 2 }
+#phone.typing .apane .comp.live > .crow { display: contents }
+#phone.typing .apane .comp.live > .crow > * { grid-row: 3 }
+#phone.typing .apane .comp.live > .crow > [data-k="attach"] { grid-column: 1 }
+#phone.typing .apane .comp.live > .crow > [data-k="mic"] { grid-column: 3 }
+#phone.typing .apane .comp.live > .crow > :is([data-k="send"], [data-k="stop"]) { grid-column: 4 }
+#phone.typing .apane .comp.live > .crow > :is([data-k="model"], [data-k="ctx-menu"], .grow), #phone.typing .apane .comp.live > .crow.some > :is([data-k="mic"], [data-k="stop"]) { display: none }
+/* words typed into a question card: the message box is not needed */
+#phone.answering .apane .comp { display: none !important }
+#phone .apane .acard .ans:focus-visible { box-shadow: none }
+/* ending or clearing a helper is the desk's */
+#phone .apane :is(.acrew-sl .k-x, .acrew-clear) { display: none !important }
+
+/* ---- the desk's menus, and the line that says the server is away */
+html.ph .k-menu.big .k-mi { flex: none; height: 44px }
+html.ph .k-find { height: 44px }
+html.ph .k-menu.big { min-width: min(300px, calc(100vw - 16px)) }
+.cb-tune { padding: 6px 12px; font: 16px/22px system-ui }
+.cb-ln { display: flex; align-items: center; gap: 10px; min-height: 32px }
+.cb-ln b { margin-left: auto; font-weight: 600 }
+.cb-tune input { display: block; width: 100%; height: 44px; margin: 0; accent-color: var(--k-cyan) }
+.cb-tune input:focus-visible { outline: 0; box-shadow: none }   /* the menu puts the focus there itself */
+html.ph .no-paseo { position: fixed; z-index: 9000; top: calc(env(safe-area-inset-top) + 8px); left: 8px; right: 8px; display: flex; align-items: center; justify-content: center; gap: 12px; padding: 12px;
+  color: var(--white); background: #00003A; border: 2px solid var(--white); font: 16px/22px system-ui }
+
+/* ---- the Baker: the desk's pane without its bar (there is nowhere else to sit) */
+#phone .bkp-head { display: none }
+#phone .bkp { font: 16px/22px system-ui, -apple-system, sans-serif }
+#phone .bkp-live > .k-btn { min-height: 44px; min-width: 44px; height: auto }
+#phone .bkp-live > .cerr { font-size: 14px; color: var(--lred) }

@@ -1,0 +1,20 @@
+{
+  "name": "Small business",
+  "about": "Invoices, a calendar, notes and your site",
+  "bakery": ">=1.0.0",
+  "apps": ["bakery.invoices","bakery.calendar","bakery.calculator","bakery.uptime"],
+  "windows": [
+    {"id": "bakery.invoices:main", "x": 0, "y": 0, "w": 46, "h": 58},
+    {"id": "bakery.calendar:main", "x": 0, "y": 58, "w": 46, "h": 42},
+    {"id": "bakery.calculator:main", "x": 46, "y": 0, "w": 27, "h": 100},
+    {"id": "notepad", "x": 73, "y": 0, "w": 27, "h": 66},
+    {"id": "bakery.uptime:tile", "x": 73, "y": 68}
+  ],
+  "look": {"scene":"liner","time":"day","win":"paper","calm":true,"fish":true,"pins":["baker","notepad","sheets","mods","bakery.invoices:main","bakery.calendar:main"]},
+  "baker": "away",
+  "prompts": [
+    {"title": "Write an offer", "text": "Help me write a short offer for a customer. Ask me first what it is for, the price and the date."},
+    {"title": "Kind reminder", "text": "Write a kind, short reminder for an invoice that is two weeks late."},
+    {"title": "Sum up the month", "text": "Make a sheet that sums up my month: income, costs, what is left. Ask me for the numbers."}
+  ]
+}

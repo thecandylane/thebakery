@@ -1,0 +1,11 @@
+{
+  "id": "bakery.flashcards",
+  "version": "1.0.0",
+  "title": "Flashcards",
+  "publisher": "bakery",
+  "bakery": ">=1.0.0",
+  "platforms": ["darwin", "linux", "win32"],
+  "windows": [{ "id": "main", "page": "index.html", "icon": "docs", "color": "magenta", "w": 540, "h": 520 }],
+  "widgets": [{ "id": "tile", "page": "index.html", "title": "Due today", "icon": "docs", "color": "magenta", "w": 220, "h": 160 }],
+  "rights": { "storage": true }
+}

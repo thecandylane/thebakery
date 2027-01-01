@@ -1,0 +1,50 @@
+<style>
+  html { color-scheme: dark; background: #0A1234; color: #D4EEFF; font-variant-numeric: tabular-nums }
+  body { overflow: auto; padding: 8px 12px 14px }
+  h2 { margin: 16px 0 4px; font: inherit; color: #FFA8FF } #app > h2:first-child { margin-top: 0 }
+  p { margin: 2px 0 } .sub { color: #B8C9E0 } .warn { color: #FF8A8A }
+  .now { display: flex; flex-wrap: wrap; gap: 4px 24px } .now b { font-weight: normal; color: var(--white); margin-right: 6px }
+  .sq { display: inline-block; width: 8px; height: 8px; margin-right: 8px }
+  .plot { position: relative; height: 84px; margin-top: 20px; display: flex; align-items: stretch; gap: 2px; border-bottom: 1px solid #B8C9E0 }
+  .day { flex: 1; min-width: 0; padding: 0; border: 0; background: none; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; outline-offset: -2px }
+  .day i { display: block; width: min(24px, 80%); background: var(--cyan) } .day:hover, .day:focus-visible { background: rgba(255, 255, 255, .1) } .day:hover i, .day:focus-visible i { background: var(--lcyan) }
+  .top { position: absolute; right: 0; top: -20px; color: #B8C9E0; pointer-events: none } .tab { margin-top: 16px } .ends { display: flex; justify-content: space-between; color: #B8C9E0 }
+  table { width: 100%; border-collapse: collapse } th { font: inherit; text-align: right; color: #B8C9E0; white-space: nowrap } td { padding: 1px 0 1px 12px; text-align: right; white-space: nowrap; color: var(--white) }
+  th:first-child, td:first-child { width: 99%; padding-left: 0; text-align: left; white-space: normal; overflow-wrap: anywhere; color: #D4EEFF } th { padding-left: 12px } tr:first-child th:first-child { color: #FFA8FF }
+</style>
+<main id="app"></main>
+<script>
+  const app = document.getElementById('app'), two = (n) => String(n).padStart(2, '0'), MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  const el = (tag, cls, ...kids) => { const n = document.createElement(tag); if (cls) n.className = cls; n.append(...kids.filter((k) => k !== null && k !== false)); return n; };
+  const date = (d) => `${Number(d.slice(8))} ${MON[Number(d.slice(5, 7)) - 1]}`, clock = (t) => { const d = new Date(t); return `${d.getDate()} ${MON[d.getMonth()]} ${two(d.getHours())}:${two(d.getMinutes())}`; };
+  const cost = (n) => n === null ? '–' : n > 0 && n < 0.01 ? '< $0.01' : `$${n.toFixed(2)}`, count = (n) => { for (const [s, u] of [[1e9, 'B'], [1e6, 'M'], [1e3, 'K']]) if (n >= s) return `${(n / s).toFixed(n < 10 * s ? 1 : 0)}${u}`; return String(n); };
+  const used = (s) => s.in + s.out, tokens = (s, n = used(s)) => (s.told ? count(n) : '–');
+  // One measure, one colour, one scale from zero. The numbers of a day stand under the plot when it is pointed at or tabbed to.
+  function plot(title, days, of, say) {
+    const most = Math.max(...days.map(of)); if (!most) return el('div', '', el('h2', '', title), el('p', 'sub', 'No data yet'));
+    const line = el('span', ''), ends = el('div', 'ends', el('span', '', date(days[0].day)), line, el('span', '', 'today'));
+    return el('div', '', el('h2', '', title), el('div', 'plot', el('span', 'top', 'most ' + say(days.find((d) => of(d) === most))), ...days.map((d) => {
+      const b = el('button', 'day', of(d) > 0 && el('i', '')), words = `${date(d.day)}: ${d.counted ? say(d) : 'not counted'}`; if (of(d) > 0) b.firstChild.style.height = `${Math.max(2, of(d) / most * 100)}%`;
+      b.setAttribute('aria-label', words); b.onpointerenter = b.onfocus = () => { line.textContent = words; }; b.onpointerleave = b.onblur = () => { line.textContent = ''; }; return b;
+    })), ends);
+  }
+  const table = (title, rows) => rows.length > 0 && el('div', 'tab', el('table', '', el('tr', '', ...[title, 'Cost', 'Tokens', 'Cached'].map((t) => el('th', '', t))), ...rows.map((r) => el('tr', '', el('td', '', r.name), el('td', '', cost(r.cost)), el('td', '', tokens(r)), el('td', '', tokens(r, r.read))))));
+  const now = (n) => (n ? el('div', 'now', ...[['Working', n.working, 'lgreen'], ['Waiting for you', n.waiting, 'yellow'], ['Failed', n.failed, 'lred']].map(([w, c, color]) => { const q = el('i', 'sq'); q.style.background = `var(--${color})`; return el('span', '', q, el('b', '', String(c)), w); })) : el('p', 'warn', 'The engine does not answer'));
+  function draw(u) {
+    const any = u.days.some((d) => d.cost !== null || d.told), at = scrollY;
+    app.replaceChildren(...[
+      el('h2', '', 'Agents now'), now(u.now),
+      plot('Cost per day, estimate', u.days, (d) => d.cost ?? 0, (d) => cost(d.cost)), u.plan > 0 && el('p', 'sub', `${cost(u.plan)} is at list price: your plan covers it`),
+      plot('Tokens per day', u.days, used, (d) => tokens(d)),
+      table('By project', u.projects), table('By model', u.models),
+      el('p', 'sub', `Counted since ${clock(u.since)}`), any && el('p', 'sub', 'Tokens: in and out. Cached: read again. Cache writes are not counted.'),
+      u.silent.cost.length > 0 && el('p', 'sub', `No cost from ${u.silent.cost.join(', ')}`), u.silent.tokens.length > 0 && el('p', 'sub', `No token count from ${u.silent.tokens.join(', ')}`),
+      el('h2', '', 'Trouble, 14 days'), ...(u.trouble === null ? [el('p', 'warn', 'The log cannot be read')] : u.trouble.length ? [list(u.trouble.map((t) => [`${t.who}: ${t.what}`, t.refused ? 'refused' : 'failed', `${t.count}×`, clock(t.at)]))] : [el('p', 'sub', 'Nothing refused or failed')]),
+      el('h2', '', 'Hosts not reached'), ...(u.hosts === null ? [el('p', 'sub', 'No data from the fence')] : u.hosts.length ? [list(u.hosts.map((h) => [h.host, `${h.count}×`, clock(h.at)]))] : [el('p', 'sub', 'None')]),
+    ].filter(Boolean)); scrollTo(0, at);
+  }
+  const list = (rows) => el('table', '', ...rows.map((r) => el('tr', '', ...r.map((c) => el('td', '', c)))));
+  let was = '';
+  const load = async () => { try { const u = await bakery.read('usage'), s = JSON.stringify(u); if (s !== was) { was = s; draw(u); } } catch (e) { was = ''; app.replaceChildren(el('p', 'warn', /^Not granted/.test(e.message) ? 'It may not see your numbers. Switch that on in Mods' : 'The desk does not answer')); } };
+  void load(); setInterval(load, 60000); addEventListener('focus', load);
+</script>

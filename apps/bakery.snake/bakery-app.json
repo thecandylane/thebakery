@@ -1,0 +1,10 @@
+{
+  "id": "bakery.snake",
+  "version": "1.0.0",
+  "title": "Snake",
+  "publisher": "bakery",
+  "bakery": ">=1.0.0",
+  "platforms": ["darwin", "linux", "win32"],
+  "windows": [{ "id": "main", "page": "index.html", "icon": "fish", "color": "cyan", "w": 460, "h": 580 }],
+  "rights": { "storage": true }
+}

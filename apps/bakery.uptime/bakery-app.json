@@ -1,0 +1,19 @@
+{
+  "id": "bakery.uptime",
+  "version": "1.0.0",
+  "title": "Uptime",
+  "publisher": "bakery",
+  "bakery": ">=1.0.0",
+  "platforms": ["darwin", "linux", "win32"],
+  "windows": [{ "id": "main", "page": "index.html", "icon": "sonar", "color": "green", "w": 520, "h": 560 }],
+  "widgets": [{ "id": "tile", "page": "index.html", "title": "Uptime", "icon": "sonar", "color": "green", "w": 240, "h": 180 }],
+  "rights": {
+    "storage": true,
+    "typed": [
+      { "name": "one", "label": "Address 1" },
+      { "name": "two", "label": "Address 2" },
+      { "name": "three", "label": "Address 3" },
+      { "name": "four", "label": "Address 4" }
+    ]
+  }
+}

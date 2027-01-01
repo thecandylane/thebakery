@@ -1,0 +1,186 @@
+[hidden] { display: none !important }
+
+html, body { height: 100%; overflow: hidden }
+body { height: 100vh; height: 100dvh; display: flex; flex-direction: column }
+.grow { flex: 1 }
+.dim { color: var(--dgray) }
+.px { flex: none; display: block }
+
+/* the task bar: the only bar, at the bottom; everything that belongs to the whole Bakery lives here */
+#bar {
+  position: relative;
+  z-index: 4; /* above the desk, so the launcher menu and the control center open over it */
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  min-height: 34px;
+  padding: 3px 14px;
+}
+.launch {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--blue);
+  background: var(--white);
+  border: 2px solid var(--white);
+  padding: 0 8px;
+  cursor: pointer;
+}
+.launch[aria-expanded="true"] { color: var(--black); background: var(--yellow); border-color: var(--yellow) }
+.needs { display: inline-flex; gap: 6px; border: 0; padding: 0 8px; cursor: pointer }
+.spaces { display: inline-flex; align-items: center; gap: 6px; color: var(--black); background: var(--white); border: 2px solid var(--white); cursor: pointer }
+.mark { flex: none; display: block; width: 16px; height: 16px; image-rendering: pixelated }
+canvas.mark.icon { width: 26px !important; height: 24px !important; margin: -4px 0; justify-self: center }   /* a chat's one icon: whole pixels wherever it stands, the rail too */
+
+#menu, .ctx {
+  position: absolute;
+  bottom: 100%; /* it opens upward from the home button */
+  left: 14px;
+  min-width: 240px;
+  max-height: calc(100dvh - 50px);
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  padding: 4px;
+  color: var(--blue);
+  background: var(--white);
+  border: 6px double var(--blue);
+  box-shadow: 6px 6px 0 var(--gray);
+}
+.ctx { min-width: 160px }
+.menu-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  text-align: left;
+  color: inherit;
+  background: transparent;
+  border: 0;
+  padding: 2px 6px;
+  cursor: pointer;
+}
+.menu-item:hover, .menu-item:focus-visible { color: var(--white); background: var(--blue) }
+.menu-item:hover .dim, .menu-item:focus-visible .dim { color: var(--gray) }
+.menu-item[aria-checked="true"] .dim { color: inherit }
+.menu-head { margin-top: 6px; padding: 0 6px; color: var(--dgray) }
+.menu-head:first-child { margin-top: 0 }
+.menu-row { display: flex; align-items: center; gap: 8px; padding: 0 6px }
+.menu-item.sm { width: auto; padding: 0 8px }
+
+/* the desk, from the back: #sea0, the windows, #sea1 (500, under the front window at 600), #sea2, the mod layer */
+#desk { position: relative; z-index: 0; flex: 1; min-height: 0; overflow: clip; background: #0A2A57; touch-action: pan-y }
+#desk.dragging, #desk.pan { user-select: none; -webkit-user-select: none }
+#desk.dragging iframe { pointer-events: none }
+.sea { position: absolute; inset: 0; width: 100%; height: 100%; display: block; image-rendering: pixelated }
+#sea0 { z-index: 0 }
+#sea1 { z-index: 500; pointer-events: none }
+#sea2 { z-index: 900; pointer-events: none }
+body { background: var(--black) }
+
+/* paper is today's look; glass is a clear pane of dark blue over the sea (the pages paint nothing of their own) */
+:root { --pane: var(--white) }
+html[data-win="glass"] { --pane: rgba(0, 0, 40, .62) }
+
+.win {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  color: var(--ink);
+  background: var(--pane);
+  border: 6px double var(--c);
+  box-shadow: 6px 6px 0 var(--gray);
+}
+html[data-win="glass"] .win { -webkit-backdrop-filter: blur(3px); backdrop-filter: blur(3px) }
+/* low power (still.ts): no blur anywhere; the glass stays see-through */
+html.low-power *, html.low-power *::before, html.low-power *::after { -webkit-backdrop-filter: none !important; backdrop-filter: none !important }
+/* a window that shows a decision button is never see-through */
+html[data-win="glass"] .win.guard { background: #0A1234; -webkit-backdrop-filter: none; backdrop-filter: none }
+.win.knock .bar { background: var(--yellow); color: var(--black) }
+.win.tile { border: 2px solid var(--c); box-shadow: 4px 4px 0 rgba(0, 0, 0, .5) }
+.win.tile .body { overflow: auto; padding: 6px 8px }
+.win.tile[data-id^="a:"] .body { overflow: hidden; padding: 0 }
+.win .bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 26px;
+  padding: 0 8px;
+  cursor: move;
+  touch-action: none;
+}
+/* a note on the desk (stickies.ts) stands in its own colour; its first line is its title, so the bar does not say it again */
+.win.sticky { border: 2px solid color-mix(in srgb, var(--tint) 62%, #000); box-shadow: 3px 3px 0 rgba(0, 0, 0, .45) } .win.sticky .bar .title { opacity: 0 } .win.sticky .bar { color: #22201a; background: color-mix(in srgb, var(--tint) 86%, #000) } .win.sticky .bar .link { color: inherit }
+html[data-win] .win.sticky .body, html[data-win] .win.sticky iframe { background: var(--tint) } #desk.phone .win.sticky { display: none }
+.win .title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+.win .body { flex: 1; min-height: 0 }
+.app-off { display: flex; align-items: center; gap: 14px; height: 100%; padding: 0 12px; color: var(--blue); background: var(--white) }
+.app-door { z-index: 1; left: 8px; bottom: 8px; padding: 4px 10px; color: var(--white); background: var(--blue); border: 2px solid var(--white) }
+.app-door:not(:focus):not(:has(+ iframe[style*="none"])) { width: 1px; height: 1px; padding: 0; border: 0; overflow: hidden; clip-path: inset(50%) }
+.win .body.shell { display: flex; background: #000 }
+.no-paseo { position: fixed; z-index: 9000; top: 50%; left: 50%; transform: translate(-50%, -50%); display: flex; flex-direction: column; align-items: center; gap: 14px; padding: 24px 32px; color: var(--white); background: #00003A; border: 2px solid var(--white); box-shadow: 4px 4px 0 rgba(0, 0, 0, .5) }
+.win iframe { display: block; width: 100%; height: 100%; border: 0; background: var(--white) }
+html[data-win="glass"] .win iframe { background: transparent }
+.grip { position: absolute; right: 0; bottom: 0; width: 16px; height: 16px; cursor: nwse-resize; touch-action: none }
+
+#desk.phone .win { left: 0 !important; top: 0 !important; width: 100% !important; height: 100% !important }
+#desk.phone .bar { cursor: default }
+#desk.phone .grip { display: none }
+
+#mods { position: absolute; inset: 0; z-index: 950; pointer-events: none }
+#mods.hold, .sea.hold { visibility: hidden }
+#snap { position: absolute; z-index: 700; pointer-events: none; border: 2px dashed var(--blue); background: transparent }
+.win .bar:focus-visible { outline-offset: -4px }
+.mod { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; pointer-events: none; background: transparent }
+
+#shelf { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; min-width: 0 }
+.shelf-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 8px;
+  border: 2px solid var(--black);
+  cursor: pointer;
+  touch-action: none;
+}
+.shelf-chip[data-state="min"] { border-style: dashed }
+/* a pinned window or project that is not open: an outline in its own colour */
+.shelf-chip[data-state="closed"] { color: var(--c); background: transparent; border-color: var(--c) }
+.shelf-chip.bg-black[data-state="closed"] { color: var(--white); border-color: var(--white) }   /* black on the blue bar cannot be read */
+.shelf-chip.lift { position: relative; z-index: 1; opacity: .8; cursor: grabbing }
+.shelf-chip[aria-pressed="true"] { border-color: var(--white); outline: 2px solid var(--black) }
+
+/* tiles: the status tile; the others reuse these */
+.time { font-size: 64px; line-height: 52px }
+.t-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px }
+.t-load { display: inline-flex; align-items: flex-end; gap: 2px; height: 18px; margin-top: 6px; padding: 0; background: none; border: 0; cursor: pointer }
+.t-load i { width: 6px; background: var(--yellow) }
+
+/* tiles: sonar, bomb, scenes, urchins, crawler */
+.win.shove { transition: left .25s steps(6), top .25s steps(6) }
+@keyframes jolt { 25% { transform: translate(4px, -3px) } 50% { transform: translate(-4px, 3px) } 75% { transform: translate(3px, 3px) } }
+.win.jolt { animation: jolt .3s steps(4) }
+.tile .row { display: flex; align-items: center; gap: 8px }
+.tile .row .x { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+.tile .link { color: inherit; text-decoration: underline }
+.tile .mrow { display: grid; grid-template-columns: 72px 1fr 28px; gap: 8px; align-items: center }
+.tile .mrow span:last-child { text-align: right }
+.tile .mbar { height: 10px; border: 2px solid var(--brown) }
+.tile .mbar i { display: block; height: 100% }
+.tile .k-picks.pics { grid-template-columns: repeat(auto-fill, 212px) }   /* a picture of 208, each of its points one of the screen's */
+.sonar { display: block; width: 100%; height: 56px; image-rendering: pixelated; cursor: ew-resize; touch-action: none }
+.bomb { display: block; margin: 2px auto; padding: 0; line-height: 0; background: none; border: 0; cursor: grab; touch-action: none }
+.bomb canvas { width: 66px; height: 66px; image-rendering: pixelated }
+.ring { position: absolute; z-index: 920; width: 0; height: 0; pointer-events: none }
+.rt { position: absolute; transform: translate(-50%, -50%); pointer-events: auto; min-width: 36px; padding: 0 4px; cursor: pointer; background: var(--white); color: var(--black); border: 2px solid var(--black); box-shadow: 2px 2px 0 rgba(0, 0, 0, .5) }
+.rt.on { background: var(--red); color: var(--white); border-color: var(--red) }
+.ugrid { display: grid; grid-template-columns: repeat(9, 24px); margin-top: 6px }
+.ucell { width: 24px; height: 24px; padding: 0; line-height: 20px; cursor: pointer; background: var(--lblue); color: var(--white); border: 1px solid var(--blue) }
+.ucell.o { background: var(--white); border-color: var(--gray); cursor: default }
+.ucell.f { background: var(--yellow); color: var(--red) }
+.ucell.m { background: var(--black); color: var(--lred) }
+.ucell.hit { background: var(--red); color: var(--white) }
+.ucell.n1 { color: var(--blue) } .ucell.n2 { color: var(--green) } .ucell.n3 { color: var(--red) } .ucell.n4 { color: var(--magenta) }
+.ucell.n5 { color: var(--brown) } .ucell.n6 { color: var(--cyan) } .ucell.n7 { color: var(--black) } .ucell.n8 { color: var(--dgray) }
+html[data-text="plain"]:not(.ph) .time { font-size: 45px }   /* plain letters (Settings.text) */

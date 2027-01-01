@@ -1,0 +1,10 @@
+{
+  "id": "bakery.findings",
+  "version": "1.0.0",
+  "title": "Findings",
+  "publisher": "bakery",
+  "bakery": ">=1.0.0",
+  "platforms": ["darwin", "linux", "win32"],
+  "windows": [{ "id": "main", "page": "index.html", "icon": "docs", "color": "magenta", "w": 780, "h": 620 }],
+  "rights": { "storage": true }
+}

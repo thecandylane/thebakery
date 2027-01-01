@@ -1,0 +1,28 @@
+/* A widget of the owner's: rows, a number, bars, columns or a clock. Its bar, rows and words are the Toolkit's (toolkit.css); letters, colours and ground the agent pane's. */
+.wg { flex: 1; min-height: 0; overflow: auto; padding: 4px 0 8px }
+.wg .mark { width: 16px; height: 16px; image-rendering: pixelated }
+.wg .tk-row a { display: flex; align-items: center; gap: 8px; padding: 4px 12px; color: var(--ink2); text-decoration: none }
+.wg .tk-row a:hover { background: rgba(85, 255, 255, .10) }
+.wg .nt { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--mute) }
+.wg .tk-row .st { min-width: 0 }
+.wg-end { margin-left: auto; display: flex; gap: 6px }
+/* one number, the size of the window */
+.wg-n { display: grid; place-content: center; justify-items: center; gap: 4px; width: 100%; height: 100%; padding: 8px; font: inherit; color: var(--ink2); background: none; border: 0; cursor: pointer }
+.wg-n:hover { background: rgba(85, 255, 255, .06) }
+.wg-n b { font: 400 clamp(48px, 34vmin, 160px)/1 var(--ui); font-variant-numeric: tabular-nums }
+.wg-n span { color: var(--mute) }
+div.wg-n { cursor: default } div.wg-n:hover { background: none }
+/* bars: one hue, the number at each end */
+.wg-b { display: grid; grid-template-columns: minmax(56px, 34%) 1fr; align-items: center; gap: 10px; width: 100%; padding: 4px 12px; font: inherit; color: var(--ink2); text-align: left; background: none; border: 0; cursor: pointer }
+.wg-b:hover { background: rgba(85, 255, 255, .10) }
+.wg-b .nm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+.wg-b .tr { display: flex; align-items: center; gap: 8px; min-width: 0 }
+.wg-b i { flex: none; width: calc((100% - 40px) * var(--v)); min-width: 2px; height: 12px; background: var(--ac) }
+.wg-b .v { font-variant-numeric: tabular-nums }
+/* columns */
+.wg-c { display: flex; gap: 8px; height: 100%; padding: 4px 8px }
+.wg-c section { flex: 1 0 130px; min-width: 0; display: flex; flex-direction: column; overflow: auto; border: .5px solid var(--k-hair) }
+.wg-c h2 { position: sticky; top: 0; margin: 0; padding: 4px 8px; color: var(--mute); background: var(--k-navy); border-bottom: .5px solid var(--k-hair) }
+html[data-win="paper"] .wg-c h2 { color: var(--white) }
+.wg-c .tk-row > :is(a, button) { display: block; padding: 5px 8px } .wg-c .tk-row .nm, .wg-c .tk-row .nt { display: block } .wg-c .tk-row .st, .wg-c .tk-row .mark { display: none }
+.wg :is(a, button):focus-visible { outline: 2px solid var(--yellow); outline-offset: -2px }

@@ -1,0 +1,41 @@
+/* The Agents window: its nodes, its boxes and its side. The controls are the kit's. It is dark whatever the desk's windows are, as Jobs is light. */
+:root { --test: #FFFF55; --server: #55FFFF; --branch: #FF8CFF; --own: #9FC0F0; --browser: #FFB45E; --edge: rgba(140, 180, 255, .34); --node: #0B1746; --soft: #B8C9E0 }
+html, body { height: 100% }
+body { box-sizing: border-box; margin: 0; padding: 0; overflow: hidden; display: flex; flex-direction: column; font: 400 14px/19px var(--k-ui); color: #EAF4FF; background: rgba(6, 16, 56, .55) }
+html[data-win="paper"] body, html:not([data-win="glass"]) body { background: #0A1A48 }
+#bar { flex: none; display: flex; align-items: center; gap: 12px; padding: 12px 16px 10px } #bar .sp { flex: 1 } #bar .k-find { width: 200px; min-width: 80px } #bar .k-fb { width: 300px; flex: 0 1 300px }
+#body { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) 330px }
+#view { min-width: 0; overflow: auto; scrollbar-color: rgba(127, 160, 200, .6) transparent }
+.note { margin: 0; padding: 0 16px; color: var(--soft) } .bad { margin: 0; color: #FF9C9C }
+
+#flow { position: relative; box-sizing: border-box; display: grid; grid-template-columns: minmax(150px, 236px) minmax(180px, 306px) minmax(210px, 300px); justify-content: space-between; gap: 0 56px; min-width: 690px; padding: 0 16px 14px }
+.wires { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible }
+.frame { position: relative; min-width: 0 }
+.fr { display: flex; align-items: center; gap: 8px; height: 34px; margin: 0 0 6px; white-space: nowrap } .fr b { overflow: hidden; text-overflow: ellipsis; font-weight: 600; font-size: 15px } .fr small, .m { color: var(--soft); font-size: 12.5px } .fr small { margin-left: auto } .fr canvas { flex: none; margin-top: -8px }
+.fr + .nd ~ .fr { margin-top: 14px }
+.nd {
+  position: relative; display: grid; grid-template-columns: 26px minmax(0, 1fr) auto; column-gap: 9px; align-items: center; width: 100%; min-height: 52px; box-sizing: border-box; margin: 0 0 9px; padding: 6px 10px 6px 9px;
+  color: inherit; font: inherit; text-align: left; background: var(--node); border: 1px solid var(--edge); border-left: 4px solid var(--e, #6E86B4); border-radius: 0; cursor: pointer;
+}
+.nd:hover { background: #12225C } .nd:focus-visible { outline: 2px solid #fff; outline-offset: 1px }
+.nd b { display: block; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis } .nd .s { display: block; min-height: 17px; font-size: 12.5px; line-height: 17px; color: var(--soft); white-space: nowrap; overflow: hidden; text-overflow: ellipsis } .nd time { font-size: 12.5px; color: var(--soft); font-variant-numeric: tabular-nums; align-self: start; padding-top: 1px }
+.nd canvas, #side h2 canvas { width: 26px; height: 24px; image-rendering: pixelated }
+.nd.working { --e: #55FF55 } .nd.needs { --e: #FF5555; background: #3A0F2C } .nd.waits { --e: #FFFF55 } .nd[aria-pressed="true"] { outline: 2px solid #FFFF55; outline-offset: 1px; z-index: 2 }
+
+.th { box-sizing: border-box; background: var(--node); border: 1px solid var(--edge); border-top: 3px solid var(--t); padding: 8px 11px 9px; margin-bottom: 14px } .th h3 { display: flex; align-items: center; gap: 8px; margin: 0 0 5px; font: 600 14.5px/20px var(--k-ui) } .th h3 small { margin-left: auto; font-weight: 400; color: var(--soft); font-size: 12.5px }
+.ln { display: flex; align-items: center; gap: 8px; min-height: 27px; font-size: 13px } .ln + .ln { border-top: 1px solid rgba(140, 180, 255, .12) } .ln .no { flex: none; width: 15px; text-align: right; color: var(--soft); font-variant-numeric: tabular-nums } .ln .m { flex: none; font-variant-numeric: tabular-nums }
+.nm { flex: 1 1 auto; min-width: 0; padding: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: left; color: inherit; font: inherit; background: none; border: 0; border-radius: 0 } button.nm { cursor: pointer } button.nm:hover { text-decoration: underline } button.nm:focus-visible { outline: 2px solid var(--yellow) }
+.gr { margin: 5px 0 0; font-size: 12.5px; line-height: 17px; color: var(--soft) } .th .k-bar { margin: 3px 0 7px } .sq { flex: none; box-sizing: border-box; width: 9px; height: 9px; background: var(--q, #55FF55); border: 1px solid #000 } .sq.off { opacity: .45 }
+
+#list { padding: 0 16px 14px } #list .nd { grid-template-columns: 26px minmax(120px, 1.1fr) minmax(0, 1.5fr) minmax(0, .9fr) 52px 44px; min-height: 38px; margin-bottom: 5px } #list .nd :is(.s, time) { align-self: center; padding: 0 } #list .nd time { text-align: right }
+.sqs { display: flex; gap: 4px }
+
+#side { min-width: 0; display: flex; flex-direction: column; background: rgba(4, 10, 40, .72); border-left: 1px solid rgba(140, 180, 255, .3) }
+#one { flex: 1; min-height: 0; overflow: auto; display: flex; flex-direction: column; gap: 11px; padding: 12px 15px; scrollbar-color: rgba(127, 160, 200, .6) transparent }
+#side h2 { display: flex; gap: 9px; align-items: center; margin: 0; font: 600 16px/21px var(--k-ui); color: #fff; overflow-wrap: anywhere } #side h4 { margin: 2px 0 3px; font: 600 12.5px/17px var(--k-ui); color: var(--soft) }
+.ask { background: #FFFF55; color: #000; padding: 9px 11px } .ask p { max-height: 200px; overflow: auto; margin: 0 0 8px; font-weight: 600; white-space: pre-wrap; overflow-wrap: anywhere } .ask .r { display: flex; flex-wrap: wrap; gap: 8px }
+.num { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px } .num div { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; line-height: 16px; color: var(--soft) } .num b { display: block; overflow: hidden; text-overflow: ellipsis; font: 600 15px/20px var(--k-ui); color: #fff }
+.hold { display: grid; grid-template-columns: 9px minmax(0, 1fr) auto; gap: 9px; align-items: center; min-height: 37px; border-top: 1px solid rgba(140, 180, 255, .16); font-size: 13.5px } .hold span b { font-weight: 400; display: block; line-height: 17px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap } .hold span small { color: var(--soft); font-size: 12px; line-height: 15px; display: block } .hold .r { display: flex; gap: 6px }
+.log { font: 12px/18px var(--k-mono); color: #C8DBF5; background: rgba(0, 0, 0, .45); padding: 7px 9px; overflow: hidden } .log div { display: grid; grid-template-columns: 42px 44px minmax(0, 1fr); column-gap: 7px; white-space: nowrap } .log span { overflow: hidden; text-overflow: ellipsis }
+#ft { flex: none; display: flex; gap: 8px; padding: 10px 15px 12px } #ft .k-find { flex: 1; min-width: 0 }
+@media (max-width: 900px) { #body { grid-template-columns: minmax(0, 1fr) 270px } }

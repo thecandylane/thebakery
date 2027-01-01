@@ -1,0 +1,20 @@
+<!doctype html><meta charset="utf-8"><title>App</title>
+<style>html,body,iframe{display:block;margin:0;width:100%;height:100%;border:0;overflow:hidden;background:transparent}</style><body><script>
+// The frame around an app's page, ours (app-frame.ts). It is a file of the desk's and no written page, since the wall that shuts WebRTC and name lookups is a header (serve.ts); what is written into it inherits that wall.
+// It hands the port in, says when the page tried to leave, and knows whether there was a press in it. frame-ancestors lets only the desk's own pages hold it.
+const f = document.createElement('iframe'); let loads = 0, ready = false, loaded = false, desk = '';
+const tell = (m) => parent.postMessage(m, desk || '*'), gone = () => tell({ t: 'gone' });
+f.setAttribute('sandbox', 'allow-scripts');
+f.addEventListener('load', () => { if (++loads > 1) gone(); else setTimeout(() => { if (!loaded) gone(); }, 300); });   // a page that leaves while it loads has one load too, but it is not ours that loaded
+addEventListener('message', (e) => {
+  const t = e.data?.t;
+  if (desk && e.source === f.contentWindow) { if (t === 'loaded') loaded = true; else if (!ready && t === 'ready') { ready = true; tell({ t: 'ready' }); } return; }
+  if (e.source !== parent) return;
+  if (t === 'page' && !desk) { desk = e.origin; f.srcdoc = e.data.page; document.body.append(f); }
+  else if (e.origin !== desk) return;
+  else if (t === 'pressed') tell({ t: 'pressed', on: navigator.userActivation?.isActive === true });   // in this frame or the page: what is typed on the desk does not count here
+  else if (t === 'enter') f.focus();
+  else if (e.ports[0]) f.contentWindow.postMessage(e.data, '*', [e.ports[0]]);
+});
+tell({ t: 'hello' });
+</script>

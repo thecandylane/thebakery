@@ -1,0 +1,7 @@
+<style>p { margin: 12px; white-space: pre-wrap; }</style>
+<p id="p">Asking</p>
+<script>
+// The right "net", tried in the smallest way: one named host, and the address the owner typed.
+const say = (name, x) => x.then((a) => `${name}: ${a.status}, ${a.body.length} characters`, (e) => `${name}: ${e.message}`);
+Promise.all([say('example.com', bakery.fetch('https://example.com/')), say('Your server', bakery.fetch({ at: 'own' })), say('Not asked for', bakery.fetch('https://example.org/'))]).then((l) => { p.textContent = l.join('\n'); });
+</script>

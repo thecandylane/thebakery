@@ -1,0 +1,62 @@
+/* the Lab pane: an .apane like a chat, with rows instead of a transcript. Letters, colours and lines are the chat's own (agent-pane.css), buttons the kit's. */
+.lab-in-all { flex: 1; min-height: 0; overflow: auto; padding: 8px }
+.lab-top, .lab-note, .lab-form, .lab-cap, .lab-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px }
+.lab-top .grow { flex: 1 }
+.lab-top .k-sel { max-width: 180px }
+.lab [disabled] { opacity: .45; pointer-events: none }
+.lab-fence { color: var(--mute) }
+.lab-fence.good { color: var(--gd) } .lab-fence.bad { color: var(--bd) }
+.lab-note { margin-top: 8px; padding: 4px 8px; border-left: 2px solid var(--ac); background: rgba(128, 128, 128, .12); overflow-wrap: anywhere }
+.lab-note.bad { border-color: var(--bd) }
+.lab-note > span:first-child { flex: 0 1 auto; min-width: 0 }
+.lab-cap { min-height: 24px; margin: 14px 0 4px; color: var(--mute) }
+.lab-cap .k-btn { margin-left: auto }
+.lab-q { min-width: 0; font: var(--m); color: var(--mute); overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+.lab-pad { padding: 2px 0 }
+.lab-row { position: relative; width: 100%; min-height: 30px; padding: 3px 2px 3px 18px; border-top: .5px solid rgba(128, 128, 128, .4) }
+.lab-row::before { content: ''; position: absolute; left: 4px; top: 11px; width: 8px; height: 8px; background: var(--gray) }
+.lab-row.running::before { background: var(--gd) } .lab-row.busy::before { background: var(--ac) } .lab-row.fail::before { background: var(--bd) }
+.lab-row b, .lab-try b { flex: none; font-weight: 600; color: var(--ink2) }
+.lab-row > .lab-q { flex: 1 1 60px }
+.lab-st { flex: none; color: var(--mute) }
+.lab-line { flex: 1 0 100%; min-width: 0; font: var(--m); color: var(--mute); overflow-wrap: anywhere }
+.lab-run { color: inherit; background: none; border-width: .5px 0 0; font: inherit; text-align: left; cursor: pointer }
+.lab-run:hover, .lab-file:hover { background: rgba(85, 255, 255, .07) }
+.lab-open { padding: 2px 0 10px 18px }
+.lab-tries { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 2px 12px; align-items: baseline }
+.lab-try { display: contents }
+.lab-try > :last-child { text-align: right }
+.lab-files { margin-top: 8px; border-top: .5px solid rgba(128, 128, 128, .4) }
+.lab-file { display: flex; justify-content: space-between; gap: 8px; width: 100%; padding: 2px 0; color: var(--ac); background: none; border: 0; font: var(--m); text-align: left; cursor: pointer }
+.lab-pre { margin: 4px 0 0; padding: 6px 8px; max-height: 320px; overflow: auto; font: var(--m); color: var(--white); background: var(--black); white-space: pre-wrap; overflow-wrap: anywhere }
+.lab-form { padding: 2px 0 8px }
+.lab-in { flex: 1 1 160px }
+.lab-in.s { flex: 0 1 110px } .lab-in.p { flex: 0 1 70px }
+@container (max-width: 400px) { .lab-at { display: none } }
+.lab-at { flex: none; font: var(--m); color: var(--mute) }
+/* a finding: a severity chip, a title, where it is, and whether it has replayed */
+.lab-find { color: inherit; background: none; border-width: .5px 0 0; font: inherit; text-align: left; cursor: pointer }
+.lab-find:hover { background: rgba(85, 255, 255, .07) }
+.lab-sev { flex: none; padding: 0 5px; font: var(--m); font-weight: 600; letter-spacing: .5px; color: var(--black); background: var(--mute) }
+.lab-sev.s-info { background: var(--gray) } .lab-sev.s-low { background: var(--ac) } .lab-sev.s-med { background: var(--yellow) } .lab-sev.s-high { background: var(--lmagenta); color: var(--white) } .lab-sev.s-crit { background: var(--bd); color: var(--white) }
+.lab-find > b { flex: 1 1 60px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+.lab-find > .lab-q { flex: 0 1 auto }
+.lab-row2 { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px }
+.lab-meta { width: 100%; overflow-wrap: anywhere; white-space: normal }
+.lab-note-in { white-space: normal; overflow-wrap: anywhere }
+/* the forms that stack: a finding, with its steps in a box */
+.lab-form.big { flex-direction: column; align-items: stretch; gap: 6px }
+.lab-form.big > .lab-in { flex: none } .lab-form.big .lab-in.s { flex: 1 1 130px }   /* in a column the basis is a height */
+.lab-ta { min-height: 110px; padding: 6px 8px; color: var(--white); background: var(--black); border: .5px solid var(--mute); font: var(--m); resize: vertical; white-space: pre; overflow-wrap: normal }
+.lab-ta:focus-visible { outline: 0; border-color: var(--ac) }
+.lab-report-box { margin-top: 8px; border: .5px solid var(--k-hair, rgba(128, 128, 128, .5)); padding: 0 8px 8px }
+.lab-report-box .lab-cap { margin-top: 8px }
+.lab-pre.tall { max-height: 420px }
+
+/* an outside run is not a practice one: a red mark, a hairline, the reason start is off */
+.lab-out { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 8px 0 2px; padding: 6px 8px; border: .5px solid var(--bd) }
+.lab-out-mark { flex: none; padding: 0 6px; font: var(--m); font-weight: 600; letter-spacing: .4px; color: var(--white); background: var(--bd) }
+.lab-out-why { flex: 1 1 140px; min-width: 0; font: var(--m); color: var(--ink2); white-space: normal; overflow-wrap: anywhere }
+.lab-run.out { box-shadow: inset 3px 0 0 var(--bd) }
+.lab-none { margin: auto; padding: 16px; color: var(--mute); text-align: center }
+.lab .lab-q.lab-all { flex: 0 1 auto; white-space: normal; overflow-wrap: anywhere }   /* what the owner agrees to, and until when: never cut */

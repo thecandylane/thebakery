@@ -1,0 +1,21 @@
+{
+  "lockfileVersion": 2,
+  "configVersion": 1,
+  "workspaces": {
+    "": {
+      "name": "desk-boards",
+      "dependencies": {
+        "@fontsource/arimo": "6.0.1",
+        "@fontsource/gelasio": "6.0.1",
+        "@resvg/resvg-wasm": "2.6.2",
+      },
+    },
+  },
+  "packages": {
+    "@fontsource/arimo": ["@fontsource/arimo@6.0.1", "", {}, "sha512-amdV7GQ1ZLjElj2iWHZb7l3o5tgg/RnhsvHd8XJZlBKl2UfFg4tlcsG5ug7Rl/0HvwQ0GgLW6Om5+jxDpjZqww=="],
+
+    "@fontsource/gelasio": ["@fontsource/gelasio@6.0.1", "", {}, "sha512-9sjO2BzmpnIu6+ulspG2lFm2t/cuKxYeROWJHBhWfQYK9SYr2qCAvaPOlr077bBOjskc9T6tEvpsPoowAD4FXA=="],
+
+    "@resvg/resvg-wasm": ["@resvg/resvg-wasm@2.6.2", "", {}, "sha512-FqALmHI8D4o6lk/LRWDnhw95z5eO+eAa6ORjVg09YRR7BkcM6oPHU9uyC0gtQG5vpFLvgpeU4+zEAz2H8APHNw=="],
+  }
+}

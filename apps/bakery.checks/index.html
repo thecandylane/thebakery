@@ -1,0 +1,42 @@
+<style>
+  html { color-scheme: dark; background: #0A1234; color: #D4EEFF; font-variant-numeric: tabular-nums }
+  body { overflow: auto; padding: 8px 12px 14px }
+  p { margin: 2px 0 } .sub { color: #B8C9E0 } .warn { color: #FF8A8A }
+  select { font: inherit; color: var(--white); background: #0A1234; border: 1px solid #B8C9E0; padding: 4px 6px; max-width: 100%; margin-bottom: 6px }
+  .row { padding: 8px 0; border-bottom: 1px solid rgba(184, 201, 224, .25) } .top { display: flex; gap: 0 12px; align-items: baseline }
+  .name { flex: 1; min-width: 0; overflow-wrap: anywhere; color: var(--white) } .state { white-space: nowrap } .sq { display: inline-block; width: 8px; height: 8px; margin-right: 8px }
+  .low { display: flex; gap: 0 12px; color: #B8C9E0 } .low span:first-child { flex: 1; min-width: 0; overflow-wrap: anywhere } .low span:last-child { white-space: nowrap }
+  h2 { margin: 6px 0 2px; font: inherit; color: #FFA8FF } pre { margin: 0; padding: 6px 8px; background: rgba(0, 0, 0, .35); font: 12px/16px ui-monospace, Menlo, Consolas, monospace; white-space: pre-wrap; overflow-wrap: anywhere } .btn { margin-top: 6px } .btn:disabled { opacity: .5 }
+  .foot { margin-top: 12px }
+</style>
+<main id="app"></main>
+<script>
+  const app = document.getElementById('app'), two = (n) => String(n).padStart(2, '0'), MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  const el = (tag, cls, ...kids) => { const n = document.createElement(tag); if (cls) n.className = cls; n.append(...kids.filter((k) => k !== null && k !== false)); return n; };
+  const clock = (t) => { const d = new Date(t); return `${d.getDate()} ${MON[d.getMonth()]} ${two(d.getHours())}:${two(d.getMinutes())}`; };
+  const STATE = { running: ['Running', 'lcyan'], passed: ['Passed', 'lgreen'], failed: ['Failed', 'lred'], unsure: ['Not sure', 'yellow'] };
+  let checks = [], lines = {}, space = '', was = '';
+  // lines: null when the right to them is off
+  function last(c) {
+    if (!lines) return [el('p', 'sub', 'The lines are off. Switch that on in Mods')];
+    const l = lines[c.id]; if (!l) return [];
+    return [l.lines.length > 0 && el('h2', '', 'Last lines'), l.lines.length > 0 && el('pre', '', l.lines.join('\n')), l.cut && el('p', 'sub', 'Some lines left out: they may hold a secret')];
+  }
+  function row(c) {
+    const [word, color] = STATE[c.state], q = el('i', 'sq'); q.style.background = `var(--${color})`; const b = c.state === 'failed' && c.chat && el('button', 'btn', 'Open chat');
+    if (b) b.onclick = () => { bakery.do('nav', { kind: 'thread', id: c.chat }).catch(() => { b.disabled = true; }); };   // its right is off
+    return el('div', 'row', el('div', 'top', el('span', 'name', c.name), el('span', 'state', q, word)), el('div', 'low', el('span', '', c.space), el('span', '', clock(c.at))), c.state === 'unsure' && el('p', 'sub', 'The command ended, but its result does not show'), ...(c.state === 'failed' ? last(c) : []), b);
+  }
+  function draw() {
+    const at = scrollY, spaces = [...new Set(checks.map((c) => c.space))].sort(); if (!spaces.includes(space)) space = '';
+    const pick = el('select', '', ...['', ...spaces].map((s) => { const o = el('option', '', s || 'All spaces'); o.value = s; o.selected = s === space; return o; })); pick.setAttribute('aria-label', 'All spaces'); pick.onchange = () => { space = pick.value; draw(); app.querySelector('select').focus(); };
+    app.replaceChildren(...[checks.length > 0 && pick, ...checks.filter((c) => !space || c.space === space).map(row), !checks.length && el('p', 'sub', 'No checks yet'), el('p', 'sub foot', 'From agents and workflows. Terminals are not read.')].filter(Boolean)); scrollTo(0, at);
+  }
+  const load = async () => {
+    try {
+      const c = await bakery.read('checks'), l = c.some((x) => x.state === 'failed') ? await bakery.read('check-lines').catch((e) => { if (/^Not granted/.test(e.message)) return null; throw e; }) : {}, s = JSON.stringify([c, l]);
+      if (s !== was) { was = s; checks = c; lines = l; draw(); }
+    } catch (e) { was = ''; app.replaceChildren(el('p', 'warn', /^Not granted/.test(e.message) ? 'It may not see your checks. Switch that on in Mods' : 'The desk does not answer')); }
+  };
+  void load(); setInterval(load, 15000); addEventListener('focus', load);
+</script>

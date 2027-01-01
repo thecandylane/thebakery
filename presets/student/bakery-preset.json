@@ -1,0 +1,19 @@
+{
+  "name": "Student",
+  "about": "Flashcards, notes, a calendar and a timer",
+  "bakery": ">=1.0.0",
+  "apps": ["bakery.flashcards","bakery.calendar","bakery.focus","bakery.calculator"],
+  "windows": [
+    {"id": "bakery.flashcards:main", "x": 0, "y": 0, "w": 46, "h": 62},
+    {"id": "notepad", "x": 46, "y": 0, "w": 54, "h": 50},
+    {"id": "bakery.calendar:main", "x": 46, "y": 50, "w": 54, "h": 50},
+    {"id": "bakery.focus:tile", "x": 0, "y": 64}
+  ],
+  "look": {"scene":"reef","time":"day","win":"paper","calm":true,"fish":true,"pins":["baker","notepad","mods","bakery.flashcards:main","bakery.calculator:main"]},
+  "baker": "away",
+  "prompts": [
+    {"title": "Explain simply", "text": "Explain this to me in simple words, with one example. Then ask me two questions to see if I got it: "},
+    {"title": "Make flashcards", "text": "Make ten flashcards from the notes I give you. One line each: the question, a tab, the answer."},
+    {"title": "Plan my week", "text": "Help me plan my study week. Ask me first what is due and how much time I have."}
+  ]
+}

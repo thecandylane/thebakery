@@ -1,0 +1,10 @@
+[
+  { "id": "round", "graph": [
+    { "type": "tool", "id": "build", "toolId": "build" },
+    { "type": "tool", "id": "review", "toolId": "review" },
+    { "type": "tool", "id": "you", "toolId": "you" },
+    { "type": "tool", "id": "commit", "toolId": "commit" } ] },
+  { "id": "ship", "graph": [
+    { "type": "loop", "id": "rounds", "loopType": "dountil", "step": { "type": "workflow", "id": "round", "workflowId": "round" },
+      "predicate": { "op": "in", "value": { "path": "inputData.decision" }, "set": ["committed", "stopped"] } } ] }
+]

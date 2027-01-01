@@ -1,0 +1,13 @@
+/* Data. Around the rows it is the desk's look (papers.css, kit.css); the table and the chart are data.css one folder up, on white. */
+.data #side #open { flex: 1; justify-content: center }
+.data #paper { flex: 1; min-width: 0; display: flex; flex-direction: column }
+.data #none { flex: 1; padding: 14px 12px }
+.data #tools { row-gap: 6px } .data #tools .end { margin-left: auto; display: flex; align-items: center; gap: 6px }
+.data #tools .k-chip { max-width: 260px } .data #tools .k-chip span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+#ask { flex: none; display: flex; align-items: flex-end; gap: 6px; padding: 6px 8px } #sql { flex: 1; min-height: 44px; max-height: 50vh; padding: 5px 8px; resize: none; white-space: pre; overflow: auto; tab-size: 2 }
+#wrong { flex: none; padding: 4px 12px 6px; color: var(--warn); overflow-wrap: anywhere; white-space: pre-wrap }
+#axes { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 6px 8px } #axes label { display: inline-flex; align-items: center; gap: 5px; color: var(--mute) } #axes .k-sel { max-width: 200px }
+.data #ed { flex: 1; min-height: 0; position: relative; background: #fff } #rows { height: 100% }
+#busy { position: absolute; z-index: 6; top: 50px; left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 10px; padding: 7px 12px; color: var(--white); background: var(--k-well); border: var(--k-line); box-shadow: var(--k-step) }
+.data #foot { display: flex; gap: 18px; min-height: 18px; white-space: nowrap; overflow: hidden; font-variant-numeric: tabular-nums } #sums { overflow: hidden; text-overflow: ellipsis }
+.pass { display: flex; align-items: center; gap: 6px; padding: 6px 8px } .pass input { width: 150px }

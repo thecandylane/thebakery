@@ -1,0 +1,315 @@
+<style>
+  html { color-scheme: dark; background: #0A1234; color: #D4EEFF; font-variant-numeric: tabular-nums }
+  body { overflow: auto; padding: 8px 12px 14px }
+  p { margin: 4px 0 } h2 { margin: 14px 0 4px; font-size: inherit; color: var(--white) } .sub { color: #B8C9E0 } .warn { color: #FF8A8A } .good { color: var(--lgreen) } [hidden] { display: none !important }
+  .line { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center } .grow { flex: 1; min-width: 0; overflow-wrap: anywhere } .btn:disabled { opacity: .5; cursor: default }
+  #name { color: var(--white) }
+  .hit { margin: 8px 0; padding: 8px 10px; border: 1px solid rgba(184, 201, 224, .4); border-left: 4px solid #FF8A8A; overflow-wrap: anywhere } .hit b { color: var(--white); font-weight: normal }
+  .hole { margin: 8px 0 0; padding-top: 6px; border-top: 1px solid rgba(184, 201, 224, .2) } .id { user-select: all; font-family: var(--k-mono) }
+  details { margin-top: 10px } summary { cursor: pointer; padding: 4px 0 } li { overflow-wrap: anywhere } ul { margin: 4px 0; padding-left: 20px }
+  progress { width: 100%; height: 12px; accent-color: var(--lcyan) }
+</style>
+<div id="start"><p id="why" class="sub" role="status">Opening</p><p><button id="again" class="btn" hidden>Look again</button></p></div>
+<div id="page" hidden>
+  <div class="line"><span id="name" class="grow"></span><button id="anew" class="btn">Read again</button></div>
+  <p id="kind" class="sub"></p>
+  <p id="says"></p>
+  <p class="line"><button id="check" class="btn">Check</button><span id="how" class="sub" role="status"></span></p>
+  <progress id="done" max="1" value="0" aria-label="How much is checked" hidden></progress>
+  <div id="out"></div>
+</div>
+
+<script id="logic">
+  // Everything that only works things out: no page, no file and no net in here, so it can be tried by itself.
+  // A lock file becomes { kind, ecosystem, list: [{ name, version }], not: [{ name, why }] }. `not`: what is in it and cannot be asked about. It is shown, never left out.
+  // ecosystem: as OSV writes it, https://ossf.github.io/osv-schema/#affectedpackage-field
+
+  // A package of a private registry stays here: its name is nobody's business.
+  const OUTSIDE = 'from another registry: its name is not sent', OWN = 'your own, or from a folder', GIT = 'from an address, not from the registry', OPEN = 'no exact version';
+  const hostOf = (url) => { try { return new URL(url).hostname; } catch { return ''; } };
+  const PUBLIC = /^(registry\.npmjs\.org|registry\.yarnpkg\.com|registry\.npmjs\.com)$/;
+  const PYTHON = /^(pypi\.org|files\.pythonhosted\.org|download\.pytorch\.org)$/;
+  const fromNpm = (url) => !url || !/^https?:/.test(url) ? '' : PUBLIC.test(hostOf(url)) ? '' : /^https?:\/\/(codeload\.)?(github|gitlab|bitbucket)\.(com|org)\//.test(url) ? GIT : OUTSIDE;
+
+  function collect(kind, ecosystem) {
+    const seen = new Map(), not = new Map();
+    return {
+      add(name, version) { if (typeof name === 'string' && name && name.length < 300 && typeof version === 'string' && /^[\w.+!~-]{1,200}$/.test(version)) seen.set(`${name}\n${version}`, { name, version }); else this.skip(name, OPEN); },
+      skip(name, why) { const n = String(name || 'without a name').slice(0, 200); not.set(`${n}\n${why}`, { name: n, why }); },
+      end: (more = {}) => ({ kind, ecosystem, list: [...seen.values()], not: [...not.values()], ...more }),
+    };
+  }
+  const isObj = (x) => !!x && typeof x === 'object' && !Array.isArray(x);
+
+  // npm: package-lock.json and npm-shrinkwrap.json. From version 2 on `packages`, by folder; before that `dependencies`, one in the other.
+  function npm(text) {
+    const j = JSON.parse(text), c = collect('npm', 'npm');
+    if (isObj(j.packages)) {
+      for (const [path, p] of Object.entries(j.packages)) {
+        if (!path || !isObj(p)) continue;
+        const name = typeof p.name === 'string' ? p.name : path.split('node_modules/').pop();
+        if (p.link || !path.includes('node_modules/')) { c.skip(name, OWN); continue; }
+        const why = /^(git|file:|link:)/.test(p.resolved ?? '') ? GIT : fromNpm(p.resolved);
+        if (why) c.skip(name, why); else c.add(name, p.version);
+      }
+    } else if (isObj(j.dependencies)) {
+      const walk = (all, deep) => { for (const [key, p] of Object.entries(all)) { if (!isObj(p)) continue; const other = /^npm:(.+)@([^@]+)$/.exec(p.version ?? ''), why = /^(git|file:|https?:|github:)/.test(p.version ?? '') ? GIT : fromNpm(p.resolved); if (why) c.skip(key, why); else c.add(other?.[1] ?? key, other?.[2] ?? p.version); if (isObj(p.dependencies) && deep < 50) walk(p.dependencies, deep + 1); } };
+      walk(j.dependencies, 0);
+    } else throw new Error('This npm lock file has no packages in it.');
+    return c.end();
+  }
+  // "name@1.2.3", "@scope/name@1.2.3(peer@1)", and the older "/name/1.2.3_peer"
+  function atName(key) {
+    const k = key.replace(/^\//, '').replace(/\(.*$/, ''), old = /^((?:@[^/]+\/)?[^/@]+)\/(\d[^/_]*)/.exec(k), i = k.indexOf('@', 1);
+    return old ? [old[1], old[2]] : i > 0 ? [k.slice(0, i), k.slice(i + 1)] : [k, ''];
+  }
+  const bare = (s) => s.trim().replace(/^(['"])(.*)\1$/, '$2');
+  // pnpm-lock.yaml: only its part `packages`, and in it the names (two spaces in) and where each came from
+  function pnpm(text) {
+    const c = collect('pnpm', 'npm'); let inside = false, now = null, any = false;
+    const end = () => { if (now) { const [name, version] = atName(now.key); const why = /^(file|link):/.test(version) ? OWN : /^(git|https?:)|^[\w.-]+\/[\w.-]+\//.test(version) || now.git ? GIT : fromNpm(now.from); if (why) c.skip(name, why); else c.add(name, version); } now = null; };
+    for (const l of text.split(/\r?\n/)) {
+      if (/^\S/.test(l)) { end(); inside = /^packages:/.test(l); any ||= inside; continue; }
+      if (!inside) continue;
+      const key = /^ {2}(\S.*?):\s*(\{.*\})?$/.exec(l); if (key) { end(); now = { key: bare(key[1]) }; }
+      if (now) { const t = /tarball: *([^,}\s]+)/.exec(l); if (t) now.from = bare(t[1]); if (/type: *git\b|repo:/.test(l)) now.git = true; }
+    }
+    end(); if (!any && !/^lockfileVersion:/m.test(text)) throw new Error('This is no pnpm lock file.');
+    return c.end();
+  }
+  // yarn.lock: the first yarn (`version "1.2.3"`, `resolved "https://…"`) and the later ones (`version: 1.2.3`, `resolution: "name@npm:1.2.3"`)
+  function yarn(text) {
+    const c = collect('yarn', 'npm'); let now = null;
+    const end = () => {
+      if (now && now.key !== '__metadata') {
+        const first = bare(now.key.split(/,\s*/)[0].replace(/^"|"$/g, '')), i = first.indexOf('@', 1), asked = i > 0 ? first.slice(0, i) : first, alias = /@npm:((?:@[^/@]+\/)?[^/@]+)@/.exec(first);
+        if (now.resolution) { const r = /^((?:@[^/]+\/)?[^@]+)@(\w+):(.*)$/.exec(now.resolution); if (r?.[2] === 'npm') { if (/::__archiveUrl=/.test(r[3]) && fromNpm(decodeURIComponent(r[3].split('__archiveUrl=')[1]))) c.skip(r[1], OUTSIDE); else c.add(r[1], now.version); } else if (r?.[2] === 'patch' && /@npm/.test(r[3])) c.add(r[1], now.version); else c.skip(r?.[1] ?? asked, /^(workspace|portal|link|file)$/.test(r?.[2] ?? '') ? OWN : GIT); }
+        else { const why = /@(file|link):/.test(first) ? OWN : /@(git|github:|https?:)/.test(first) ? GIT : fromNpm(now.from); if (why) c.skip(asked, why); else c.add(alias?.[1] ?? asked, now.version); }
+      }
+      now = null;
+    };
+    for (const l of text.split(/\r?\n/)) {
+      if (/^[^\s#].*:$/.test(l)) { end(); now = { key: l.slice(0, -1).trim() }; continue; }
+      const p = now && /^ {2}(version|resolved|resolution):? +(.+)$/.exec(l); if (p) now[p[1] === 'resolved' ? 'from' : p[1]] = bare(p[2]);
+    }
+    end(); return c.end();
+  }
+  // JSON with commas at the end and comments, as bun writes it. What stands in quotes stays as it is.
+  const looseJson = (text) => JSON.parse(text.replace(/("(?:[^"\\]|\\.)*")|\/\/[^\n]*|\/\*[\s\S]*?\*\/|,(?=\s*[}\]])/g, (_, words) => words ?? ''));
+  function bun(text) {
+    const j = looseJson(text), c = collect('bun', 'npm'); if (!isObj(j.packages)) throw new Error('This bun lock file has no packages in it.');
+    for (const p of Object.values(j.packages)) { if (!Array.isArray(p) || typeof p[0] !== 'string') continue; const [name, version] = atName(p[0]); const why = /^(workspace|file|link):/.test(version) ? OWN : /^(git|github|https?)/.test(version) ? GIT : typeof p[1] === 'string' ? fromNpm(p[1]) : ''; if (why) c.skip(name, why); else c.add(name, version); }
+    return c.end();
+  }
+  // requirements.txt: only "name==1.2.3" says which version is there
+  function pip(text) {
+    // With another index beside the public one nobody can tell which name is private, so none goes out.
+    const c = collect('pip', 'PyPI'), other = [...text.matchAll(/^\s*(?:-i|--index-url|--extra-index-url)[\s=]+(\S+)/gm)].some((m) => !PYTHON.test(hostOf(m[1])));
+    for (let l of text.replace(/\\\r?\n/g, ' ').split(/\r?\n/)) {
+      l = l.replace(/(^|\s)#.*$/, '').trim(); if (!l) continue;
+      if (/^(-e|--editable)\b/.test(l)) { c.skip(l.replace(/^\S+\s*/, ''), OWN); continue; } if (/^(-r|-c|--requirement|--constraint)\b/.test(l)) { c.skip(l.replace(/^\S+\s*/, ''), 'another file: choose it too'); continue; } if (l.startsWith('-')) continue;
+      const m = /^([A-Za-z0-9][\w.-]*)\s*(?:\[[^\]]*\])?\s*===?\s*([^\s;,#*]+)\s*(?:$|[;\s])/.exec(l), name = /^[A-Za-z0-9][\w.-]*/.exec(l)?.[0] ?? l;
+      if (other) c.skip(name, OUTSIDE); else if (m && !/\s@\s/.test(l)) c.add(m[1], m[2]); else c.skip(name, /@|:\/\//.test(l) ? GIT : OPEN);
+    }
+    return c.end();
+  }
+  // The [[package]] blocks of a TOML file: uv.lock, poetry.lock, pylock.toml and Cargo.lock keep one of each. Only the plain lines at the top of a block are needed.
+  function blocks(text) {
+    const out = []; let now = null;
+    for (const l of text.split(/\r?\n/)) {
+      if (/^\s*\[/.test(l) && !/^\s*\[\s*$/.test(l)) { const head = l.trim(); if (/^\[\[packages?\]\]/.test(head)) out.push(now = {}); else { const sub = out.length && /^\[packages?\.(source|vcs|directory|archive)\]/.exec(head); now = sub ? (out.at(-1)[sub[1]] ??= {}) : null; } continue; }
+      const p = now && /^(name|version|source|url|type|index|vcs|directory|archive)\s*=\s*(.+)$/.exec(l); if (p) now[p[1]] ??= p[2].startsWith('{') ? p[2] : bare(p[2].replace(/\s+#.*$/, ''));
+    }
+    return out;
+  }
+  function python(kind, text) {
+    const c = collect(kind, 'PyPI'), list = blocks(text); if (!list.length) throw new Error('No packages in this file.');
+    for (const p of list) {
+      const s = typeof p.source === 'string' ? p.source : JSON.stringify(p.source ?? {}), index = p.index ?? /(?:registry|url)"?\s*[=:]\s*"([^"]+)"/.exec(s)?.[1], host = index ? hostOf(index) : '';
+      if (/\b(virtual|editable|directory|path|workspace)\b/.test(s) || p.directory) c.skip(p.name, OWN); else if (/\bgit\b/.test(s) || p.vcs || p.archive || /^\{\s*url/.test(s)) c.skip(p.name, GIT); else if (host && !PYTHON.test(host)) c.skip(p.name, OUTSIDE); else c.add(p.name, p.version);
+    }
+    return c.end();
+  }
+  function cargo(text) {
+    const c = collect('cargo', 'crates.io'), list = blocks(text); if (!list.length) throw new Error('No packages in this file.');
+    for (const p of list) { const s = String(p.source ?? ''); if (!s) c.skip(p.name, OWN); else if (/^(registry\+https:\/\/github\.com\/rust-lang\/crates\.io-index|sparse\+https:\/\/index\.crates\.io\/)/.test(s)) c.add(p.name, p.version); else c.skip(p.name, s.startsWith('git+') ? GIT : OUTSIDE); }
+    return c.end();
+  }
+  // Go: go.mod has what is asked for, go.sum the sums of all that was looked at. In OSV a version has no v in front.
+  function go(text, sum) {
+    const c = collect(sum ? 'go.sum' : 'go.mod', 'Go'), plain = (v) => v.replace(/^v/, '');
+    if (sum) { for (const l of text.split(/\r?\n/)) { const [name, v] = l.trim().split(/\s+/); if (name && v && !v.endsWith('/go.mod')) c.add(name, plain(v)); } return c.end({ note: 'go.sum also names versions that were only looked at. go.mod says what is used.' }); }
+    const asked = new Map(), other = []; let block = '';
+    for (let l of text.split(/\r?\n/)) {
+      l = l.replace(/\/\/.*$/, '').trim(); if (!l) continue; if (l === ')') { block = ''; continue; } const open = /^(\w+)\s*\($/.exec(l); if (open) { block = open[1]; continue; }
+      const [word, ...rest] = block ? [block, ...l.split(/\s+/)] : l.split(/\s+/), parts = rest.map(bare);
+      if (word === 'require' && parts[1]) asked.set(parts[0], parts[1]); if (word === 'replace') other.push(parts); if (word === 'go') c.skip('Go itself', 'the file names only the lowest version it needs');
+    }
+    for (const p of other) { const i = p.indexOf('=>'), from = p[0], to = p[i + 1], v = p[i + 2]; if (i < 1 || !asked.has(from) || (i === 2 && asked.get(from) !== p[1])) continue; asked.delete(from); if (v) asked.set(to, v); else c.skip(from, OWN); }
+    for (const [name, v] of asked) c.add(name, plain(v)); return c.end();
+  }
+
+  // By its name first, then by how it begins
+  function readLock(name, text) {
+    const n = name.toLowerCase();
+    if (/\.lockb$/.test(n)) throw new Error('bun.lockb is not text. Run "bun install --save-text-lockfile" and choose bun.lock.');
+    if (/pnpm-lock.*\.ya?ml$/.test(n) || /^lockfileVersion: /m.test(text.slice(0, 400))) return pnpm(text);
+    if (/^bun.*\.lock$/.test(n)) return bun(text);
+    if (/cargo.*\.lock$/.test(n)) return cargo(text);
+    if (/^uv.*\.lock$/.test(n)) return python('uv', text); if (/poetry.*\.lock$/.test(n)) return python('Poetry', text); if (/pylock.*\.toml$/.test(n)) return python('pylock', text);
+    if (/^yarn.*\.lock$/.test(n) || /^# yarn lockfile v1/m.test(text.slice(0, 300))) return yarn(text);
+    if (/go.*\.mod$/.test(n)) return go(text, false); if (/go.*\.sum$/.test(n)) return go(text, true);
+    if (/\.json$/.test(n)) { const l = npm(text); return l; }
+    if (/\.txt$/.test(n) || /^requirements/.test(n)) return pip(text);
+    throw new Error('Not a lock file this app can read.');
+  }
+
+  // ---- Which version is later? As semver.org says for npm, cargo and go; for Python as PEP 440 orders dev, a, b, rc, the version itself, post.
+  function order(v, python) {
+    let s = String(v).trim().toLowerCase().replace(/^v/, '').replace(/\+(?!incompatible).*$|\+incompatible$/, '');
+    if (python) {
+      const m = /^(?:(\d+)!)?(\d+(?:\.\d+)*)[-_.]?(?:(a|b|c|rc|alpha|beta|pre|preview)[-_.]?(\d*))?(?:-(\d+)|[-_.]?(post|rev|r)[-_.]?(\d*))?(?:[-_.]?(dev)[-_.]?(\d*))?$/.exec(s); if (!m) return null;
+      const pre = m[3] ? { a: 1, alpha: 1, b: 2, beta: 2 }[m[3]] ?? 3 : 4, post = m[5] ?? (m[6] ? m[7] || 0 : -1), dev = m[8] ? Number(m[9] || 0) : Infinity, numbers = m[2].split('.').map(Number); while (numbers.length > 1 && !numbers.at(-1)) numbers.pop();
+      return { main: [Number(m[1] ?? 0), ...numbers], rest: [m[8] && !m[3] && Number(post) < 0 ? 0 : pre, Number(m[4] || 0), Number(post), dev] };
+    }
+    const m = /^(\d+(?:\.\d+)*)(?:-(.+))?$/.exec(s); return m ? { main: m[1].split('.').map(Number), pre: m[2]?.split('.') } : null;
+  }
+  // Less than 0, 0, more than 0; NaN when one of them cannot be read
+  function compare(a, b, python = false) {
+    if (a === b) return 0; const x = order(a, python), y = order(b, python); if (!x || !y) return NaN;
+    for (let i = 0; i < Math.max(x.main.length, y.main.length); i++) { const d = (x.main[i] ?? 0) - (y.main[i] ?? 0); if (d) return d; }
+    if (python) { for (let i = 0; i < 4; i++) if (x.rest[i] !== y.rest[i]) return x.rest[i] < y.rest[i] ? -1 : 1; return 0; }
+    if (!x.pre || !y.pre) return x.pre ? -1 : y.pre ? 1 : 0;
+    for (let i = 0; i < Math.max(x.pre.length, y.pre.length); i++) { const p = x.pre[i], q = y.pre[i]; if (p === undefined) return -1; if (q === undefined) return 1; if (p === q) continue; const n = /^\d+$/.test(p), k = /^\d+$/.test(q); return n && k ? p - q : n ? -1 : k ? 1 : p < q ? -1 : 1; }
+    return 0;
+  }
+  // The stretches of versions a record names for this package: [{ from, fixed?, last? }]
+  const sameName = (eco, a, b) => eco === 'PyPI' ? a.toLowerCase().replace(/[-_.]+/g, '-') === b.toLowerCase().replace(/[-_.]+/g, '-') : eco === 'crates.io' ? a.toLowerCase().replaceAll('_', '-') === b.toLowerCase().replaceAll('_', '-') : a === b;
+  function stretches(vuln, eco, name) {
+    const out = [], own = (vuln.affected ?? []).filter((a) => a?.package?.ecosystem === eco && sameName(eco, String(a.package.name), name));
+    for (const a of own) for (const r of a.ranges ?? []) { if (r.type === 'GIT') continue; let now = null; for (const e of r.events ?? []) { if (typeof e.introduced === 'string') out.push(now = { from: e.introduced }); else if (now && typeof e.fixed === 'string') { now.fixed = e.fixed; now = null; } else if (now && typeof e.last_affected === 'string') { now.last = e.last_affected; now = null; } } }
+    return { list: out, only: own.filter((a) => !(a.ranges ?? []).some((r) => r.type !== 'GIT')).flatMap((a) => a.versions ?? []) };
+  }
+  // Is this version in one of them? null: cannot be told
+  function within(s, v, python) {
+    if (s.only.includes(v)) return true; let sure = true;
+    for (const r of s.list) { const low = r.from === '0' ? 1 : compare(v, r.from, python), high = r.fixed !== undefined ? compare(v, r.fixed, python) : r.last !== undefined ? compare(v, r.last, python) - 1e-9 : -1; if (Number.isNaN(low) || Number.isNaN(high)) { sure = false; continue; } if (low >= 0 && high < 0) return true; }
+    return sure ? false : null;
+  }
+  // The version that ends the stretch this one is in. Without such a one: every fixed version the record names, or none.
+  function fixedOf(vuln, eco, name, v) {
+    const python = eco === 'PyPI', s = stretches(vuln, eco, name), here = s.list.filter((r) => within({ list: [r], only: [] }, v, python) === true && r.fixed !== undefined).map((r) => r.fixed);
+    return here.length ? [...new Set(here)] : s.list.some((r) => within({ list: [r], only: [] }, v, python) === true) ? [] : [...new Set(s.list.flatMap((r) => r.fixed ?? []))];
+  }
+  // The lowest later version that is in none of the records: only when all of them can be read
+  function cleanFrom(vulns, eco, name, v) {
+    const python = eco === 'PyPI', all = vulns.map((x) => stretches(x, eco, name)), later = [...new Set(all.flatMap((s) => s.list.flatMap((r) => r.fixed ?? [])))].filter((f) => compare(f, v, python) > 0).sort((a, b) => compare(a, b, python));
+    return later.find((f) => all.every((s) => within(s, f, python) === false)) ?? '';
+  }
+  // Records of one and the same hole, told by their other names (GHSA, CVE, PYSEC, GO, RUSTSEC)
+  function merge(vulns) {
+    const groups = [];
+    for (const v of vulns) { const names = new Set([v.id, ...(v.aliases ?? [])].map(String)), same = groups.filter((g) => [...names].some((n) => g.names.has(n))); const g = { names, all: [v] }; for (const s of same) { s.names.forEach((n) => names.add(n)); g.all.unshift(...s.all); groups.splice(groups.indexOf(s), 1); } groups.push(g); }
+    return groups;
+  }
+  const isMalware = (v) => /^MAL-/.test(v.id) || (v.database_specific?.cwe_ids ?? []).includes?.('CWE-506');
+  const gradeOf = (g) => { const said = g.all.map((v) => String(v.database_specific?.severity ?? '').toUpperCase()), l = ['CRITICAL', 'HIGH', 'MODERATE', 'MEDIUM', 'LOW']; const x = l.find((n) => said.includes(n)); return x === 'MODERATE' ? 'medium' : x?.toLowerCase() ?? ''; };
+</script>
+<script>
+  // Asks OSV (https://google.github.io/osv.dev/api/): first many packages at once, which gives only numbers of records; then each package that has one, for the records themselves.
+  const at = (id) => document.getElementById(id);
+  const make = (tag, cls, ...inside) => { const n = document.createElement(tag); if (cls) n.className = cls; n.append(...inside.filter((x) => x !== '' && x != null)); return n; };
+  const number = (n) => n.toLocaleString('en-US'), many = (n, one, more) => `${number(n)} ${n === 1 ? one : more}`, two = (n) => String(n).padStart(2, '0');
+  const clock = (d) => `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())} ${two(d.getHours())}:${two(d.getMinutes())}`;
+  const BATCH = 500, MOST = 40_000_000, PIECE = 4_000_000;
+  let lock = null, run = 0;
+
+  function plain(error) {
+    const m = error.message;
+    if (/^Nothing picked/.test(m)) return 'No file yet. Choose a lock file in Mods, under Dependency check. It reads package-lock.json, pnpm-lock.yaml, yarn.lock, bun.lock, requirements.txt, uv.lock, poetry.lock, Cargo.lock, go.mod and go.sum.';
+    if (/^Not granted: files/.test(m)) return 'It may not see your file. Switch that on in Mods, under Dependency check.';
+    if (/^Not granted: net/.test(m)) return 'It may not ask osv.dev. Switch that on in Mods, under Dependency check.';
+    if (/no network$/.test(m)) return 'osv.dev is not found. Perhaps this computer is offline.';
+    return m;
+  }
+  async function open() {
+    run++; at('again').disabled = at('anew').disabled = true;
+    try {
+      const { entries: [f] } = await bakery.files.list('lock'); if (f.size > MOST) throw new Error('This file is too big for a lock file.');
+      const letters = new TextDecoder(); let text = '';
+      for (let p = 0; p < f.size; p += PIECE) { const r = await bakery.files.read('lock', undefined, { bytes: true, from: p, size: Math.min(PIECE, f.size - p) }); if (r.changed !== f.changed) throw new Error('The file was changed while it was read.'); text += letters.decode(r.body, { stream: true }); }
+      try { lock = { file: f.name, ...readLock(f.name, text) }; } catch (e) { throw new Error(`${f.name}: ${e instanceof SyntaxError ? 'this is not a whole lock file.' : e.message}`); }
+      at('name').textContent = f.name; at('kind').textContent = `${lock.kind}: ${many(lock.list.length, 'package version', 'package versions')} to ask about${lock.not.length ? `, ${number(lock.not.length)} that cannot be checked` : ''}${lock.note ? `. ${lock.note}` : ''}`;
+      at('says').textContent = 'Check sends the names and versions of these packages to osv.dev, a service of Google. Nothing else of the file goes out. Packages from other registries stay here, where the file says so.';
+      at('check').hidden = !lock.list.length; at('check').disabled = false; at('check').textContent = 'Check'; at('how').textContent = ''; at('done').hidden = true; at('out').replaceChildren(...notChecked([]));
+      at('start').hidden = true; at('page').hidden = false;
+    } catch (e) { lock = null; at('why').textContent = plain(e); at('again').hidden = false; at('start').hidden = false; at('page').hidden = true; }
+    at('again').disabled = at('anew').disabled = false;
+  }
+
+  async function post(path, body) {
+    for (let n = 0; ; n++) {
+      try {
+        const r = await bakery.fetch(`https://api.osv.dev/v1/${path}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+        if (r.status === 429 || r.status >= 500) throw new Error(`osv.dev answers with ${r.status}`); if (!r.ok) throw Object.assign(new Error(`osv.dev answers with ${r.status}`), { last: true });
+        const j = JSON.parse(r.body); if (!isObj(j)) throw new SyntaxError(); return j;
+      } catch (e) { if (e instanceof SyntaxError) throw new Error('osv.dev gave an answer that cannot be read'); if (e.last || n >= 2 || /^Not granted|no network$/.test(e.message)) throw e; await new Promise((r) => setTimeout(r, /^Too many/.test(e.message) ? 15000 : 1500 * (n + 1))); }   // 120 calls a minute is what the desk lets through
+    }
+  }
+  const ask = (p) => ({ package: { name: p.name, ecosystem: lock.ecosystem }, version: p.version });
+  async function check() {
+    const mine = ++run, l = lock.list, hit = [], failed = [], gone = () => mine !== run; let first = null;
+    at('check').disabled = true; at('done').hidden = false; at('done').value = 0; at('out').replaceChildren();
+    // Which have a record at all. An answer that does not name every package it was asked about is no answer.
+    let queue = l.map((p) => ({ p })); const had = new Set();
+    while (queue.length) {
+      const part = queue.splice(0, BATCH); at('how').textContent = `Asking about ${number(l.length - queue.length)} of ${number(l.length)}`;
+      try {
+        const { results } = await post('querybatch', { queries: part.map((x) => ({ ...ask(x.p), ...(x.next ? { page_token: x.next } : {}) })) }); if (!Array.isArray(results) || results.length !== part.length) throw new Error('osv.dev did not answer for every package');
+        results.forEach((r, i) => { const x = part[i]; if (Array.isArray(r?.vulns) && r.vulns.length) { if (!had.has(x.p)) { had.add(x.p); hit.push(x.p); } } else if (r?.next_page_token && (x.turns ?? 0) < 20) queue.push({ p: x.p, next: r.next_page_token, turns: (x.turns ?? 0) + 1 }); else if (r?.next_page_token) failed.push(x.p); });
+      } catch (e) { first ??= e; failed.push(...part.map((x) => x.p)); if (/^Not granted|no network$/.test(e.message)) { failed.push(...queue.map((x) => x.p)); queue = []; } }
+      if (gone()) return; at('done').value = .4 * (1 - queue.length / l.length);
+    }
+    // What those records say, four packages at a time
+    const found = []; let next = 0, ready = 0;
+    await Promise.all(Array.from({ length: 4 }, async () => {
+      while (next < hit.length && !gone()) {
+        const p = hit[next++], r = { p, vulns: [], part: false };
+        try { let token; do { const a = await post('query', { ...ask(p), ...(token ? { page_token: token } : {}) }); r.vulns.push(...(Array.isArray(a.vulns) ? a.vulns.filter((v) => isObj(v) && typeof v.id === 'string' && !v.withdrawn) : [])); token = a.next_page_token; } while (token && r.vulns.length < 5000); } catch (e) { r.part = plain(e); }
+        found.push(r); if (gone()) return; at('done').value = .4 + .6 * ++ready / hit.length; at('how').textContent = `Reading records of ${number(ready)} of ${number(hit.length)}`;
+      }
+    }));
+    if (gone()) return;
+    at('done').hidden = true; at('check').disabled = false; at('check').textContent = 'Check again'; at('how').textContent = failed.length === l.length ? 'Not checked' : `Asked osv.dev at ${clock(new Date())}`; draw(found, failed, first);
+  }
+
+  // ---- What came of it. A record is somebody's words: it goes in as text and never as html.
+  const RANK = ['critical', 'high', 'medium', 'low', ''];
+  function draw(found, failed, first) {
+    const cards = found.map((r) => ({ ...r, groups: merge(r.vulns) })).filter((r) => r.groups.length || r.part), l = lock.list, clean = l.length - failed.length - cards.length;
+    const worst = (r) => r.vulns.some(isMalware) ? -1 : Math.min(9, ...r.groups.map((g) => RANK.indexOf(gradeOf(g))));
+    cards.sort((a, b) => worst(a) - worst(b) || (a.p.name < b.p.name ? -1 : 1));
+    at('out').replaceChildren(
+      ...(failed.length ? [make('p', 'warn', `${many(failed.length, 'package was', 'packages were')} not checked: ${plain(first ?? new Error('no whole answer'))}. That is not a good sign or a bad one.`)] : []),
+      ...(cards.length ? [make('h2', '', `${many(cards.length, 'package version has', 'package versions have')} known holes`), ...cards.map(card)] : failed.length < l.length ? [make('p', 'good', failed.length ? 'No known holes in what was checked.' : 'No known holes.')] : []),
+      ...(clean ? [make('p', 'sub', `${many(clean, 'other has', 'others have')} no record in OSV. That means nobody wrote one down, not that there is no hole.`)] : []),
+      ...notChecked(failed));
+  }
+  function card({ p, vulns, groups, part }) {
+    const clean = part ? '' : cleanFrom(vulns, lock.ecosystem, p.name, p.version), box = make('div', 'hit', make('p', '', make('b', '', p.name), ` ${p.version}`));
+    if (vulns.some(isMalware)) box.append(make('p', 'warn', 'Reported as malware. Take it out, and treat this computer’s keys as known to others.'));
+    if (part) box.append(make('p', 'warn', `It has records, but they did not all come: ${part}`)); else box.append(make('p', '', clean ? `By these records ${clean} fixes ${groups.length === 1 ? 'it' : 'all of them'}.` : `These records name no version that fixes ${groups.length === 1 ? 'it' : 'all of them'}.`));
+    const holes = groups.sort((a, b) => RANK.indexOf(gradeOf(a)) - RANK.indexOf(gradeOf(b))).map((g) => {
+      const rank = (n) => /^CVE/.test(n) ? 0 : /^GHSA/.test(n) ? 1 : 2, names = [...g.names].sort((a, b) => rank(a) - rank(b)), fixed = [...new Set(g.all.flatMap((v) => fixedOf(v, lock.ecosystem, p.name, p.version)))], said = g.all.map((v) => v.summary || String(v.details ?? '').split('\n')[0]).find(Boolean) ?? 'No summary';
+      return make('div', 'hole', make('p', '', make('span', 'id', names[0]), names.length > 1 ? make('span', 'sub', `  ${names.slice(1, 5).join(', ')}`) : ''), make('p', '', String(said).slice(0, 300)), make('p', 'sub', `${gradeOf(g) ? `Severity: ${gradeOf(g)}. ` : 'No severity given. '}${fixed.length ? `Fixed in ${fixed.slice(0, 6).join(', ')}.` : 'No fixed version named.'}`));
+    });
+    box.append(...holes.slice(0, 3)); if (holes.length > 3) box.append(make('details', '', make('summary', '', `${holes.length - 3} more`), ...holes.slice(3))); return box;
+  }
+  function notChecked(failed) {
+    const all = [...lock.not, ...failed.map((p) => ({ name: `${p.name} ${p.version}`, why: 'no answer' }))]; if (!all.length) return [];
+    return [make('details', '', make('summary', '', `Not checked: ${number(all.length)}`), make('ul', '', ...all.slice(0, 500).map((x) => make('li', '', `${x.name}: `, make('span', 'sub', x.why)))), all.length > 500 ? make('p', 'sub', `and ${number(all.length - 500)} more`) : '')];
+  }
+  at('again').onclick = at('anew').onclick = open; at('check').onclick = check;
+  addEventListener('focus', () => { if (!at('start').hidden) open(); });   // back from Mods: perhaps there is a file now
+  open();
+</script>

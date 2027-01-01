@@ -1,0 +1,11 @@
+{
+  "id": "bakery.clock",
+  "version": "1.0.0",
+  "title": "Clock",
+  "publisher": "bakery",
+  "bakery": ">=1.0.0",
+  "platforms": ["darwin", "linux", "win32"],
+  "windows": [{ "id": "main", "page": "index.html", "icon": "globe", "color": "lblue", "w": 420, "h": 560 }],
+  "widgets": [{ "id": "tile", "page": "index.html", "title": "Clock now", "w": 220, "h": 190 }],
+  "rights": { "storage": true }
+}

@@ -1,0 +1,22 @@
+{
+  "id": "bakery.requests",
+  "version": "1.0.0",
+  "title": "Requests",
+  "publisher": "bakery",
+  "bakery": ">=1.0.0",
+  "platforms": ["darwin", "linux", "win32"],
+  "windows": [{ "id": "main", "page": "index.html", "icon": "globe", "color": "blue", "w": 680, "h": 680 }],
+  "rights": {
+    "storage": true,
+    "typed": [
+      { "name": "one", "label": "Address 1" },
+      { "name": "two", "label": "Address 2" }
+    ],
+    "secrets": [
+      { "name": "token-one", "label": "Token for address 1", "to": "typed:one", "send": "bearer" },
+      { "name": "login-one", "label": "Login for address 1", "to": "typed:one", "send": "basic" },
+      { "name": "token-two", "label": "Token for address 2", "to": "typed:two", "send": "bearer" },
+      { "name": "login-two", "label": "Login for address 2", "to": "typed:two", "send": "basic" }
+    ]
+  }
+}

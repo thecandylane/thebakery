@@ -1,0 +1,6 @@
+{
+  "id": "try.net", "version": "1.0.0", "title": "Try net", "publisher": "try", "bakery": ">=1.0.0", "platforms": ["darwin", "linux", "win32"],
+  "windows": [{ "id": "main", "page": "index.html", "w": 380, "h": 220 }],
+  "rights": { "net": ["example.com", "www.iana.org"], "typed": [{ "name": "own", "label": "Your server" }] },
+  "server": { "run": "server.mjs", "calls": ["get", "socket"] }
+}

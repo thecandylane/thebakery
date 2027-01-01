@@ -1,0 +1,425 @@
+<style>
+  html { background: #0A1234; color: #D4EEFF; color-scheme: dark }   /* dark, as the desk's own windows; paper is white */
+  [hidden] { display: none !important }
+  body { display: flex; flex-direction: column }
+  button, input, select { min-height: 32px }
+  .event, .day, .plain { font: inherit; color: inherit; background: none; border: 0; padding: 0 6px; text-align: left; cursor: pointer }
+  .btn.alt, .btn[aria-pressed="false"] { background: #26325C; border-color: #26325C; color: var(--white) } .btn[aria-pressed="true"] { border-color: #B8C9E0 }
+
+  /* The window: a bar, the days, one line of news below. */
+  #window { flex: 1; min-height: 0; display: flex; flex-direction: column }
+  #bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 8px 10px }
+  #title { flex: 1; min-width: 150px; margin: 0; font: inherit; color: var(--white) }
+  .group { display: flex; gap: 4px }
+  #days { flex: 1; min-height: 0; overflow: auto; border-top: 1px solid #B8C9E0 }
+  #news { margin: 0; padding: 4px 10px; border-top: 1px solid rgba(184, 201, 224, .25); color: #B8C9E0; display: flex; flex-wrap: wrap; gap: 0 12px; align-items: center }
+  #news:empty { display: none } #news .plain { padding: 0; color: #B8C9E0; text-decoration: underline }
+
+  /* An event. Your own are blue; those from the address are teal. The line at the left says it too. */
+  .event { display: block; width: 100%; min-height: 22px; flex: none; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; background: var(--blue); color: var(--white); border-left: 4px solid var(--lblue) }
+  .event.feed { background: #0B4A5A; border-left-color: var(--lcyan) }
+  .event:focus-visible, .day:focus-visible { outline-offset: -2px; box-shadow: inset 0 0 0 4px var(--yellow) }
+
+  .month { height: 100%; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); grid-template-rows: 24px; grid-auto-rows: minmax(56px, 1fr) }
+  .head { padding: 2px 6px; color: #B8C9E0; overflow: hidden }
+  .cell { min-width: 0; overflow: hidden; border-top: 1px solid rgba(184, 201, 224, .25); border-left: 1px solid rgba(184, 201, 224, .25); display: flex; flex-direction: column; gap: 1px }
+  .cell:nth-child(7n + 1) { border-left: 0 }
+  .day { min-height: 24px; flex: none } .cell .plain { min-height: 22px }
+  .other { background: #050A20; color: #B8C9E0 }
+  .today > .day { background: var(--yellow); color: var(--black) }
+  .dots { display: flex; gap: 3px; padding: 0 6px } .dots i { width: 7px; height: 7px; background: var(--lblue) } .dots .feed { background: var(--lcyan) }
+
+  /* Hours: 44 px each, 24 of them. */
+  .hours { display: grid }
+  .hours .head { position: sticky; top: 0; z-index: 2; padding: 0; background: #0A1234; border-left: 1px solid rgba(184, 201, 224, .25); border-bottom: 1px solid rgba(184, 201, 224, .25) } .hours .head .day { width: 100% }
+  .allday { position: sticky; top: 0; z-index: 1; max-height: 72px; overflow: auto; background: #0A1234; border-left: 1px solid rgba(184, 201, 224, .25); border-bottom: 2px solid rgba(184, 201, 224, .25); min-width: 0 } .head ~ .allday { top: 25px }   /* they stay in sight above the hours */
+  .clock { position: relative } .clock span { position: absolute; right: 6px; color: #B8C9E0; translate: 0 -10px }
+  .column { position: relative; height: 1056px; min-width: 0; border-left: 1px solid rgba(184, 201, 224, .25); background: repeating-linear-gradient(#0A1234 0 43px, #26325C 43px 44px) }
+  .column .event { white-space: normal } .column .short { white-space: nowrap }
+  .column .event { position: absolute; border-top: 1px solid #0A1234; line-height: 18px; display: flex; align-items: flex-start }
+  .now { position: absolute; left: 0; right: 0; height: 2px; background: var(--lred); pointer-events: none }
+
+  .list { padding: 0 10px 10px } .list .day { width: 100%; min-height: 32px; margin-top: 8px; border-bottom: 1px solid rgba(184, 201, 224, .25) } .list .event { margin-top: 2px; min-height: 32px }
+
+  dialog { width: min(420px, calc(100vw - 16px)); max-height: calc(100vh - 16px); overflow: auto; padding: 12px 14px; border: 1px solid #B8C9E0; background: #0A1234; color: #D4EEFF }
+  dialog::backdrop { background: rgba(0, 0, 0, .6) }
+  dialog label { display: block; margin-bottom: 8px } dialog label.line { display: flex; gap: 8px; align-items: center }
+  dialog input:not([type="checkbox"]), dialog select { display: block; width: 100%; padding: 2px 6px; border: 1px solid #B8C9E0; background: #050A20; color: var(--white) }
+  dialog input[type="checkbox"] { width: 20px; min-height: 20px; margin: 0 }
+  .pair { display: grid; grid-template-columns: 1fr 90px; gap: 8px; align-items: end }
+  .foot { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px } .wrong { color: #FF8A8A; margin: 8px 0 0 } .wrong:empty { display: none }
+  #look p { margin: 4px 0; overflow-wrap: anywhere; white-space: pre-wrap } h2 { font: inherit; color: var(--white); margin: 0 0 8px; overflow-wrap: anywhere }
+
+  #tile { padding: 8px 10px; height: 100%; overflow: hidden } #tile p { margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+  #tile .big { font-size: 1.4em; line-height: 1.3; color: var(--white); white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow-wrap: anywhere }
+</style>
+
+<div id="window" hidden>
+  <div id="bar">
+    <div class="group"><button class="btn alt" id="back" aria-label="Back">&lt;</button><button class="btn alt" id="now">Today</button><button class="btn alt" id="on" aria-label="Forward">&gt;</button></div>
+    <h1 id="title" aria-live="polite"></h1>
+    <div class="group" id="views"></div>
+    <button class="btn" id="new">New event</button>
+  </div>
+  <main id="days"></main>
+  <div id="news" role="status"></div>
+</div>
+
+<div id="tile" hidden></div>
+
+<!-- Your own event. A page in the Bakery cannot send a form, so there is none: the script hears Save and Enter. -->
+<dialog id="edit" aria-labelledby="edit-title">
+  <h2 id="edit-title"></h2>
+  <label>Title <input id="e-title" maxlength="200" autocomplete="off"></label>
+  <label class="line"><input id="e-allday" type="checkbox"> All day</label>
+  <div class="pair"><label>Starts <input id="e-day" type="date"></label><label>Time <input id="e-time" maxlength="5" placeholder="14:00" autocomplete="off"></label></div>
+  <div class="pair"><label>Ends <input id="e-endday" type="date"></label><label>Time <input id="e-endtime" maxlength="5" placeholder="15:00" autocomplete="off"></label></div>
+  <label>Time zone <select id="e-zone"></select></label>
+  <label>Repeats <select id="e-repeat"></select></label>
+  <label>Last day (empty: no end) <input id="e-until" type="date"></label>
+  <p class="wrong" id="e-wrong" role="alert"></p>
+  <div class="foot"><button class="btn" id="e-save">Save</button><button class="btn alt" id="e-cancel">Cancel</button><button class="btn alt" id="e-skip">Skip this day</button><button class="btn alt" id="e-delete">Delete</button></div>
+</dialog>
+
+<!-- An event from the address: to read only. -->
+<dialog id="look" aria-labelledby="look-title"><h2 id="look-title"></h2><div id="look-words"></div><div class="foot"><button class="btn" id="look-close">Close</button></div></dialog>
+
+<script>
+  // ==== Part 1: times. Nothing in this part touches the page, so the check runs it by itself (desk/e2e/app-calendar.mjs).
+  //
+  // An event keeps the clock on the wall and the time zone it was made in ("14:00 in Berlin"), never a bare moment. So a weekly meeting stays at 14:00 when the clocks change.
+  // Temporal is the browser's own arithmetic for this. A PlainDateTime is a clock on a wall; with a zone it becomes a moment.
+  const HERE = globalThis.Temporal?.Now.timeZoneId(), DAY = 86400000;
+  const { compare } = globalThis.Temporal?.PlainDate ?? {}, compareTimes = globalThis.Temporal?.PlainDateTime.compare;
+
+  // The moment, in milliseconds, at which a wall clock shows this time. zone: a name such as Europe/Berlin, or one that a calendar file describes itself, or null for "wherever you are".
+  function momentOf(wall, zone) {
+    if (zone?.changes) return wall.toZonedDateTime('UTC').epochMilliseconds - offsetAt(zone, wall);
+    return wall.toZonedDateTime(zone ?? HERE).epochMilliseconds;
+  }
+  // A zone of a file is a list of changes: "from this day on, and again each year, the offset is so much". The latest one before this time holds.
+  function offsetAt(zone, wall) {
+    let best = null;
+    for (const change of zone.changes) {
+      let at = change.first;
+      if (change.rule) for (const w of repeats(change.first, change.rule, wall.subtract({ years: 2 }), wall)) if (compareTimes(w, wall) <= 0) at = w;
+      if (compareTimes(at, wall) <= 0 && (!best || compareTimes(at, best.at) > 0)) best = { at, offset: change.offset };
+    }
+    return (best ?? zone.changes[0]).offset;
+  }
+
+  // "FREQ=MONTHLY;BYDAY=-1FR" as a rule, or null when it has a part this app does not know.
+  const UNITS = { DAILY: 'days', WEEKLY: 'weeks', MONTHLY: 'months', YEARLY: 'years' }, WEEK = ['MO', 'TU', 'WE', 'TH', 'FR', 'SA', 'SU'];
+  const KNOWN = ['FREQ', 'INTERVAL', 'COUNT', 'UNTIL', 'BYDAY', 'BYMONTHDAY', 'BYMONTH', 'BYSETPOS', 'WKST'];
+  function ruleFrom(text) {
+    const part = Object.fromEntries(text.trim().toUpperCase().split(';').filter(Boolean).map((p) => p.split('=')));
+    if (!UNITS[part.FREQ] || Object.keys(part).some((k) => !KNOWN.includes(k))) return null;
+    const numbers = (v) => (v ? v.split(',').map(Number) : []);
+    const rule = {
+      unit: UNITS[part.FREQ], every: Number(part.INTERVAL ?? 1), count: Number(part.COUNT ?? 0), until: part.UNTIL ? timeFrom(part.UNTIL) : null,
+      days: (part.BYDAY ? part.BYDAY.split(',') : []).map((d) => ({ nth: Number(d.slice(0, -2)), day: WEEK.indexOf(d.slice(-2)) + 1 })),   // nth: 2 is the second one, -1 the last, 0 every one
+      monthDays: numbers(part.BYMONTHDAY), months: numbers(part.BYMONTH), places: numbers(part.BYSETPOS), weekStart: WEEK.indexOf(part.WKST ?? 'MO') + 1,
+    };
+    const whole = [rule.every, rule.count, ...rule.monthDays, ...rule.months, ...rule.places, ...rule.days.map((d) => d.nth)].every(Number.isInteger);
+    return whole && rule.every > 0 && rule.weekStart > 0 && rule.days.every((d) => d.day > 0) && rule.months.every((m) => m >= 1 && m <= 12) ? rule : null;
+  }
+
+  // The days a rule means inside one of its periods: the day, week, month or year that begins at start.
+  function daysIn(rule, start, first) {
+    const { unit } = rule, onDate = (d) => !rule.monthDays.length || rule.monthDays.some((n) => d.day === (n > 0 ? n : d.daysInMonth + n + 1));
+    let days = [];
+    if (unit === 'days') days = [start].filter((d) => onDate(d) && (!rule.days.length || rule.days.some((x) => x.day === d.dayOfWeek)));
+    else if (unit === 'weeks') days = (rule.days.length ? rule.days.map((x) => x.day) : [first.dayOfWeek]).map((n) => start.add({ days: (n - start.dayOfWeek + 7) % 7 }));
+    else {
+      // What to look through: the month, or some months of the year, or the whole year ("the 20th Monday of the year").
+      const months = rule.months.length ? rule.months : rule.monthDays.length ? [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12] : rule.days.length ? null : [first.month];
+      const spans = unit === 'months' ? [[start, start.daysInMonth]] : months ? months.map((m) => { const s = start.with({ month: m }); return [s, s.daysInMonth]; }) : [[start, start.daysInYear]];
+      for (const [from, long] of spans) for (let i = 0; i < long; i++) {
+        const d = from.add({ days: i }), nth = Math.floor(i / 7) + 1, fromEnd = -Math.floor((long - 1 - i) / 7) - 1;
+        const named = rule.days.length ? rule.days.some((x) => x.day === d.dayOfWeek && (!x.nth || x.nth === nth || x.nth === fromEnd)) : rule.monthDays.length > 0 || d.day === first.day;
+        if (named && onDate(d)) days.push(d);
+      }
+    }
+    if (rule.months.length) days = days.filter((d) => rule.months.includes(d.month));
+    days.sort(compare);
+    return rule.places.length ? days.filter((_d, i) => rule.places.some((p) => i === (p > 0 ? p - 1 : days.length + p))) : days;
+  }
+
+  // Every time a rule gives, in order, up to `to`. What lies long before `from` is jumped over, unless the rule counts. A month without a 31st has none.
+  function* repeats(first, rule, from, to, zone = null) {
+    const day = first.toPlainDate(), time = first.toPlainTime(), { unit, every, until } = rule;
+    const base = unit === 'weeks' ? day.subtract({ days: (day.dayOfWeek - rule.weekStart + 7) % 7 }) : unit === 'months' ? day.with({ day: 1 }) : unit === 'years' ? day.with({ month: 1, day: 1 }) : day;
+    const over = (w) => !!until && (until.day ? compare(w, until.wall) > 0 : until.zone ? momentOf(w, zone) > momentOf(until.wall, until.zone) : compareTimes(w, until.wall) > 0);
+    let n = 1, step = rule.count ? 0 : Math.max(0, Math.floor(base.until(from.toPlainDate(), { largestUnit: unit })[unit] / every) - 1);
+    yield first;
+    for (let tries = 0; tries < 20000; tries++, step++) {
+      const start = base.add({ [unit]: step * every }); if (compare(start, to) > 0) return;
+      for (const d of daysIn(rule, start, day)) {
+        if (compare(d, day) <= 0) continue;
+        const w = d.toPlainDateTime(time); if (over(w) || (rule.count && ++n > rule.count)) return;
+        yield w;
+      }
+    }
+  }
+
+  // When an event happens from one day until another (which is not included), in your own time zone. An all-day event is a day and no moment: it does not move with the zone.
+  const here = (ms) => Temporal.Instant.fromEpochMilliseconds(ms).toZonedDateTimeISO(HERE), dayOf = (ms) => here(ms).toPlainDate();
+  function happens(event, from, to) {
+    const out = [], lo = momentOf(from.toPlainDateTime(), HERE), hi = momentOf(to.toPlainDateTime(), HERE), long = event.days + Math.ceil(event.length / DAY) + 2;
+    const early = from.subtract({ days: long }).toPlainDateTime(), late = to.add({ days: 2 }).toPlainDateTime();
+    for (const wall of [...(event.rule ? repeats(event.first, event.rule, early, late, event.zone) : [event.first]), ...event.more]) {
+      if (compareTimes(wall, early) < 0 || compareTimes(wall, late) > 0) continue;
+      const day = wall.toPlainDate(); if (event.skip.has(day.toString())) continue;
+      if (event.days) {
+        const end = day.add({ days: event.days });
+        if (compare(day, to) < 0 && compare(end, from) > 0) out.push({ event, wall, day, end, at: momentOf(day.toPlainDateTime(), HERE), till: momentOf(end.toPlainDateTime(), HERE) });
+      } else {
+        const at = momentOf(wall, event.zone), till = at + event.length; if (event.skip.has(String(at))) continue;
+        if (at < hi && Math.max(till, at + 1) > lo) out.push({ event, wall, day: dayOf(at), end: dayOf(Math.max(till - 1, at)).add({ days: 1 }), at, till });
+      }
+    }
+    return out;
+  }
+
+  // ---- a calendar file (.ics, RFC 5545)
+  // 20261229T140000Z as a time. day: it is a date alone.
+  function timeFrom(text, zone = null) {
+    const m = /^(\d{4})(\d\d)(\d\d)(?:T(\d\d)(\d\d)(\d\d)(Z?))?$/i.exec(text.trim()); if (!m) throw new Error('Not a time');
+    const [year, month, day, hour, minute, second] = m.slice(1, 7).map((x) => Number(x ?? 0));
+    return { wall: Temporal.PlainDateTime.from({ year, month, day, hour, minute, second: Math.min(second, 59) }, { overflow: 'reject' }), day: !m[4], zone: m[7] ? 'UTC' : zone };
+  }
+  // The file as parts in parts, each with its lines by name: { name, lines: { DTSTART: [{ value, more: { TZID } }] }, parts }.
+  function partsOf(text) {
+    const root = { name: '', lines: {}, parts: [] }, open = [root];
+    for (const line of text.replace(/\r?\n[ \t]/g, '').split(/\r?\n/)) {   // a long line goes on in the next one, after a space
+      let cut = 0; for (let quoted = false; cut < line.length && (quoted || line[cut] !== ':'); cut++) if (line[cut] === '"') quoted = !quoted;
+      const [name, ...more] = line.slice(0, cut).match(/(?:[^;"]|"[^"]*")+/g) ?? [], value = line.slice(cut + 1), key = name?.toUpperCase(), top = open.at(-1); if (!key) continue;
+      if (key === 'BEGIN') { const part = { name: value.trim().toUpperCase(), lines: {}, parts: [] }; top.parts.push(part); open.push(part); }
+      else if (key === 'END') { if (open.length > 1) open.pop(); }
+      else { if (!Object.hasOwn(top.lines, key)) top.lines[key] = []; top.lines[key].push({ value, more: Object.fromEntries(more.map((p) => [p.split('=')[0].toUpperCase(), p.slice(p.indexOf('=') + 1).replace(/^"|"$/g, '')])) }); }
+    }
+    return root.parts.filter((p) => p.name === 'VCALENDAR').flatMap((p) => p.parts);
+  }
+  // Gives { events, odd, lost }. odd: how many repeat in a way this app does not know, so only their first day is shown. lost: how many cannot be read, or are in a time zone nobody knows.
+  function readCalendar(text) {
+    const all = partsOf(text), one = (p, key) => p.lines[key]?.[0]; let odd = 0, lost = 0;
+    const words = (line) => (line?.value ?? '').replace(/\\([nN,;\\])/g, (_all, c) => (c === 'n' || c === 'N' ? '\n' : c));
+
+    // The zones the file describes, for names the browser does not know ("W. Europe Standard Time").
+    const zones = new Map(), known = new Map();
+    for (const p of all) if (p.name === 'VTIMEZONE') try {
+      const changes = p.parts.map((c) => { const [, sign, h, m] = /^([+-])(\d\d)(\d\d)/.exec(one(c, 'TZOFFSETTO').value), rule = one(c, 'RRULE'); return { first: timeFrom(one(c, 'DTSTART').value).wall, rule: rule ? ruleFrom(rule.value) : null, offset: (sign === '-' ? -1 : 1) * (Number(h) * 60 + Number(m)) * 60000 }; });
+      if (changes.length) zones.set(one(p, 'TZID').value, { changes });
+    } catch { /* an event in this zone will count as lost */ }
+    const zoneOf = (name) => {
+      if (known.has(name)) return known.get(name);
+      let zone; for (const n of [name, name.split('/').slice(-2).join('/'), name.split('/').slice(-3).join('/')]) try { zone ??= Temporal.Now.zonedDateTimeISO(n).timeZoneId; } catch { /* the next one */ }
+      zone ??= zones.get(name); known.set(name, zone); return zone;
+    };
+    const time = (line, value = line.value) => { const t = timeFrom(value); if (t.day || t.zone || !line.more.TZID) return t; const zone = zoneOf(line.more.TZID); if (!zone) throw new Error('No such time zone'); return { ...t, zone }; };
+    const times = (p, key) => (p.lines[key] ?? []).flatMap((l) => l.value.split(',').map((v) => time(l, v.split('/')[0])));
+    const keyOf = (t) => (t.day ? t.wall.toPlainDate().toString() : String(momentOf(t.wall, t.zone)));   // how a day of a series is named in `skip`
+
+    const events = [], series = new Map(), moved = [];
+    for (const p of all) if (p.name === 'VEVENT') try {
+      const start = time(one(p, 'DTSTART')), end = one(p, 'DTEND') && time(one(p, 'DTEND')), duration = one(p, 'DURATION'), rule = one(p, 'RRULE'), id = one(p, 'UID')?.value, off = /^cancelled$/i.test(one(p, 'STATUS')?.value.trim() ?? '');
+      const lasts = end ? (start.day ? start.wall.until(end.wall, { largestUnit: 'days' }).days * DAY : momentOf(end.wall, end.zone) - momentOf(start.wall, start.zone)) : duration ? Temporal.Duration.from(duration.value.trim()).total({ unit: 'milliseconds', relativeTo: start.wall }) : 0;
+      const event = {
+        title: words(one(p, 'SUMMARY')), place: words(one(p, 'LOCATION')), note: words(one(p, 'DESCRIPTION')), first: start.wall, zone: start.zone,
+        days: start.day ? Math.max(1, Math.round(lasts / DAY)) : 0, length: start.day ? 0 : Math.max(0, lasts),   // days: of an all-day event; length: of any other, in milliseconds
+        rule: rule ? ruleFrom(rule.value) : null, skip: new Set(times(p, 'EXDATE').map(keyOf)), more: times(p, 'RDATE').map((t) => (t.zone === start.zone ? t.wall : Temporal.Instant.fromEpochMilliseconds(momentOf(t.wall, t.zone)).toZonedDateTimeISO(typeof start.zone === 'string' ? start.zone : HERE).toPlainDateTime())),
+      };
+      if (rule && !event.rule && !off) odd++;
+      if (one(p, 'RECURRENCE-ID')) moved.push([id, keyOf(time(one(p, 'RECURRENCE-ID')))]); else if (id) series.set(id, event);
+      if (!off) events.push(event);
+    } catch { lost++; }
+    for (const [id, key] of moved) series.get(id)?.skip.add(key);   // a day of a series that was moved, or called off, stands for itself
+    return { events, odd, lost };
+  }
+
+  // Your own event, as it is kept, in the same shape.
+  function readOwn(e) {
+    const first = Temporal.PlainDateTime.from(`${e.day}T${e.allDay ? '00:00' : e.time}`), end = Temporal.PlainDateTime.from(`${e.endDay}T${e.allDay ? '00:00' : e.endTime}`), rule = e.repeat ? ruleFrom(e.repeat) : null;
+    if (rule && e.until) rule.until = { wall: Temporal.PlainDateTime.from(`${e.until}T00:00`), day: true, zone: null };
+    return { own: e, title: e.title, first, zone: e.allDay ? null : e.zone, days: e.allDay ? first.until(end, { largestUnit: 'days' }).days + 1 : 0, length: e.allDay ? 0 : momentOf(end, e.zone) - momentOf(first, e.zone), rule, skip: new Set(e.skip ?? []), more: [] };
+  }
+  // "930", "9.30" and "9" are 09:30, 09:30 and 09:00. What is no time is ''.
+  function clockFrom(text) {
+    const m = /^(\d{1,2})[:.]?(\d\d)?$/.exec(text.trim()); if (!m || m[1] > 23 || (m[2] ?? 0) > 59) return '';
+    return `${m[1].padStart(2, '0')}:${m[2] ?? '00'}`;
+  }
+  // ==== end of part 1
+
+  // ==== Part 2: what is kept, and the calendar at the address
+  const $ = (id) => document.getElementById(id);
+  const el = (tag, set, ...kids) => { const n = Object.assign(document.createElement(tag), set); n.append(...kids.filter(Boolean)); return n; };   // words go in as text, never as html
+  const NONE = { events: [], odd: 0, lost: 0 };
+  let own = [], ownEvents = [], feed = null, calendar = NONE, kept = true, loose = false, trouble = '', undo = null;   // feed: { at, text }, the last good answer of the address. loose: something was changed that the desk does not have. trouble: why there is no new one
+  const takeOwn = (list) => { own = Array.isArray(list) ? list : []; ownEvents = own.flatMap((e) => { try { return [readOwn(e)]; } catch { return []; } }); };
+  const takeFeed = (f) => { if (f?.text !== feed?.text) calendar = f ? readCalendar(f.text) : NONE; feed = f; };
+
+  // Changes the list of events. Another window may have changed it meanwhile: a write names the list it was made from, and is made again when that one is not there any more.
+  async function change(how) {
+    for (let i = 0; i < 5; i++) try {
+      const was = await bakery.get('events'), base = loose ? [...(was ?? []).filter((e) => !own.some((m) => m.id === e.id)), ...own] : was ?? [], now = how(base); await bakery.set('events', now, was ?? ''); kept = true; loose = false; takeOwn(now); return;
+    } catch (e) { if (!/changed since/.test(e.message)) break; }
+    kept = false; loose = true; takeOwn(how(own));   // it still works until the window is closed, and says so
+  }
+  async function askAddress() {
+    try {
+      const answer = await bakery.fetch({ at: 'calendar' });
+      if (!answer.ok) throw new Error(`it says ${answer.status}`); if (!/^\uFEFF?\s*BEGIN:VCALENDAR/i.test(answer.body)) throw new Error('that is no .ics calendar');
+      takeFeed({ at: Date.now(), text: answer.body }); trouble = ''; bakery.set('feed', feed).catch(() => { /* too big to keep: it is asked for again next time */ });
+    } catch (e) {
+      const none = /^Not granted: typed|^No address yet/.test(e.message); trouble = none ? 'none' : e.message;
+      if (none && feed) { takeFeed(null); bakery.set('feed', null).catch(() => {}); }   // the right was taken back: what it brought goes too
+    }
+    draw();
+  }
+
+  // ==== Part 3: the window
+  const FULL = { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }, wordsOf = (day, set) => day.toLocaleString('en-GB', set), clock = (ms) => here(ms).toPlainTime().toString({ smallestUnit: 'minute' });
+  const startsOn = (() => { try { const l = new Intl.Locale(navigator.language); return (l.getWeekInfo?.() ?? l.weekInfo).firstDay; } catch { return 1; } })();   // the week begins as it does where you live
+  const weekOf = (d) => d.subtract({ days: (d.dayOfWeek - startsOn + 7) % 7 }), today = () => Temporal.Now.plainDateISO(), narrow = () => innerWidth < 560;
+  const VIEWS = { month: 'Month', week: 'Week', day: 'Day' }; let view = 'month', day = HERE && today(), scrolled = '';
+  const between = (from, to) => [...ownEvents, ...calendar.events].flatMap((e) => { try { return happens(e, from, to); } catch { return []; } }).sort((a, b) => !a.event.days - !b.event.days || a.at - b.at || a.till - b.till);   // all-day ones first
+  const on = (list, d) => list.filter((h) => compare(h.day, d) <= 0 && compare(h.end, d) > 0);
+  const name = (h) => h.event.title || 'No title', when = (h) => (h.event.days ? 'All day' : h.till > h.at ? `${clock(h.at)} to ${clock(h.till)}` : clock(h.at));
+
+  function chip(h, d) {
+    const b = el('button', { className: `event${h.event.own ? '' : ' feed'}`, title: `${when(h)} ${name(h)}`, ariaLabel: `${name(h)}, ${when(h)}` }, h.event.days || compare(h.day, d) < 0 ? name(h) : `${clock(h.at)} ${name(h)}`);
+    b.onclick = (e) => { e.stopPropagation(); if (h.event.own) edit(h.event.own, h); else look(h); }; return b;
+  }
+  function dayButton(d, words, list) {
+    const b = el('button', { className: 'day', ariaLabel: `${wordsOf(d, FULL)}, ${list.length === 1 ? '1 event' : `${list.length} events`}` }, words); b.dataset.k = d.toString();
+    b.onclick = (e) => { e.stopPropagation(); view = 'day'; day = d; draw(); }; return b;
+  }
+  function drawMonth() {
+    const first = day.with({ day: 1 }), from = weekOf(first), weeks = Math.ceil((from.until(first).days + day.daysInMonth) / 7), to = from.add({ days: weeks * 7 }), list = between(from, to), grid = el('div', { className: 'month' });
+    const room = Math.max(1, Math.floor((Math.max(56, ($('days').clientHeight - 24) / weeks) - 26) / 23));   // so many events fit into a day
+    for (let i = 0; i < 7; i++) grid.append(el('div', { className: 'head' }, wordsOf(from.add({ days: i }), { weekday: 'short' })));
+    for (let d = from; compare(d, to) < 0; d = d.add({ days: 1 })) {
+      const mine = on(list, d), b = dayButton(d, String(d.day), mine), cell = el('div', { className: `cell${d.month === day.month ? '' : ' other'}${d.equals(today()) ? ' today' : ''}`, onclick: b.onclick }, b);
+      b.tabIndex = d.equals(day) ? 0 : -1;   // Tab comes to one day; the arrow keys go on from there
+      if (narrow()) cell.append(el('div', { className: 'dots' }, ...mine.slice(0, 4).map((h) => el('i', { className: h.event.own ? '' : 'feed' }))));
+      else { const shown = mine.length > room ? mine.slice(0, room - 1) : mine; cell.append(...shown.map((h) => chip(h, d))); if (mine.length > shown.length) cell.append(el('button', { className: 'plain', tabIndex: -1, onclick: b.onclick }, shown.length ? `${mine.length - shown.length} more` : `${mine.length} events`)); }
+      grid.append(cell);
+    }
+    grid.onkeydown = (e) => {
+      const by = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7 }[e.key]; if (!by || !e.target.classList.contains('day')) return;
+      e.preventDefault(); day = Temporal.PlainDate.from(e.target.dataset.k).add({ days: by }); draw(); document.querySelector(`[data-k="${day}"]`)?.focus();
+    };
+    return grid;
+  }
+  // Events at the same time stand side by side: each takes the first free lane, and all that touch one another share the width.
+  function lanes(list) {
+    let group = [], end = 0; const close = () => { const n = Math.max(0, ...group.map((g) => g.lane + 1)); for (const g of group) g.of = n; group = []; };
+    for (const g of list) { if (g.from >= end) close(); g.lane = 0; while (group.some((o) => o.lane === g.lane && o.to > g.from)) g.lane++; group.push(g); end = Math.max(end, g.to); }
+    close(); return list;
+  }
+  function drawHours(from, count) {
+    const to = from.add({ days: count }), list = between(from, to), days = Array.from({ length: count }, (_, i) => from.add({ days: i })), grid = el('div', { className: 'hours' }); grid.style.gridTemplateColumns = `50px repeat(${count}, minmax(0, 1fr))`;
+    if (count > 1) grid.append(el('div', { className: 'head' }), ...days.map((d) => el('div', { className: `head${d.equals(today()) ? ' today' : ''}` }, dayButton(d, wordsOf(d, { weekday: 'short', day: 'numeric' }), on(list, d)))));
+    if (list.some((h) => h.event.days)) grid.append(el('div', { className: 'allday' }), ...days.map((d) => el('div', { className: 'allday' }, ...on(list, d).filter((h) => h.event.days).map((h) => chip(h, d)))));
+    grid.append(el('div', { className: 'clock' }, ...Array.from({ length: 23 }, (_, i) => { const s = el('span', {}, `${String(i + 1).padStart(2, '0')}:00`); s.style.top = `${(i + 1) * 44}px`; return s; })));
+    const minute = (ms, d) => { const z = here(ms), by = compare(z, d); return by < 0 ? 0 : by > 0 ? 1440 : z.hour * 60 + z.minute; };
+    for (const d of days) {
+      const column = el('div', { className: 'column' }); column.onclick = (e) => edit(null, null, d, Math.floor((e.clientY - column.getBoundingClientRect().top) / 44));   // a press on a free hour begins an event there
+      const timed = on(list, d).filter((h) => !h.event.days).map((h) => { const a = minute(h.at, d); return { h, from: a, to: Math.max(minute(h.till, d), a + 30) }; });
+      for (const g of lanes(timed)) { const b = chip(g.h, d); b.classList.toggle('short', g.to - g.from < 50); Object.assign(b.style, { top: `${g.from * 44 / 60}px`, height: `${(g.to - g.from) * 44 / 60}px`, left: `${g.lane * 100 / g.of}%`, width: `${100 / g.of}%` }); column.append(b); }
+      if (d.equals(today())) { const line = el('div', { className: 'now' }); line.style.top = `${minute(Date.now(), d) * 44 / 60}px`; column.append(line); }
+      grid.append(column);
+    }
+    return grid;
+  }
+  function drawList(from, count) {   // the week in a narrow window
+    const list = between(from, from.add({ days: count })), box = el('div', { className: 'list' });
+    for (let i = 0; i < count; i++) { const d = from.add({ days: i }), mine = on(list, d); box.append(el('div', { className: d.equals(today()) ? 'today' : '' }, dayButton(d, wordsOf(d, { weekday: 'long', day: 'numeric', month: 'short' }), mine)), ...mine.map((h) => chip(h, d))); }
+    return box;
+  }
+  function news() {
+    const says = [];
+    if (undo) says.push('Deleted', el('button', { className: 'plain', onclick: () => { const e = undo; undo = null; void change((all) => [...all.filter((x) => x.id !== e.id), e]).then(draw); } }, 'Undo'));
+    else if (!own.length && !calendar.events.length) says.push('Nothing here yet. Press New event to begin');
+    if (!kept) says.push('Your events are gone when this window closes. Switch on its data in Mods');
+    if (trouble === 'none') says.push('To see another calendar here, type its address in Mods'); else if (trouble) says.push(`Your calendar did not come: ${trouble}`);
+    if (feed || (trouble && trouble !== 'none')) says.push(...(feed ? [`Your calendar as of ${clock(feed.at)}`] : []), el('button', { className: 'plain', onclick: () => void askAddress() }, 'Ask again'));
+    if (calendar.odd) says.push(calendar.odd === 1 ? '1 event repeats in a way this app does not know. Only its first day is shown' : `${calendar.odd} events repeat in a way this app does not know. Only their first day is shown`);
+    if (calendar.lost) says.push(`${calendar.lost} ${calendar.lost === 1 ? 'event' : 'events'} could not be read`);
+    $('news').replaceChildren(...says.map((s) => (typeof s === 'string' ? el('span', {}, s) : s)));
+  }
+  function draw() {
+    if (bakery.window === 'next') return drawTile();
+    const box = $('days'), held = document.activeElement?.dataset?.k, from = weekOf(day), top = box.scrollTop;
+    $('title').textContent = view === 'month' ? wordsOf(day, { month: 'long', year: 'numeric' }) : view === 'day' ? wordsOf(day, narrow() ? { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' } : FULL) : `${wordsOf(from, { day: 'numeric', month: 'short' })} to ${wordsOf(from.add({ days: 6 }), { day: 'numeric', month: 'short', year: 'numeric' })}`;
+    for (const b of $('views').children) b.ariaPressed = String(b.dataset.k === view);
+    news(); box.replaceChildren(view === 'month' ? drawMonth() : view === 'day' ? drawHours(day, 1) : narrow() ? drawList(from, 7) : drawHours(from, 7));
+    // The same days stay where they were scrolled to; others begin at 7:00, or at an earlier event.
+    const place = `${view} ${view === 'week' ? from : day}`, starts = [...box.querySelectorAll('.column .event')].map((e) => parseFloat(e.style.top)); box.scrollTop = scrolled === place ? top : box.querySelector('.column') ? Math.min(7 * 44, ...starts) - 12 : 0; scrolled = place;
+    if (held) document.querySelector(`[data-k="${held}"]`)?.focus({ preventScroll: true });
+  }
+  const move = (by) => { day = day.add({ [view === 'month' ? 'months' : view === 'week' ? 'weeks' : 'days']: by }); draw(); };
+
+  // ---- one event
+  const REPEATS = { '': 'Never', 'FREQ=DAILY': 'Every day', 'FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR': 'Monday to Friday', 'FREQ=WEEKLY': 'Every week', 'FREQ=WEEKLY;INTERVAL=2': 'Every 2 weeks', 'FREQ=MONTHLY': 'Every month', 'FREQ=YEARLY': 'Every year' };
+  let editing = null, begun = '';   // editing: { event, h }, event null for a new one. begun: the start before it was changed, so that the end can move with it
+  const rows = () => { const all = $('e-allday').checked; for (const id of ['e-time', 'e-endtime', 'e-zone']) $(id).parentElement.hidden = all; $('e-until').parentElement.hidden = !$('e-repeat').value; };
+  function edit(event, h, d = day, hour = null) {
+    const next = Temporal.Now.plainTimeISO().hour + 1, from = hour ?? (d.equals(today()) && next < 23 ? next : 9), at = (n) => `${String(n % 24).padStart(2, '0')}:00`;
+    const e = event ?? { title: '', allDay: false, day: d.toString(), time: at(from), endDay: (from === 23 ? d.add({ days: 1 }) : d).toString(), endTime: at(from + 1), zone: HERE, repeat: '', until: '' }; editing = { event, h };
+    $('edit-title').textContent = event ? 'Your event' : 'New event'; $('e-allday').checked = e.allDay; if (![...$('e-zone').options].some((o) => o.value === e.zone)) $('e-zone').append(new Option(e.zone, e.zone));
+    for (const [id, v] of Object.entries({ 'e-title': e.title, 'e-day': e.day, 'e-time': e.time, 'e-endday': e.endDay, 'e-endtime': e.endTime, 'e-zone': e.zone, 'e-repeat': e.repeat, 'e-until': e.until })) $(id).value = v;
+    begun = `${e.day}T${e.time}`; $('e-wrong').textContent = ''; $('e-delete').hidden = !event; $('e-skip').hidden = !event?.repeat; rows(); $('edit').showModal(); $('e-title').focus();
+  }
+  // The end moves with the start, so an hour stays an hour.
+  function startMoved() {
+    const time = clockFrom($('e-time').value), end = clockFrom($('e-endtime').value); if (!$('e-day').value || !time || !end || !$('e-endday').value) return;
+    const now = `${$('e-day').value}T${time}`, to = Temporal.PlainDateTime.from(`${$('e-endday').value}T${end}`).add(Temporal.PlainDateTime.from(begun).until(now)); begun = now;
+    $('e-endday').value = to.toPlainDate().toString(); $('e-endtime').value = to.toPlainTime().toString({ smallestUnit: 'minute' });
+  }
+  async function save() {
+    const wrong = (words, id) => { $('e-wrong').textContent = words; $(id).focus(); }, v = (id) => $(id).value, allDay = $('e-allday').checked, time = clockFrom(v('e-time')), endTime = clockFrom(v('e-endtime')), old = editing.event, repeat = v('e-repeat');
+    if (!v('e-title').trim()) return wrong('Give it a title', 'e-title'); if (!v('e-day')) return wrong('Choose a day', 'e-day'); if (!v('e-endday')) return wrong('Choose a day', 'e-endday');
+    if (!time && !allDay) return wrong('A time looks like 14:00', 'e-time'); if (!endTime && !allDay) return wrong('A time looks like 14:00', 'e-endtime');
+    const e = { id: old?.id ?? crypto.randomUUID?.() ?? `${Date.now()}-${Math.random()}`, title: v('e-title').trim(), allDay, day: v('e-day'), time: time || '09:00', endDay: v('e-endday'), endTime: endTime || '10:00', zone: v('e-zone'), repeat, until: repeat && v('e-until'), skip: repeat && repeat === old?.repeat ? old.skip ?? [] : [] };
+    const made = readOwn(e); if (allDay ? made.days < 1 : made.length < 0) return wrong('It ends before it starts', 'e-endday'); if (e.until && e.until < e.day) return wrong('The last day is before the first', 'e-until');
+    $('edit').close(); undo = null; await change((all) => (all.some((x) => x.id === e.id) ? all.map((x) => (x.id === e.id ? e : x)) : [...all, e])); draw();
+  }
+  function look(h) {
+    const e = h.event, last = h.end.subtract({ days: 1 }), date = wordsOf(h.day, FULL), words = [last.equals(h.day) || !e.days ? `${date}, ${e.days ? 'all day' : when(h)}` : `${date} to ${wordsOf(last, FULL)}`, e.place, e.note.slice(0, 5000), 'From your calendar. To change it, go there'];
+    $('look-title').textContent = name(h); $('look-words').replaceChildren(...words.filter(Boolean).map((w) => el('p', {}, w))); $('look').showModal();
+  }
+
+  // ==== Part 4: the tile. It says what is next, and is drawn anew once a minute.
+  function drawTile() {
+    const now = Date.now(), from = today(), soon = between(from, from.add({ days: 370 })), all = soon.filter((h) => h.event.days && compare(h.day, from) <= 0), next = soon.filter((h) => !all.includes(h) && Math.max(h.till, h.at + 60000) > now).sort((a, b) => a.at - b.at)[0], d = next?.day;
+    const date = d && (compare(d, from) <= 0 ? '' : d.equals(from.add({ days: 1 })) ? 'Tomorrow' : wordsOf(d, { weekday: 'short', day: 'numeric', month: 'short', ...(d.year === from.year ? {} : { year: 'numeric' }) }));
+    const line = next && (next.at <= now ? `Now, until ${clock(next.till)}` : [date, !next.event.days && clock(next.at)].filter(Boolean).join(', '));
+    $('tile').replaceChildren(...[!soon.length && el('p', {}, 'Nothing is coming up'), next && el('p', {}, line), next && el('p', { className: 'big' }, name(next)), all.length > 0 && el('p', {}, `Today: ${all.map(name).join(', ')}`)].filter(Boolean));
+  }
+
+  // ==== Part 5: the start
+  $('back').onclick = () => move(-1); $('on').onclick = () => move(1); $('now').onclick = () => { day = today(); scrolled = ''; draw(); }; $('new').onclick = () => edit(null);
+  for (const [k, words] of Object.entries(VIEWS)) { const b = el('button', { className: 'btn', onclick: () => { view = k; draw(); } }, words); b.dataset.k = k; $('views').append(b); }
+  for (const [k, words] of Object.entries(REPEATS)) $('e-repeat').append(new Option(words, k));
+  $('e-allday').onchange = $('e-repeat').onchange = rows; $('e-day').onchange = $('e-time').onchange = startMoved; $('e-save').onclick = () => void save(); $('e-cancel').onclick = () => $('edit').close(); $('look-close').onclick = () => $('look').close();
+  $('edit').onkeydown = (e) => { if (e.key === 'Enter' && e.target.tagName === 'INPUT') { e.preventDefault(); if (e.target.id === 'e-time') startMoved(); void save(); } };
+  $('e-delete').onclick = async () => { const e = editing.event; $('edit').close(); await change((all) => all.filter((x) => x.id !== e.id)); undo = e; draw(); };
+  $('e-skip').onclick = async () => { const { event: e, h } = editing; $('edit').close(); await change((all) => all.map((x) => (x.id === e.id ? { ...x, skip: [...x.skip ?? [], h.wall.toPlainDate().toString()] } : x))); draw(); };
+  addEventListener('keydown', (e) => {
+    if (e.metaKey || e.ctrlKey || e.altKey || document.querySelector('dialog[open]') || bakery.window !== 'main') return;
+    const button = { n: 'new', t: 'now' }[e.key], other = { m: 'month', w: 'week', d: 'day' }[e.key]; if (button) { e.preventDefault(); $(button).click(); } else if (other) { view = other; draw(); }
+  });
+
+  async function start() {
+    const list = await bakery.get('events').catch(() => { kept = false; return []; });   // an answer has come, so bakery.window now says which page this is: the window or the tile
+    if (!HERE) { document.body.replaceChildren(el('p', {}, 'This browser is too old for the calendar')); return; }
+    $(bakery.window === 'next' ? 'tile' : 'window').hidden = false; $('e-zone').append(...Intl.supportedValuesOf('timeZone').map((z) => new Option(z, z)));
+    takeOwn(list); takeFeed(await bakery.get('feed').catch(() => null)); draw(); void askAddress();
+    bakery.onChange((key, value) => { if (key === 'events') { kept = true; takeOwn(value); } else if (key === 'feed') takeFeed(value); else return; draw(); });
+    let date = today(); const minute = () => { const now = today(); if (!now.equals(date)) { if (day.equals(date)) day = now; date = now; } if (!document.hidden) draw(); setTimeout(minute, 60000 - Date.now() % 60000); }; setTimeout(minute, 60000 - Date.now() % 60000);
+    setInterval(() => { if (!document.hidden && innerWidth) void askAddress(); }, 30 * 60000);
+    addEventListener('resize', draw); addEventListener('focus', () => setTimeout(() => { if (!kept) void change((all) => all).then(draw); if (trouble === 'none') void askAddress(); }, 400));   // you may come from Mods. A moment later: the press that brought you here must still find its button
+  }
+  void start();
+</script>

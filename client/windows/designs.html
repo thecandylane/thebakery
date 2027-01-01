@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en" data-text="plain">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' blob: data:; connect-src 'self' data:; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<title>Design</title>
+<link rel="stylesheet" href="../temple.css">
+<link rel="stylesheet" href="../kit.css">
+<link rel="stylesheet" href="window.css">
+<link rel="stylesheet" href="papers.css">
+<link rel="stylesheet" href="panel.css">
+<link rel="stylesheet" href="designs.css">
+</head>
+<body class="designs papers">
+<aside id="side" aria-label="Designs">
+  <div class="top"><button type="button" id="new" class="k-btn">New</button><button type="button" id="open" class="k-btn ghost">Open</button><button type="button" id="bin" class="k-btn ghost" aria-pressed="false">Bin</button></div>
+  <input id="q" class="k-find" type="search" placeholder="Search" aria-label="Search designs" spellcheck="false" autocomplete="off">
+  <div id="list" role="list"></div>
+</aside>
+<main id="main">
+  <header id="head">
+    <button type="button" id="fold" class="cb-i" aria-label="Designs" aria-expanded="true"></button>
+    <input id="title" aria-label="Title" spellcheck="false" autocomplete="off" maxlength="200">
+    <span id="saved" role="status"></span>
+    <button type="button" id="move" class="k-btn ghost" hidden></button>
+    <button type="button" id="more" class="cb-i" aria-label="Design" aria-haspopup="menu" aria-expanded="false"></button>
+  </header>
+  <div id="tools" role="toolbar" aria-label="Draw"></div>
+  <div id="say" role="status" hidden></div>
+  <div id="room">
+    <div id="paper"><div id="ed" role="application" aria-label="Design"></div><div id="foot"><span id="count"></span><span id="zoom"></span></div></div>
+    <aside id="parts" aria-label="Things and looks"><div id="sides"></div><div id="tree" role="list"></div><div id="nums" role="group" aria-label="Numbers" hidden></div><div id="looks" hidden><div id="lookrows" role="list"></div><div id="newlook"></div><div id="look" role="group" aria-label="Look" hidden></div></div></aside>
+    <p id="none" class="none" hidden>No design</p>
+    <aside id="old" aria-label="Versions" hidden></aside>
+  </div>
+</main>
+<input id="in" type="file" accept=".svg,.png,.jpg,.jpeg,.gif,.webp" multiple hidden>
+<input id="pics" type="file" accept="image/png,image/jpeg,image/gif,image/webp,image/svg+xml" multiple hidden>
+<script type="module" src="designs.ts"></script>
+</body>
+</html>

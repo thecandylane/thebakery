@@ -1,0 +1,10 @@
+{
+  "id": "bakery.creature",
+  "version": "1.0.0",
+  "title": "Creature",
+  "publisher": "bakery",
+  "bakery": ">=1.0.0",
+  "platforms": ["darwin", "linux", "win32"],
+  "windows": [{ "id": "main", "page": "index.html", "icon": "fish", "color": "blue", "w": 340, "h": 240 }],
+  "rights": { "read": ["agents"] }
+}

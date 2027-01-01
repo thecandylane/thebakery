@@ -1,0 +1,36 @@
+/* The rest of the kit (kit.css): what only a screen that asks one thing uses. Such a page brings this sheet itself. */
+.k-btn.main { height: 40px; padding: 0 20px; font-size: 18px; background: var(--lgreen) }   /* the one thing to press on a screen */
+.k-btn.main:focus-visible { box-shadow: var(--k-ring) }
+/* choice: one of a few that each need a line of their own: picture, name, note, how it stands. The chosen one has the yellow edge and a full dot */
+.k-picks { display: grid; gap: 8px }
+.k-pick {
+  display: grid; grid-template-columns: 16px 32px minmax(0, 1fr) auto; align-items: center; gap: 2px 12px; box-sizing: border-box; width: 100%; min-height: 44px; padding: 7px 12px; color: var(--white); background: var(--k-well); border: var(--k-line); border-radius: 0;
+  box-shadow: var(--k-step); text-align: left; font-family: var(--k-ui); font-size: 16px; line-height: 20px; cursor: pointer; transition: background-color var(--k-t1) linear;
+}
+.k-pick::before { content: ''; grid-column: 1; grid-row: 1 / span 2; box-sizing: border-box; width: 14px; height: 14px; background: var(--k-deep); border: 2px solid var(--k-soft) }
+.k-pick > :is(svg, canvas, img) { grid-column: 2; grid-row: 1 / span 2; justify-self: center }
+.k-pick > .k-nm { grid-column: 3; min-width: 0; overflow-wrap: anywhere }
+.k-pick > .k-nm:first-child, .k-pick > .k-nm:first-child ~ .k-nt { grid-column: 2 / span 2 }   /* no picture */
+.k-pick > .k-nt { grid-column: 3; min-width: 0; color: var(--k-soft); font-size: 14px }
+.k-pick > .k-st { grid-column: 4; grid-row: 1 / span 2; color: var(--k-soft); font-size: 14px; white-space: nowrap }
+.k-pick > .k-nm:not(:has(~ .k-nt)) { grid-row: 1 / span 2 }
+.k-pick > .k-st.good { color: var(--lgreen) }
+.k-pick:hover { background: #17477a }
+.k-pick:active { transform: translate(1px, 1px); box-shadow: 1px 1px 0 #000 }
+.k-pick[aria-checked="true"] { background: var(--k-face); box-shadow: 0 0 0 2px var(--yellow), 4px 4px 0 #000 }
+.k-pick[aria-checked="true"]::before { background: var(--yellow); border-color: #000 }
+.k-pick:focus-visible { outline: 0; box-shadow: var(--k-ring); position: relative; z-index: 3 }
+/* the same with a picture that says it all: tiles beside each other, the picture over its name */
+.k-picks.pics { grid-template-columns: repeat(auto-fit, minmax(104px, 1fr)); gap: 12px }
+.k-picks.pics .k-pick { grid-template-columns: 16px minmax(0, 1fr); gap: 0 8px; padding: 0 0 7px; align-content: start; overflow: hidden }
+.k-picks.pics .k-pick::before { grid-column: 1; grid-row: 2; margin: 8px 0 0 10px }
+.k-picks.pics .k-pick > :is(svg, canvas, img) { grid-column: 1 / -1; grid-row: 1; display: block; width: 100%; height: auto; image-rendering: pixelated; border-bottom: var(--k-line) }
+.k-picks.pics .k-pick > .k-nm { grid-column: 2; grid-row: 2; margin: 7px 8px 0 }
+/* tick: one of a list that is taken along or not. A box with a label beside it */
+.k-tick { appearance: none; flex: none; display: inline-grid; place-items: center; box-sizing: border-box; width: 20px; height: 20px; margin: 0; color: var(--k-on-ink); background: var(--k-well); border: var(--k-line); border-radius: 0; box-shadow: var(--k-sunk); cursor: pointer }
+.k-tick:checked { background: var(--k-on) }
+.k-tick:checked::before { content: '✓'; font: 700 15px/16px system-ui, sans-serif }
+.k-tick:hover { filter: brightness(1.15) }
+.k-tick:focus-visible { outline: 0; box-shadow: var(--k-ring) }
+.k-tick:disabled { opacity: .45; pointer-events: none }
+textarea.k-find { display: block; height: auto; min-height: 60px; padding: 6px 8px; resize: vertical }

@@ -1,0 +1,36 @@
+/* The Notepad and a note on the desk. The words stand on the note's own colour (--tint, from note-core.ts), with the sheet of Docs under them. */
+.notes { --d-font: system-ui, -apple-system, 'Segoe UI', sans-serif; --d-size: 15px; --d-line: 1.45; --d-gap: 3px; --d-h1: 22px; --d-h2: 18px; --d-h3: 16px; --d-h4: 15px; --d-h5: 15px; --d-h6: 15px; --d-w: auto; --d-h: 0; --d-m1: 0; --d-m3: 0 }
+.notes .sheet { --s-bg: var(--tint, #fff3a3); --s-ink: #22201a; --s-line: rgba(0, 0, 0, .3); --s-soft: rgba(0, 0, 0, .07); --s-link: #0a4bb8 }
+.notes #scroll { flex: 1; min-height: 0; overflow: auto; background: var(--tint, #fff3a3); outline: 0; scrollbar-color: rgba(0, 0, 0, .35) transparent }
+.notes #scroll .sheet .ql-editor { padding: 12px 16px 40px }
+.notes .sheet .ql-editor.ql-blank::before { content: 'Write'; position: absolute; color: rgba(34, 32, 26, .6); font-style: normal; pointer-events: none }
+.notes .sheet .ql-editor li[data-list] > .ql-ui { cursor: pointer }
+.notes #side { width: 224px }
+.notes #tools { min-height: 42px; padding: 6px 8px; flex-wrap: nowrap }
+.notes #tools .room { flex: 1; min-width: 0 }
+#saved { flex: none; padding: 0 4px; font-size: 13px; white-space: nowrap }
+#saved.bad { padding: 1px 7px; color: #000; background: var(--yellow); font-weight: 600 }
+.doc .dot { flex: none; width: 10px; height: 10px; margin-left: 8px; background: var(--c); border: 1px solid rgba(0, 0, 0, .7) }
+.doc .pinned { flex: none; width: 13px; height: 13px; fill: none; stroke: var(--mute); stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round }
+.doc .nt b { color: var(--warn); font-weight: 600 }
+.doc.cur .nm { font-weight: 600 }
+#undo { flex: none; display: flex; align-items: center; gap: 6px; padding: 6px 2px 2px; font-size: 13px } #undo .x { overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+
+/* a narrow window: the list, then the note */
+#back { display: none }
+@media (max-width: 559px) {
+  .notes:not(.sticky) #back { display: grid }
+  .notes #side { width: auto; min-width: 0; flex: 1; border-right: 0 }
+  .notes.reading #side, .notes:not(.reading):not(.sticky) #main { display: none }
+}
+@media (max-width: 379px) { .notes:not(.sticky) #tools [data-t="link"] { display: none } }
+
+/* a note of its own on the desk */
+.sticky #side { display: none }
+.sticky #main { flex-direction: column-reverse; background: var(--tint) }
+.sticky #tools { position: absolute; inset: auto 0 0; min-height: 0; padding: 4px 5px 6px; border: 0; background: linear-gradient(transparent, var(--tint) 30%); pointer-events: none }
+.sticky #tools > * { pointer-events: auto }
+.sticky #tools .cb-i { opacity: 0 } .sticky:is(:hover, :focus-within) #tools .cb-i, .sticky #tools .cb-i[aria-expanded="true"] { opacity: 1 }
+.sticky #saved { color: rgba(34, 32, 26, .72) }
+.sticky #scroll .sheet .ql-editor { padding: 8px 11px 40px }
+@media (max-width: 239px) { .sticky #tools :is([data-t="h"], [data-t="link"]) { display: none } }

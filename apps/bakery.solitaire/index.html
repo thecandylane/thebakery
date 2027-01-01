@@ -1,0 +1,175 @@
+<style>
+  html { background: #0A1234; color: #D4EEFF; color-scheme: dark }   /* dark, as the desk's own windows; the cards are paper */
+  body { display: flex; flex-direction: column; gap: 8px; padding: 10px }
+  .row { display: flex; flex-wrap: wrap; gap: 6px 8px; align-items: center }
+  .btn { min-height: 34px } .btn.alt { background: #26325C; border-color: #26325C; color: var(--white) } .btn:disabled { opacity: .45 }
+  select { min-height: 34px; border: 1px solid #B8C9E0; background: #050A20; color: var(--white) }
+  p { margin: 0; min-height: 20px; color: var(--white) }
+
+  /* Every card is one button that stays the same from deal to deal; only its place changes. */
+  #table { flex: 1; min-height: 0; position: relative; overflow: hidden; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none }
+  #table button { position: absolute; width: var(--cw); height: var(--ch); padding: 0; margin: 0; border: 1px solid #0A1234; font-size: calc(var(--cw) * .32); line-height: 1.1; cursor: pointer; transition: left .12s, top .12s }
+  #table .place { border: 1px dashed #B8C9E0; background: transparent; color: #B8C9E0; font-size: calc(var(--cw) * .45) }
+  .card { background: #FFFFFF; color: #101010; text-align: left; overflow: hidden } .card.red { color: #AA0000 }
+  .card .rank { position: absolute; left: 3px; top: 1px; white-space: nowrap; font-weight: bold } .card .big { position: absolute; right: 4px; bottom: 2px; font-size: 1.9em; line-height: 1 }
+  .card.down { background: repeating-linear-gradient(45deg, #2A3C86 0 5px, #3F55B0 5px 10px); border: 2px solid #FFFFFF; cursor: default }
+  .card.under { visibility: hidden }
+  #table .picked { box-shadow: inset 0 0 0 4px #0B5A28 } #table .shown { box-shadow: inset 0 0 0 4px #AA5500 }
+  #table .held { transition: none; pointer-events: none }
+  #table button:focus-visible { outline-offset: -4px; box-shadow: inset 0 0 0 4px var(--yellow) }
+</style>
+
+<div class="row"><button class="btn" id="new">New deal</button><button class="btn alt" id="undo">Undo</button><button class="btn alt" id="hint">Hint</button><select id="many" aria-label="Cards at a time"><option value="1">Draw one</option><option value="3">Draw three</option></select><span id="moves"></span></div>
+<div id="table" role="group" aria-label="Table"></div>
+<p id="news" role="status"></p>
+
+<script>
+  // ==== Part 1: the rules. Nothing in this part touches the page, so the check runs it by itself (desk/e2e/app-solitaire.mjs).
+  // A card is a number from 0 to 51: thirteen of each suit, from ace to king. Hearts and diamonds are red.
+  //   stock  closed, the next one last      waste  drawn, the open one last     fan   how many of the waste lie side by side
+  //   found  the four suits, each a count   piles  seven, each { down, up }     draw  one or three at a time
+  // A move gives a new state; one that is not allowed gives null.
+  const suit = (c) => Math.floor(c / 13), rank = (c) => c % 13, red = (c) => suit(c) === 1 || suit(c) === 2;
+  function deal(rnd, draw) {
+    const deck = Array.from({ length: 52 }, (_, i) => i); for (let i = 51; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [deck[i], deck[j]] = [deck[j], deck[i]]; }
+    const piles = Array.from({ length: 7 }, (_, n) => { const p = deck.splice(0, n + 1); return { down: p.slice(0, -1), up: p.slice(-1) }; });
+    return { stock: deck, waste: [], fan: 0, found: [0, 0, 0, 0], piles, draw, moves: 0 };
+  }
+  function drawn(s) {
+    if (!s.stock.length) return s.waste.length ? { ...s, stock: [...s.waste].reverse(), waste: [], fan: 0, moves: s.moves + 1 } : null;
+    const n = Math.min(s.draw, s.stock.length); return { ...s, stock: s.stock.slice(0, -n), waste: [...s.waste, ...s.stock.slice(-n).reverse()], fan: n, moves: s.moves + 1 };
+  }
+  // A place is 'waste', 'f0' to 'f3' or 'p0' to 'p6'. The cards that go along when `card` is taken from where it lies; null when it cannot be taken.
+  function taken(s, card) {
+    if (s.waste.at(-1) === card) return { from: 'waste', run: [card] };
+    if (s.found[suit(card)] === rank(card) + 1) return { from: `f${suit(card)}`, run: [card] };
+    for (let i = 0; i < 7; i++) { const at = s.piles[i].up.indexOf(card); if (at >= 0) return { from: `p${i}`, run: s.piles[i].up.slice(at) }; }
+    return null;
+  }
+  function fits(s, run, to) {
+    if (to[0] === 'f') return run.length === 1 && Number(to[1]) === suit(run[0]) && s.found[suit(run[0])] === rank(run[0]);
+    if (to[0] !== 'p') return false; const p = s.piles[Number(to[1])], on = p.up.at(-1);
+    return on === undefined ? !p.down.length && rank(run[0]) === 12 : red(on) !== red(run[0]) && rank(on) === rank(run[0]) + 1;
+  }
+  function move(s, card, to) {
+    const t = taken(s, card); if (!t || t.from === to || !fits(s, t.run, to)) return null;
+    const n = { ...s, found: [...s.found], piles: s.piles.map((p) => ({ down: [...p.down], up: [...p.up] })), moves: s.moves + 1 };
+    if (t.from === 'waste') { n.waste = s.waste.slice(0, -1); n.fan = Math.max(Math.min(1, n.waste.length), s.fan - 1); } else if (t.from[0] === 'f') n.found[suit(card)]--; else { const p = n.piles[Number(t.from[1])]; p.up.splice(-t.run.length); if (!p.up.length && p.down.length) p.up = [p.down.pop()]; }
+    if (to[0] === 'f') n.found[suit(card)]++; else n.piles[Number(to[1])].up.push(...t.run); return n;
+  }
+  const won = (s) => s.found.every((n) => n === 13);
+  // Everything is open: no closed card in the piles, and none in the stock that could be out of reach. With one card at a time every card of the stock can be reached.
+  const clear = (s) => !won(s) && s.piles.every((p) => !p.down.length) && (s.draw === 1 || !(s.stock.length + s.waste.length));
+  // The next card that goes up when the game finishes by itself. It is always there: the lowest card that is missing lies at an end, or in the stock.
+  function finish(s) {
+    for (let r = 0; r < 13; r++) for (let q = 0; q < 4; q++) if (s.found[q] === r) {
+      const c = q * 13 + r, up = move(s, c, `f${q}`); if (up) return up;
+      if (s.stock.includes(c) || s.waste.includes(c)) return { ...s, stock: s.stock.filter((x) => x !== c), waste: s.waste.filter((x) => x !== c), fan: Math.min(1, s.waste.filter((x) => x !== c).length), found: s.found.map((n, i) => (i === q ? n + 1 : n)), moves: s.moves + 1 };
+    }
+    return null;
+  }
+  // A move that gets you on: up to its suit; a whole pile away from a closed card; a king to an empty place; the waste to a pile; a part of a pile, when the card under it can then go up. { card, to }, or { draw: true }, or null.
+  function useful(s) {
+    const ends = [s.waste.at(-1), ...s.piles.map((p) => p.up.at(-1))].filter((c) => c !== undefined); for (const c of ends) if (fits(s, [c], `f${suit(c)}`)) return { card: c, to: `f${suit(c)}` };
+    const places = s.piles.map((_, i) => `p${i}`), onto = (run, from) => places.find((to) => to !== from && fits(s, run, to));
+    for (const [i, p] of s.piles.entries()) if (p.up.length && p.down.length) { const to = onto(p.up, `p${i}`); if (to) return { card: p.up[0], to }; }
+    const w = s.waste.at(-1); if (w !== undefined) { const to = onto([w], 'waste'); if (to) return { card: w, to }; }
+    for (const [i, p] of s.piles.entries()) for (let k = 1; k < p.up.length; k++) if (fits(s, [p.up[k - 1]], `f${suit(p.up[k - 1])}`)) { const to = onto(p.up.slice(k), `p${i}`); if (to) return { card: p.up[k], to }; }
+    // Nothing on the table: is there something in the stock, once round?
+    let t = s; for (let n = 0; n < 60; n++) { t = drawn(t); if (!t) return null; const c = t.waste.at(-1); if (c !== undefined && (fits(t, [c], `f${suit(c)}`) || places.some((to) => fits(t, [c], to)))) return { draw: true }; }
+    return null;
+  }
+  // What was kept is a whole game: every card is there once.
+  function whole(s) { try { const all = [...s.stock, ...s.waste, ...s.piles.flatMap((p) => [...p.down, ...p.up]), ...s.found.flatMap((n, q) => Array.from({ length: n }, (_, r) => q * 13 + r))]; return all.length === 52 && new Set(all).size === 52 && all.every((c) => Number.isInteger(c) && c >= 0 && c < 52) && s.piles.length === 7 && s.found.length === 4 && [1, 3].includes(s.draw) && s.piles.every((p) => p.up.length || !p.down.length); } catch { return false; } }
+  // ==== end of part 1
+
+  // ==== Part 2: the game that is on, and what is kept
+  const $ = (id) => document.getElementById(id), table = $('table'), SIGNS = ['\u2660\uFE0E', '\u2665\uFE0E', '\u2666\uFE0E', '\u2663\uFE0E'], SUITS = ['spades', 'hearts', 'diamonds', 'clubs'], RANKS = ['A', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K'], NAMES = ['Ace', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'Jack', 'Queen', 'King'];
+  const name = (c) => `${NAMES[rank(c)]} of ${SUITS[suit(c)]}`, me = Math.random().toString(36).slice(2);
+  let s = deal(Math.random, 1), past = [], picked = null, shown = [], news = '', trouble = '', at = 'stock', running = 0, moved = false;   // at: the place or the card the arrow keys are on. moved: something was pressed since the page came
+  const HISTORY = 100;   // so many moves can be taken back, also after a close
+  let writing = Promise.resolve(); function keep() { const game = { by: me, s, past }; writing = writing.then(() => bakery.set('game', game)).then(() => { trouble = ''; }, (e) => { trouble = /^Not granted/.test(e.message) ? 'This game is gone when the window closes. Switch on its data in Mods' : `Not kept: ${e.message}`; }).then(tell); }
+  function to(next, words = '') { if (!next) return false; past = [...past, s].slice(-HISTORY); s = next; picked = null; shown = []; news = words; moved = true; if (won(s)) news = `Done in ${s.moves} moves`; draw(); keep(); if (clear(s)) finishing(); return true; }
+  // When everything is open the rest goes up by itself, one card after the other. Undo takes it back in one.
+  function finishing() {
+    clearTimeout(running); const back = past; const one = () => { running = 0; const n = finish(s); if (!n) return; s = n; past = back; news = won(s) ? `Done in ${s.moves} moves` : 'All is open, the rest goes by itself'; draw(); if (won(s)) keep(); else running = setTimeout(one, 90); };
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) { for (let n; (n = finish(s));) s = n; news = `Done in ${s.moves} moves`; draw(); keep(); } else running = setTimeout(one, 250);
+  }
+  const undo = () => { clearTimeout(running); running = 0; if (!past.length) return; s = past.at(-1); past = past.slice(0, -1); picked = null; shown = []; news = ''; draw(); keep(); };
+
+  // ==== Part 3: the page
+  const button = (cls, key) => { const b = document.createElement('button'); b.className = cls; b.dataset.key = key; table.append(b); return b; };
+  const PLACES = ['stock', 'waste', 'f0', 'f1', 'f2', 'f3', 'p0', 'p1', 'p2', 'p3', 'p4', 'p5', 'p6'], place = Object.fromEntries(PLACES.map((k) => [k, button('place', k)]));
+  const cards = Array.from({ length: 52 }, (_, c) => button('card', c)), of = (key) => place[key] ?? cards[key];
+  let size = { w: 60, h: 84, gap: 6 };
+  // How far the open cards of a pile are apart: enough to read them, and less when a long pile would run out of the table.
+  function draw() {
+    const W = table.clientWidth, H = table.clientHeight, gap = W < 420 ? 4 : 10, w = Math.floor(Math.max(36, Math.min((W - gap * 6) / 7, H / 5.4, 96))), h = Math.floor(w * 1.4), left = Math.max(0, Math.floor((W - w * 7 - gap * 6) / 2)), x = (n) => left + n * (w + gap), top = h + 14;
+    size = { w, h, gap }; table.style.setProperty('--cw', `${w}px`); table.style.setProperty('--ch', `${h}px`); let z = 1; const run = picked === null ? [] : taken(s, picked)?.run ?? [];
+    const put = (b, px, py) => { b.style.left = `${Math.round(px)}px`; b.style.top = `${Math.round(py)}px`; b.style.transform = ''; };
+    PLACES.forEach((k) => { const n = Number(k[1]); put(place[k], k === 'stock' ? x(0) : k === 'waste' ? x(1) : k[0] === 'f' ? x(3 + n) : x(n), k[0] === 'p' ? top : 0); place[k].classList.toggle('shown', shown.includes(k)); });
+    const card = (c, px, py, up, under, where) => {
+      const b = cards[c]; put(b, px, py); b.style.zIndex = z++; const cls = ['card', up ? '' : 'down', up && red(c) ? 'red' : '', under ? 'under' : '', run.includes(c) ? 'picked' : '', shown.includes(c) ? 'shown' : ''].filter(Boolean).join(' '); if (b.className !== cls) b.className = cls;
+      if (up !== (b.childElementCount > 0)) { if (up) { const a = document.createElement('span'), g = document.createElement('span'); a.className = 'rank'; a.textContent = RANKS[rank(c)] + SIGNS[suit(c)]; g.className = 'big'; g.textContent = SIGNS[suit(c)]; b.append(a, g); } else b.replaceChildren(); }
+      if (up && !under) { b.removeAttribute('aria-hidden'); b.ariaLabel = `${name(c)}, ${where}`; } else { b.setAttribute('aria-hidden', 'true'); b.ariaLabel = null; }
+    };
+    s.stock.forEach((c, i) => card(c, x(0), 0, false, i < s.stock.length - 1, '')); const open = s.waste.length - s.fan, step = Math.min(w * .42, (x(3) - x(1) - w - 4) / 2);
+    s.waste.forEach((c, i) => card(c, x(1) + Math.max(0, i - open) * step, 0, true, i < open - 1, 'drawn')); s.found.forEach((n, q) => { for (let r = 0; r < n; r++) card(q * 13 + r, x(3 + q), 0, true, r < n - 2, 'in its suit'); });
+    s.piles.forEach((p, i) => {
+      const room = H - top - h - 2, shut = Math.min(h * .14, 14), wish = Math.min(h * .34, 34), ups = Math.max(1, p.up.length - 1), apart = Math.min(wish, Math.max(8, (room - p.down.length * shut) / ups)), closed = p.down.length ? `, ${p.down.length} closed under it` : '';
+      p.down.forEach((c, k) => card(c, x(i), top + k * shut, false, false, '')); p.up.forEach((c, k) => card(c, x(i), top + p.down.length * shut + k * apart, true, false, `pile ${i + 1}${k ? '' : closed}`));
+    });
+    place.stock.textContent = s.stock.length ? '' : s.waste.length ? '\u21BB' : ''; place.stock.ariaLabel = s.stock.length ? `Stock, ${s.stock.length} cards. Draw` : s.waste.length ? 'Stock is empty. Turn the drawn cards over' : 'Stock, empty'; place.waste.ariaLabel = 'Drawn cards, empty'; for (let q = 0; q < 4; q++) { place[`f${q}`].textContent = SIGNS[q]; place[`f${q}`].ariaLabel = `Place for ${SUITS[q]}`; } for (let i = 0; i < 7; i++) place[`p${i}`].ariaLabel = `Pile ${i + 1}, empty`;
+    // The closed stock is pressed through its place, which lies over the card. A place that was filled hands the mark of the arrow keys to its card.
+    place.stock.style.zIndex = 60; const keys = grid(), has = keys.flat(); if (!has.includes(at)) at = at === 'waste' ? keys[0][1] : at[0] === 'f' ? keys[0][2 + Number(at[1])] : at[0] === 'p' ? keys[1 + Number(at[1])].at(-1) : 'stock'; const inTable = table.contains(document.activeElement);
+    for (const b of table.children) { const k = b.classList.contains('card') ? Number(b.dataset.key) : b.dataset.key, reach = has.includes(k); b.tabIndex = k === at ? 0 : -1; if (b.classList.contains('place')) { if (reach) b.removeAttribute('aria-hidden'); else b.setAttribute('aria-hidden', 'true'); } }
+    if (inTable && document.activeElement !== of(at)) of(at).focus({ preventScroll: true });
+    $('undo').disabled = !past.length; $('hint').disabled = won(s); $('many').value = s.draw; $('moves').textContent = s.moves ? `Moves ${s.moves}` : ''; tell();
+  }
+  function tell() { const text = [news || (s.moves ? '' : 'Drag a card, or press it and then its place'), trouble].filter(Boolean).join('. '); if ($('news').textContent !== text) $('news').textContent = text; }
+  // What the arrow keys go over: the top row, and under it each pile with its open cards. An empty place stands for itself.
+  const grid = () => [['stock', s.waste.at(-1) ?? 'waste', ...[0, 1, 2, 3].map((q) => (s.found[q] ? q * 13 + s.found[q] - 1 : `f${q}`))], ...s.piles.map((p, i) => (p.up.length ? p.up : [`p${i}`]))];
+  const placeOf = (key) => (typeof key === 'string' ? key : taken(s, key)?.from);
+
+  // ---- a press: the stock draws; a card is picked up, and goes to the place that is pressed next. Pressed again, it goes up to its suit when it can.
+  function press(key) {
+    moved = true; if (running) return; if (key === 'stock') { to(drawn(s)); return; }
+    const where = placeOf(key); if (picked !== null) {
+      const card = picked; if (key === card) { if (!to(move(s, card, `f${suit(card)}`))) { picked = null; draw(); } return; }
+      if (where && to(move(s, card, where[0] === 'f' ? `f${suit(card)}` : where))) return;
+    }
+    shown = []; news = ''; picked = typeof key === 'number' && taken(s, key) ? key : null; draw();
+  }
+  const keyOf = (e) => { const b = e.target.closest('#table button'); return !b ? null : b.classList.contains('card') ? Number(b.dataset.key) : b.dataset.key; };
+  let drag = null, dragged = false;
+  table.onclick = (e) => { if (dragged) { dragged = false; return; } const key = keyOf(e); if (key === null) { picked = null; draw(); return; } if (typeof key === 'number' && !taken(s, key)) return; at = key; press(key); };
+  // ---- a drag: the card and those on it go along with the hand; let go, they go to the nearest place that takes them, or back
+  table.onpointerdown = (e) => { dragged = false; const key = keyOf(e); if (!e.isPrimary || e.button || running || typeof key !== 'number') return; const t = taken(s, key); if (t) drag = { key, run: t.run, x: e.clientX, y: e.clientY, on: false }; };
+  addEventListener('pointermove', (e) => { if (!drag || !e.isPrimary) return; const dx = e.clientX - drag.x, dy = e.clientY - drag.y; if (!drag.on && Math.hypot(dx, dy) < 6) return; if (!drag.on) { drag.on = true; picked = null; shown = []; table.setPointerCapture(e.pointerId); drag.run.forEach((c, i) => { cards[c].classList.add('held'); cards[c].style.zIndex = 100 + i; }); } for (const c of drag.run) cards[c].style.transform = `translate(${dx}px, ${dy}px)`; });
+  addEventListener('pointerup', (e) => {
+    if (!drag || !e.isPrimary) return; const { key, run, on, x, y } = drag; drag = null; if (!on) return; dragged = true; setTimeout(() => { dragged = false; }, 0); const b = cards[key], cx = parseFloat(b.style.left) + e.clientX - x, cy = parseFloat(b.style.top) + e.clientY - y; let best = null, near = Infinity;
+    for (const k of PLACES.slice(2)) if (fits(s, run, k)) { const end = k[0] === 'p' ? s.piles[Number(k[1])].up.at(-1) : undefined, r = of(end ?? k), dx = Math.abs(parseFloat(r.style.left) - cx), dy = parseFloat(r.style.top) - cy; if (dx < size.w * .9 && Math.abs(dy) < size.h * 1.3 && dx + Math.abs(dy) / 3 < near) { near = dx + Math.abs(dy) / 3; best = k; } }
+    at = key; if (!best || !to(move(s, key, best))) draw();
+  });
+  addEventListener('pointercancel', () => { if (drag) { drag = null; draw(); } });
+  // ---- the keys
+  addEventListener('keydown', (e) => {
+    const k = e.key.toLowerCase(); if ((e.metaKey || e.ctrlKey) && k === 'z') { e.preventDefault(); undo(); return; } if (e.metaKey || e.ctrlKey || e.altKey || e.target.tagName === 'SELECT') return;
+    if (k === 'd') press('stock'); else if (k === 'u') undo(); else if (k === 'h') hint(); else if (k === 'escape') { picked = null; shown = []; draw(); }
+    else if (k.startsWith('arrow') && table.contains(e.target)) {
+      e.preventDefault(); const g = grid(); let row = g.findIndex((l) => l.includes(at)), n = g[row].indexOf(at); const top = row === 0, COLUMN = [0, 1, 3, 4, 5, 6];   // over which pile the places of the top row lie
+      if (k === 'arrowleft' || k === 'arrowright') { const d = k === 'arrowleft' ? -1 : 1; if (top) n = Math.max(0, Math.min(5, n + d)); else { row = Math.max(1, Math.min(7, row + d)); n = Math.min(n, g[row].length - 1); } }
+      else if (k === 'arrowdown') { if (top) { row = COLUMN[n] + 1; n = 0; } else n = Math.min(n + 1, g[row].length - 1); } else if (!top) { if (n) n--; else { n = [0, 1, 1, 2, 3, 4, 5][row - 1]; row = 0; } }
+      at = g[row][n]; draw();
+    }
+  });
+  function hint() { if (running || won(s)) return; picked = null; const h = useful(s); shown = !h ? [] : h.draw ? ['stock'] : [h.card, h.to[0] === 'p' ? s.piles[Number(h.to[1])].up.at(-1) ?? h.to : s.found[suit(h.card)] ? h.card - 1 : h.to]; news = !h ? 'No useful move found. Undo, or make a new deal' : h.draw ? 'Draw a card' : `${name(h.card)} to ${h.to[0] === 'f' ? 'its suit' : `pile ${Number(h.to[1]) + 1}`}`; draw(); }
+
+  // ==== Part 4: the start
+  $('new').onclick = () => { clearTimeout(running); running = 0; to(deal(Math.random, s.draw)); }; $('undo').onclick = undo; $('hint').onclick = hint;
+  $('many').onchange = () => { s = { ...s, draw: Number($('many').value) }; moved = true; draw(); keep(); if (clear(s)) finishing(); };
+  new ResizeObserver(() => { if (!drag) draw(); }).observe(table);
+  const take = (v) => { if (!v || !whole(v.s)) return; clearTimeout(running); running = 0; s = v.s; past = Array.isArray(v.past) ? v.past.filter(whole) : []; picked = null; shown = []; news = won(s) ? `Done in ${s.moves} moves` : ''; draw(); if (clear(s)) finishing(); };
+  bakery.onChange((key, v) => { if (key === 'game' && v?.by !== me && !drag) take(v); });   // the same game on the phone and on the desk
+  draw(); bakery.get('game').then((v) => { if (!moved) take(v); }).catch((e) => { if (/^Not granted/.test(e.message)) trouble = 'This game is gone when the window closes. Switch on its data in Mods'; tell(); });
+</script>

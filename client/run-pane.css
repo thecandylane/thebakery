@@ -1,0 +1,83 @@
+/* the pane of a workflow run (run-pane.ts). Its letters, cards and buttons are the agent pane's and the kit's; here is only how a run lies */
+.flow { container-type: inline-size }
+.fl-body { flex: 1; min-height: 40px; overflow: auto; padding: 12px; display: flex; gap: 20px; align-items: flex-start }
+.fl-g { position: relative; flex: 0 0 300px; display: flex; flex-direction: column; gap: 16px; padding-right: 22px }
+.fl-n { position: relative; display: flex; align-items: center; gap: 10px; width: 100%; height: 44px; padding: 0 10px; color: var(--ink); background: rgba(0, 0, 0, .28); border: .5px solid var(--k-hair); font: var(--p); text-align: left; cursor: pointer;
+  transition: border-color var(--k-t1) linear, background-color var(--k-t1) linear }
+.fl-n:hover { background: rgba(85, 255, 255, .1) }
+.fl-n.on { border-color: var(--k-cyan) }
+.fl-n:focus-visible { outline: 0; box-shadow: var(--k-ring) }
+.fl-n .glyph { flex: none; display: inline-flex }
+.fl-n.idle .glyph { opacity: .55 }
+.fl-n .mark { flex: none }
+.fl-n + .fl-n::before { content: ''; position: absolute; left: 20px; top: -16.5px; height: 16px; border-left: .5px solid var(--ac) }
+.fl-t { flex: 1; min-width: 0; display: flex; gap: 8px; align-items: baseline; overflow: hidden; white-space: nowrap }
+.fl-t b { font-weight: 600; color: var(--ink2) }
+.fl-t span { color: var(--mute); overflow: hidden; text-overflow: ellipsis }
+.fl-x { flex: none; color: var(--mute); font: var(--m) }
+/* sent back: from the step that sent it up to the builder. --back-to and --back-from are the row numbers. */
+.fl-g.back::after { content: ''; position: absolute; right: 8px; top: calc(var(--back-to) * 60px + 22px); width: 14px; height: calc((var(--back-from) - var(--back-to)) * 60px); border: .5px solid var(--bd); border-left: 0; opacity: .7 }
+.fl-g.back::before { content: ''; position: absolute; right: 21px; top: calc(var(--back-to) * 60px + 18px); z-index: 1; border: 4.5px solid transparent; border-right: 6px solid var(--bd); border-left: 0 }
+.fl-g.now::after { opacity: 1 }
+.fl-d { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 10px }
+.fl-h { display: flex; align-items: center; gap: 8px; min-height: 24px }
+.fl-h .grow, .fl-foot .grow, .acard .row .grow { flex: 1 }
+.fl-h b, .fl-rh b { font-weight: 600; color: var(--ink2) }
+.fl-r { padding-left: 10px; border-left: .5px solid var(--ac) }
+.fl-rh { display: flex; flex-wrap: wrap; gap: 2px 12px; color: var(--mute) }
+.fl-w { margin-top: 2px; white-space: pre-wrap; overflow-wrap: anywhere }
+.flow .mut { color: var(--mute) }
+.flow .adock { padding-top: 6px; max-height: 60%; overflow: auto }
+.flow .adock:not(:has(> :not([hidden]))) { display: none }
+.flow .acard .good { color: var(--lgreen) } .flow .acard .bad { color: var(--lred) }
+.fl-why { white-space: pre-wrap; overflow-wrap: anywhere }
+.fl-fs { max-height: 132px; overflow: auto; font: var(--m) }
+.fl-f { display: flex; gap: 10px }
+.fl-f .nm { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+.fl-say .ta { display: block; width: 100%; min-height: 48px; max-height: 160px; field-sizing: content; resize: none; padding: 4px 8px; color: inherit; background: rgba(0, 0, 0, .35); border: .5px solid var(--k-hair); font: var(--p) }
+.fl-say .ta:focus { outline: 0; box-shadow: none; border-color: var(--k-cyan) }
+.flow[data-busy] .acard .k-btn { opacity: .45; pointer-events: none }
+.fl-foot { flex: none; display: flex; align-items: center; gap: 12px; min-height: 38px; padding: 5px 10px; border-top: .5px solid var(--k-hair); color: var(--mute) }
+.fl-foot .bad { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+.fl-list { flex: 1; min-width: 0; display: flex; flex-direction: column }
+.fl-row { display: flex; align-items: center; gap: 4px }
+.fl-run { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; min-height: 30px; padding: 0 6px; color: var(--ink); background: none; border: 0; font: var(--p); text-align: left; cursor: pointer }
+.fl-run:hover { background: rgba(85, 255, 255, .1) }
+.fl-run:focus-visible { outline: 0; box-shadow: var(--k-ring) }
+.fl-run .nm { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+.fl-none { color: var(--mute); padding: 4px 6px }
+.fl-l { flex: none; color: #8FA6C8; font: var(--p) }
+@container (max-width: 560px) {
+  .fl-body { flex-direction: column; align-items: stretch; gap: 14px; padding: 10px }
+  .fl-g { flex: none; gap: 10px }
+  .fl-n { height: 36px } .fl-n + .fl-n::before { top: -10.5px; height: 10px }
+  .fl-g.back::after { top: calc(var(--back-to) * 46px + 18px); height: calc((var(--back-from) - var(--back-to)) * 46px) } .fl-g.back::before { top: calc(var(--back-to) * 46px + 14px) }
+  .flow .acard .row, .flow .comp.live .crow { flex-wrap: wrap }
+}
+/* what starts a run by itself, over the runs */
+.fl-hd { display: flex; align-items: center; min-height: 30px; padding: 0 6px; color: var(--ink2); font: 600 15px/20px var(--k-ui) }
+.fl-hd .grow { flex: 1 } .fl-hd + * ~ .fl-hd { margin-top: 12px }
+.fl-run .glyph { flex: none; display: inline-flex } .fl-run .nm.r { text-align: right }
+.fl-tr { padding: 2px 0 6px 6px }
+.fl-tr.off .fl-run { opacity: .55 }
+.fl-last { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; padding: 2px 6px 0 50px }
+.fl-kind { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; font: 600 15px/20px var(--k-ui) }
+.fl-kind[hidden] { display: none }
+.fl-time { width: 64px; color-scheme: dark }
+.flow .comp.live [hidden] { display: none }
+.fl-end { flex: none; display: flex; gap: 8px; margin-left: auto }
+.fl-ed { display: flex; flex-direction: column; gap: 10px; min-width: 0; width: 100% }
+.fl-eds { display: flex; flex-direction: column; gap: 8px }
+.fl-er { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-height: 32px }
+.fl-k { flex: none; width: 22px; display: inline-flex; justify-content: center }
+.fl-fix { color: var(--ink2); font: var(--p) }
+.fl-nm { width: 88px } .fl-cmd { flex: 1; min-width: 120px }
+.fl-mv { display: inline-flex; align-items: center; gap: 4px; margin-left: auto }
+.fl-mv .k-x { margin-left: 4px }
+.fl-up svg { transform: rotate(90deg) } .fl-dn svg { transform: rotate(-90deg) }
+.fl-ed .grow { flex: 1 } .fl-ed .fl-hd .k-btn { margin-left: 4px }
+.fl-ed .fl-end { margin: 0; flex-wrap: wrap }
+.fl-ed .fl-hd { flex-wrap: wrap; row-gap: 4px }
+/* a pane as thin as a split on a phone: the names keep their room */
+@container (max-width: 220px) { .fl-body { padding: 6px } .fl-g { padding-right: 16px } .fl-n { gap: 5px; padding: 0 5px } .fl-x { display: none } .fl-g.back::after { right: 2px } .fl-g.back::before { right: 15px } }
+html[data-text="plain"]:not(.ph) :is(.fl-hd, .fl-kind) { font-size: 14px }   /* plain letters (Settings.text) */

@@ -1,0 +1,198 @@
+<style>
+  html { color-scheme: dark; background: #0A1234; color: #D4EEFF; font-variant-numeric: tabular-nums }
+  body { overflow: auto; padding: 8px 12px 14px }
+  p { margin: 4px 0 } h2 { margin: 0; font-size: inherit; color: var(--white) } .sub { color: #B8C9E0 } .warn { color: #FF8A8A } [hidden] { display: none !important }
+  .line { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center } .grow { flex: 1; min-width: 0; overflow-wrap: anywhere } .btn:disabled { opacity: .5; cursor: default } nav .btn { background: none; box-shadow: none; border: 1px solid rgba(184, 201, 224, .6) } nav .btn[aria-pressed="true"] { background: var(--blue); color: var(--white) }
+  input { flex: 1; min-width: 150px; height: 30px; padding: 4px 8px; color: var(--white); background: #050A20; border: 1px solid #B8C9E0; border-radius: 0; font: inherit }
+  nav { margin: 8px 0 }
+  section { margin-top: 10px; padding: 8px 10px; border: 1px solid rgba(184, 201, 224, .4); overflow-wrap: anywhere } section.known { border-left: 4px solid #FF8A8A }
+  ul { margin: 4px 0; padding-left: 20px } .pick { user-select: all } details { margin-top: 4px } summary { cursor: pointer; padding: 4px 0 }
+  .hit { display: block; width: 100%; padding: 8px 6px; text-align: left; overflow-wrap: anywhere; color: #D4EEFF; background: none; border: 0; border-top: 1px solid rgba(184, 201, 224, .25); font: inherit; cursor: pointer } .hit:hover { background: rgba(184, 201, 224, .12) } .hit b { font-weight: normal; color: var(--white) }
+  .clip { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden }
+  .new { color: var(--yellow) } .product { margin-top: 14px }
+</style>
+<main id="app" hidden>
+  <div class="line"><input id="what" aria-label="Number or words" placeholder="CVE-2021-44228, or words" maxlength="200" spellcheck="false" autocapitalize="off" autocomplete="off"><button id="go" class="btn">Look up</button></div>
+  <nav class="line" aria-label="Pages"><button id="toFound" class="btn" aria-pressed="true">Found</button><button id="toWatch" class="btn" aria-pressed="false">Watch list</button></nav>
+  <p id="says" class="warn" role="alert"></p>
+  <div id="found"><p class="sub">Type a number, or words such as a product’s name.</p><p class="sub">A number goes to the CVE Program, NVD, FIRST and OSV. Words go to NVD only. CISA’s list is read whole, so CISA learns nothing.</p></div>
+  <div id="watch" hidden></div>
+  <p class="sub">This product uses the NVD API but is not endorsed or certified by the NVD.</p>
+</main>
+<div id="tile" hidden></div>
+
+<script id="logic">
+  // Everything that only works things out: no page, no net and no storage in here, so it can be tried by itself. What comes from outside is only ever read as text or number.
+  const isObj = (x) => !!x && typeof x === 'object' && !Array.isArray(x), list = (x) => Array.isArray(x) ? x.filter(isObj) : [], text = (x, n = 4000) => typeof x === 'string' ? x.slice(0, n) : '';
+  const day = (iso) => /^\d{4}-\d\d-\d\d/.exec(text(iso))?.[0] ?? '';
+  const unread = () => new Error('It gave an answer that cannot be read');
+  const numberOf = (typed) => { const m = /(?:^|[^a-z\d])(?:cve[-\s_]*)?(\d{4})-(\d{4,19})(?!\d)/i.exec(typed); return m && (/cve/i.test(typed) || /^\s*\d{4}-\d+\s*$/.test(typed)) ? `CVE-${m[1]}-${m[2]}` : ''; };
+  const english = (l) => { const all = list(l); return text((all.find((d) => /^en/i.test(text(d.lang))) ?? all[0])?.value); };
+  const score = (d, by) => isObj(d) && typeof d.baseScore === 'number' ? { score: d.baseScore, grade: text(d.baseSeverity, 20).toLowerCase(), version: text(d.version, 5) || /^CVSS:([\d.]+)/.exec(text(d.vectorString))?.[1] || '2.0', vector: text(d.vectorString, 300), by } : null;
+
+  // ---- The CVE record itself: https://cveproject.github.io/cve-schema/
+  function versionWords(v) {
+    const from = text(v.version, 100), before = text(v.lessThan, 100), to = text(v.lessThanOrEqual, 100), open = !from || /^(0|unspecified|\*|n\/a)$/i.test(from);
+    let s = before === '*' || to === '*' ? open ? 'every version' : `from ${from} on` : before ? `${open ? '' : `from ${from} `}before ${before}` : to ? `${open ? '' : `from ${from} `}up to ${to}` : /^(n\/a|unspecified)?$/i.test(from) ? 'versions not stated' : from === '*' ? 'every version' : from;
+    const turns = list(v.changes).map((c) => `${c.status === 'affected' ? 'affected' : c.status === 'unaffected' ? 'not affected' : 'unknown'} from ${text(c.at, 100)}`); return turns.length ? `${s} (${turns.join(', ')})` : s;
+  }
+  function record(j) {
+    const c = j?.containers?.cna, m = j?.cveMetadata; if (!isObj(c) || !isObj(m)) throw unread();
+    const others = list(j.containers.adp), affected = [...list(c.affected), ...others.flatMap((a) => list(a.affected))].map((a) => {
+      const vs = list(a.versions), of = (status) => vs.filter((v) => v.status === status).map(versionWords), bad = of('affected'), good = of('unaffected'), unknown = of('unknown');
+      return { name: [text(a.vendor, 200), text(a.product, 200) || text(a.packageName, 200)].filter((x) => x && x !== 'n/a').join(' ') || 'Product not named', bad: a.defaultStatus === 'affected' ? [good.length ? 'every version not named below' : 'every version', ...bad] : bad, good, unknown };
+    });
+    return { rejected: m.state === 'REJECTED', why: english(c.rejectedReasons), title: text(c.title, 400), says: english(c.descriptions), by: text(m.assignerShortName, 100), published: day(m.datePublished), updated: day(m.dateUpdated), affected,
+      scores: [[c, text(m.assignerShortName, 100)], ...others.map((a) => [a, text(a.title, 100) || text(a.providerMetadata?.shortName, 100)])].flatMap(([a, by]) => list(a.metrics).flatMap((x) => ['cvssV4_0', 'cvssV3_1', 'cvssV3_0', 'cvssV2_0'].map((k) => score(x[k], by)).filter(Boolean))),
+      links: [...new Set([c, ...others].flatMap((a) => list(a.references)).map((r) => text(r.url, 1000)).filter((u) => /^(https?|ftp):\/\//i.test(u)))] };
+  }
+
+  // ---- NVD: https://nvd.nist.gov/developers/vulnerabilities
+  const cpe = (s) => { const p = text(s, 500).split(/(?<!\\):/).map((x) => x.replace(/\\(.)/g, '$1')); return { name: `${p[3] ?? ''} ${p[4] ?? ''}`.replaceAll('_', ' ').trim(), version: p[5] ?? '*', update: p[6] ?? '*' }; };
+  function cpeWords(m) {
+    const c = cpe(m.criteria), a = text(m.versionStartIncluding, 100), b = text(m.versionStartExcluding, 100), y = text(m.versionEndIncluding, 100), z = text(m.versionEndExcluding, 100);
+    const said = [a ? `from ${a}` : b ? `after ${b}` : '', z ? `before ${z}` : y ? `up to ${y}` : ''].filter(Boolean).join(' '); return `${c.name}: ${said || (c.version === '*' ? 'every version' : c.version === '-' ? 'no version' : c.version + (/^[*-]$/.test(c.update) ? '' : ` ${c.update}`))}`;
+  }
+  function nvdOne(v) {
+    const c = v?.cve; if (!isObj(c) || !/^CVE-\d{4}-\d{4,19}$/.test(c.id)) return null;
+    const nodes = list(c.configurations).flatMap((x) => list(x.nodes)), scores = ['cvssMetricV40', 'cvssMetricV31', 'cvssMetricV30', 'cvssMetricV2'].flatMap((k) => list(c.metrics?.[k]).map((m) => score({ baseSeverity: m.baseSeverity, ...m.cvssData }, m.source === 'nvd@nist.gov' ? 'NVD' : text(m.source, 100)))).filter(Boolean);
+    return { id: c.id, says: english(c.descriptions), published: day(c.published), changed: day(c.lastModified), state: text(c.vulnStatus, 60), known: !!text(c.cisaExploitAdd), scores, affected: [...new Set(nodes.flatMap((n) => list(n.cpeMatch)).filter((m) => m.vulnerable === true).map(cpeWords))], kinds: [...new Set(list(c.weaknesses).flatMap((w) => list(w.description)).map((d) => text(d.value, 40)).filter((x) => /^CWE-\d+$/.test(x)))] };
+  }
+  function nvd(j) { if (!isObj(j) || !Array.isArray(j.vulnerabilities) || !Number.isInteger(j.totalResults)) throw unread(); return { total: j.totalResults, list: j.vulnerabilities.map(nvdOne).filter(Boolean) }; }
+  const best = (scores) => scores.find((s) => s.by === 'NVD') ?? scores[0];
+  // Words that every description must have. NVD takes them with blanks between, and no quotes are needed.
+  const NVD = 'https://services.nvd.nist.gov/rest/json/cves/2.0', keywords = (words) => `keywordSearch=${encodeURIComponent(words.trim().replace(/\s+/g, ' '))}`;
+
+  // ---- CISA's list of what is used in attacks, made small enough to keep. FIRST's EPSS. OSV.
+  function kevOf(j) { const all = list(j?.vulnerabilities).filter((v) => /^CVE-/.test(v.cveID)); if (!all.length || !day(j.dateReleased)) throw unread(); return { date: day(j.dateReleased), all: Object.fromEntries(all.map((v) => [v.cveID, [day(v.dateAdded), day(v.dueDate), v.knownRansomwareCampaignUse === 'Known' ? 1 : 0]])) }; }
+  const percent = (x) => { const n = Number(x) * 100; return n > 0 && n < .1 ? 'less than 0.1%' : n >= 99.95 ? 'more than 99.9%' : `${n.toFixed(1)}%`; };
+  function epssOf(j, id) { if (!isObj(j) || !Array.isArray(j.data)) throw unread(); const d = list(j.data).find((x) => x.cve === id); if (!d) return null; if (!(Number(d.epss) >= 0 && Number(d.epss) <= 1)) throw unread(); return { chance: percent(d.epss), over: percent(d.percentile), date: day(d.date) }; }
+  function osvOf(j) {
+    if (!isObj(j) || typeof j.id !== 'string') throw unread();
+    return { others: [...new Set([j.id, ...(Array.isArray(j.aliases) ? j.aliases : [])].map((x) => text(x, 100)).filter(Boolean))], packages: list(j.affected).filter((a) => text(a.package?.name)).map((a) => ({ name: `${text(a.package.name, 200)} (${text(a.package.ecosystem, 60)})`, ranges: list(a.ranges).filter((r) => r.type !== 'GIT').flatMap((r) => { const out = []; for (const e of list(r.events)) { if (e.introduced !== undefined) out.push({ from: text(e.introduced, 100) }); else if (out.length) { if (e.fixed !== undefined) out.at(-1).fixed = text(e.fixed, 100); if (e.last_affected !== undefined) out.at(-1).last = text(e.last_affected, 100); } } return out; }).map((r) => `${r.from === '0' ? '' : `from ${r.from} `}${r.fixed ? `before ${r.fixed}, fixed in ${r.fixed}` : r.last ? `up to ${r.last}` : `${r.from === '0' ? 'every version' : 'on'}, no fixed version named`}`) })) };
+  }
+</script>
+<script>
+  // Two pages in one: the window, and the tile on the desk. `bakery.window` says which one this is.
+  const at = (id) => document.getElementById(id); let TILE = false;   // known only after the first answer of the desk
+  const make = (tag, cls, ...inside) => { const n = document.createElement(tag); if (cls) n.className = cls; n.append(...inside.filter((x) => x !== '' && x != null)); return n; };
+  const two = (n) => String(n).padStart(2, '0'), number = (n) => n.toLocaleString('en-US'), clock = (ms = Date.now()) => { const d = new Date(ms); return `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())} ${two(d.getHours())}:${two(d.getMinutes())}`; }, wait = (ms) => new Promise((r) => setTimeout(r, ms));
+  const HOUR = 3_600_000, EVERY = 2 * HOUR, DAYS = 30, PAGE = 20, MOST = 10;
+
+  function plain(error) {
+    const m = error.message, host = /^Not granted: net (\S+)/.exec(m)?.[1];
+    if (/^Not granted/.test(m)) return `It may not ask ${host ?? 'there'}. Switch that on in Mods, under CVE lookup.`;
+    if (/no network$/.test(m)) return 'Not found. Perhaps this computer is offline.'; return `${m}.`;
+  }
+  async function ask(url) {
+    const r = await bakery.fetch(url, { headers: { accept: 'application/json' } });
+    if (!r.ok) throw Object.assign(new Error(r.status === 429 || (r.status === 403 && url.startsWith(NVD)) ? 'Too many questions for now. Try again in a minute' : `It answers with ${r.status}`), { status: r.status });
+    try { return JSON.parse(r.body); } catch { throw unread(); }
+  }
+  // NVD lets anyone ask 5 times in 30 seconds. One after the other, and a sixth waits for its turn: `slow` is told for how long.
+  const asked = []; let line = Promise.resolve();
+  function askNvd(query, slow = () => {}) {
+    const turn = line.then(async () => { while (asked.length && Date.now() - asked[0] > 31_000) asked.shift(); if (asked.length >= 5) { const ms = 31_000 - (Date.now() - asked[0]); slow(`NVD lets us ask 5 times in 30 seconds. Next in ${Math.ceil(ms / 1000)} s`); await wait(ms); asked.shift(); slow('Asking'); } asked.push(Date.now()); return ask(`${NVD}?${query}`); });
+    line = turn.catch(() => {}); return turn.then(nvd);
+  }
+
+  // ---- By number: five services at once, each in its own box with its name and time
+  let run = 0, kev = null, keeps = true;   // kev: CISA's list with the time it was read
+  async function readKev() {
+    if (!kev) kev = await bakery.get('kev').catch(() => null) || null;
+    if (!isObj(kev?.all) || Date.now() - kev.at > 6 * HOUR || kev.at > Date.now()) { kev = null; const k = kevOf(await ask('https://raw.githubusercontent.com/cisagov/kev-data/develop/known_exploited_vulnerabilities.json')); kev = { at: Date.now(), ...k }; bakery.set('kev', kev).catch(() => {}); }
+    return kev;
+  }
+  function box(title, source, work, mine) {
+    const state = make('p', 'sub', 'Asking'), body = make('div'), foot = make('p', 'sub'), n = make('section', '', make('h2', '', title), state, body, foot); n.setAttribute('aria-label', title); n.dataset.box = title;
+    (async () => { try { const time = await work(body, (s) => { state.textContent = s; }, n); if (mine !== run) return; state.remove(); foot.textContent = `${source}, ${clock(time || Date.now())}`; } catch (e) { if (mine !== run) return; body.replaceChildren(); state.className = 'warn'; state.textContent = `No answer from ${source}: ${plain(e)}`; foot.textContent = 'This does not mean “not affected”.'; } })();
+    return n;
+  }
+  const some = (l, n, what = (x) => make('li', '', x)) => [make('ul', '', ...l.slice(0, n).map(what)), l.length > n ? make('details', '', make('summary', '', `${number(l.length - n)} more`), make('ul', '', ...l.slice(n, 400).map(what))) : ''];
+  const scoreLines = (scores) => scores.map((s) => make('p', '', make('b', '', `${s.score.toFixed(1)} ${s.grade}`), `  CVSS ${s.version}, given by ${s.by || 'someone not named'}`, make('br'), make('span', 'sub pick', s.vector)));
+  function show(id) {
+    const mine = ++run, last = view.words; at('what').value = id; page('found');
+    at('found').replaceChildren(make('div', 'line', make('b', 'grow pick', id), last ? button('Back to the results', () => draw(last)) : ''),
+      box('What it is', 'CVE Program', async (b) => {
+        let r; try { r = record(await ask(`https://cveawg.mitre.org/api/cve/${id}`)); } catch (e) { if (e.status !== 404) throw e; b.append(make('p', '', 'No public record under this number. It may be reserved, or the number is wrong.')); return; }
+        if (r.rejected) b.append(make('p', 'warn', 'Rejected: this number is not to be used.'), make('p', '', r.why));
+        b.append(...[r.title && make('p', '', make('b', '', r.title)), r.says && make('p', '', r.says), make('p', 'sub', [r.by && `Written by ${r.by}`, r.published && `published ${r.published}`, r.updated && `changed ${r.updated}`].filter(Boolean).join(', '))].filter(Boolean), ...scoreLines(r.scores));
+        if (r.affected.length) b.append(make('h2', '', 'Affected'), ...some(r.affected, 6, (a) => make('li', '', `${a.name}: ${a.bad.join('; ') || 'no affected version named'}`, a.good.length ? make('div', 'sub', `Not affected: ${a.good.join('; ')}`) : '', a.unknown.length ? make('div', 'sub', `Not known: ${a.unknown.join('; ')}`) : ''))); else if (!r.rejected) b.append(make('p', 'sub', 'The record names no affected product.'));
+        if (r.links.length) b.append(make('details', '', make('summary', '', `Links: ${r.links.length}`), make('ul', '', ...r.links.slice(0, 100).map((u) => make('li', 'pick', u)))));
+      }, mine),
+      box('Used in attacks', 'CISA', async (b, _, n) => { const k = await readKev(), v = Object.hasOwn(k.all, id) ? k.all[id] : null; if (v) { n.classList.add('known'); b.append(make('p', 'warn', `Yes. On CISA's list since ${v[0]}.`), make('p', '', `${v[2] ? 'Also used for ransomware. ' : ''}${v[1] ? `US agencies were given until ${v[1]}.` : ''}`)); } else b.append(make('p', '', `Not on CISA's list of ${k.date}, which has ${number(Object.keys(k.all).length)} holes. That is no proof that nobody uses it.`)); return k.at; }, mine),
+      box('Chance of attacks', 'EPSS by FIRST', async (b) => { const e = epssOf(await ask(`https://api.first.org/data/v1/epss?cve=${id}`), id); b.append(make('p', '', e ? `${e.chance} in the next 30 days, by the model of ${e.date}. As high as or higher than ${e.over} of all.` : 'EPSS has no number for it.')); }, mine),
+      box('Score and versions', 'NVD', async (b, slow) => {
+        const v = (await askNvd(`cveIds=${id}`, slow)).list.find((x) => x.id === id); if (!v) { b.append(make('p', '', 'NVD has no entry under this number.')); return; }
+        b.append(...(v.scores.length ? scoreLines(v.scores) : [make('p', '', 'No score yet.')]), make('p', 'sub', [v.state && `State: ${v.state}`, v.kinds.length && `Kind: ${v.kinds.join(', ')}`].filter(Boolean).join('. '))); if (v.affected.length) b.append(...some(v.affected, 8)); else b.append(make('p', 'sub', 'NVD names no versions.'));
+      }, mine),
+      box('Open source packages', 'OSV', async (b) => {
+        let o; try { o = osvOf(await ask(`https://api.osv.dev/v1/vulns/${id}`)); } catch (e) { if (e.status !== 404) throw e; b.append(make('p', '', 'OSV has no record under this number. It knows open source only.')); return; }
+        // The record under the CVE number often has only commits; the one of GitHub under its other name has the packages.
+        let l = o.packages; const other = o.others.filter((x) => /^GHSA-[\w-]+$/.test(x)).slice(0, 2); if (!l.length) for (const x of other) l = l.concat(osvOf(await ask(`https://api.osv.dev/v1/vulns/${x}`)).packages);
+        if (l.length) b.append(...some(l, 6, (p) => make('li', '', `${p.name}: ${p.ranges.join('; ') || 'see its record'}`))); else b.append(make('p', '', 'OSV names no package for it.')); const names = o.others.filter((x) => x !== id); if (names.length) b.append(make('p', 'sub', `Also called ${names.slice(0, 6).join(', ')}`));
+      }, mine));
+  }
+
+  // ---- By words. NVD gives the oldest first, so the end of its list is what is wanted.
+  const view = { words: null };   // the results that were last seen: { text, total, from, list, time }
+  const button = (words, press) => { const b = make('button', 'btn', words); b.onclick = press; return b; };
+  function hit(v, fresh) { const s = best(v.scores ?? []), b = make('button', 'hit', make('b', '', v.id), `  ${v.published}  `, s ? `${s.score.toFixed(1)} ${s.grade}` : 'no score', fresh ? make('span', 'new', '  New') : '', v.known ? make('span', 'warn', '  Used in attacks') : '', make('div', 'sub clip', v.says)); b.onclick = () => show(v.id); return b; }
+  function draw(w) {
+    view.words = w; const more = button('Older', async () => { more.disabled = true; note.className = 'sub'; note.textContent = 'Asking'; try { const from = Math.max(0, w.from - PAGE), r = await askNvd(`${keywords(w.text)}&resultsPerPage=${w.from - from}&startIndex=${from}`, (s) => { note.textContent = s; }); w.from = from; w.list.push(...r.list.reverse()); if (view.words === w && more.isConnected) { const y = scrollY; draw(w); scrollTo(0, y); } } catch (e) { note.className = 'warn'; note.textContent = `No answer from NVD: ${plain(e)}`; more.disabled = false; } }), note = make('span', 'sub'); note.setAttribute('role', 'status');
+    at('found').replaceChildren(make('p', '', w.total ? `${number(w.total)} with “${w.text}” in the description, newest first` : `NVD has none with all of “${w.text}” in the description. Other words may find it.`), make('p', 'sub', `NVD, ${clock(w.time)}`), ...w.list.map((v) => hit(v)), w.from > 0 ? make('p', 'line', more, note) : '');
+  }
+  async function search(words) {
+    const mine = ++run, state = make('p', 'sub', 'Asking NVD'); state.setAttribute('role', 'status'); page('found'); at('found').replaceChildren(state); view.words = null; const slow = (s) => { state.textContent = s; };
+    try {
+      const { total } = await askNvd(`${keywords(words)}&resultsPerPage=1`, slow), from = Math.max(0, total - PAGE), r = total ? await askNvd(`${keywords(words)}&resultsPerPage=${PAGE}&startIndex=${from}`, slow) : { list: [] };
+      if (mine === run) draw({ text: words, total, from, list: r.list.reverse(), time: Date.now() });
+    } catch (e) { if (mine === run) { state.className = 'warn'; state.textContent = `No answer from NVD: ${plain(e)}`; } }
+  }
+  function look() { const typed = at('what').value.trim(), id = numberOf(typed); at('says').textContent = ''; if (id) { view.words = null; show(id); } else if (typed.length < 2) { at('says').textContent = 'Type a number or a word first.'; at('what').focus(); } else search(typed); }
+
+  // ---- The watch list. products: [words]. got: { words: { at, total, list } }, what NVD gave for the last 30 days. seen: { words: [numbers] }.
+  let products = [], got = {}, seen = {}, round = 0, busy = false, trouble = '';
+  const own = (o, k) => isObj(o) && Object.hasOwn(o, k) ? o[k] : undefined, recent = (p) => (own(got, p)?.list ?? []).filter((v) => Date.now() - new Date(v.published) < (DAYS + 1) * 24 * HOUR), freshOf = (p) => { const s = own(seen, p) ?? []; return recent(p).filter((v) => !s.includes(v.id)); }, news = () => new Set(products.flatMap((p) => freshOf(p).map((v) => v.id))).size;
+  const keep = (key, value) => bakery.set(key, value).then(() => { keeps = true; }, () => { keeps = false; });
+  const stamp = (ms) => new Date(ms).toISOString().replace('Z', '');
+  async function readProduct(p) {
+    const q = `${keywords(p)}&pubStartDate=${stamp(Date.now() - DAYS * 24 * HOUR)}&pubEndDate=${stamp(Date.now())}&resultsPerPage=50`; let r = await askNvd(q); if (r.total > 50) r = { total: r.total, list: (await askNvd(`${q}&startIndex=${r.total - 50}`)).list };
+    got = { ...got, [p]: { at: Date.now(), total: r.total, list: r.list.reverse().map((v) => ({ id: v.id, published: v.published, says: v.says.slice(0, 300), known: v.known, scores: [best(v.scores)].filter(Boolean) })) } };
+  }
+  // Not more than once in two hours, as NVD asks of programs. The window and the tile both keep time: whoever writes down first that it starts does it.
+  async function due(only) {
+    if (busy || !products.length) return;
+    if (!only) { if (Date.now() - round < EVERY && round <= Date.now()) return; try { const last = await bakery.get('round'); if (last && Date.now() - last < EVERY && last <= Date.now()) { round = last; return; } await bakery.set('round', Date.now(), last || ''); } catch (e) { if (!/^Not granted/.test(e.message)) return; } round = Date.now(); }
+    busy = true; trouble = ''; drawWatch(); for (const p of only ? [only] : products.filter((x) => !(Date.now() - (own(got, x)?.at ?? 0) < EVERY))) { try { await readProduct(p); } catch (e) { trouble = plain(e); } if (products.includes(p)) drawWatch(); }
+    busy = false; got = Object.fromEntries(products.filter((p) => own(got, p)).map((p) => [p, got[p]])); await keep('got', got); drawWatch();
+  }
+  let sure = '';
+  function drawWatch() {
+    const n = news(); at('toWatch').textContent = n ? `Watch list: ${n} new` : 'Watch list';
+    const oldest = Math.min(...products.map((p) => own(got, p)?.at ?? 0)), old = products.length && Date.now() - oldest > 2 * EVERY && !busy;
+    if (TILE) { at('tile').replaceChildren(...(products.length ? [make('p', '', busy ? 'Asking NVD' : n ? make('span', 'new', `${n} new in ${DAYS} days`) : own(got, products[0]) ? `Nothing new in what NVD gave` : 'Not checked yet'), ...products.map((p) => make('p', 'line', make('span', 'grow', p), make('span', freshOf(p).some((v) => v.known) ? 'warn' : 'sub', own(got, p) ? `${freshOf(p).length} new` : 'not checked'))), make('p', trouble || old ? 'warn' : 'sub', oldest ? `${trouble ? 'No answer. ' : ''}NVD, ${clock(oldest)}` : trouble ? 'No answer from NVD' : '')] : [make('p', '', 'No products yet. Add them in the window CVE lookup.')])); return; }
+    if (at('watch').contains(document.activeElement) && document.activeElement.id === 'product' && document.activeElement.value) { later = true; return; }   // not while something is typed
+    const held = document.activeElement?.dataset?.k, key = (b, k) => { b.dataset.k = k; return b; }, name = make('input'); name.id = 'product'; name.dataset.k = 'product'; name.maxLength = 80; name.placeholder = 'A product, such as nginx'; name.setAttribute('aria-label', 'Product to watch'); name.onkeydown = (e) => { if (e.key === 'Enter' && !e.isComposing) add(name); };
+    at('watch').replaceChildren(make('div', 'line', name, key(button('Add', () => add(name)), 'add')),
+      make('p', 'sub', products.length ? `What NVD published in the last ${DAYS} days with these words in the description. It asks every 2 hours, only while this window or its tile is open. A hole that is described with other words is not found.` : 'Add a product you use. The app then shows what NVD publishes about it. Its name goes to NVD.'),
+      keeps ? '' : make('p', 'warn', 'It may not keep anything: the list is lost when you close it. Switch that on in Mods.'), trouble ? make('p', 'warn', `No answer from NVD: ${trouble} What is below is from before.`) : '', products.length && n ? key(button('Mark all as seen', async () => { seen = Object.fromEntries(products.map((p) => [p, recent(p).map((v) => v.id)])); await keep('seen', seen); drawWatch(); }), 'seen') : '',
+      ...products.map((p) => { const g = own(got, p), l = recent(p), s = freshOf(p), b = key(button(sure === p ? 'Press again to remove' : 'Remove', async () => { if (sure !== p) { sure = p; drawWatch(); return; } sure = ''; products = products.filter((x) => x !== p); await keep('products', products); drawWatch(); }), `remove.${p}`); b.setAttribute('aria-label', `${b.textContent}: ${p}`);
+        return make('div', 'product', make('div', 'line', make('h2', 'grow', p), b), make('p', 'sub', g ? `${l.length === 0 ? 'None' : g.total > l.length ? `The newest ${l.length} of ${number(g.total)}` : `${l.length} found`}${s.length ? `, ${s.length} new` : ''}. NVD, ${clock(g.at)}` : busy ? 'Asking NVD' : 'Not checked yet'), ...l.slice(0, 50).map((v) => hit(v, s.includes(v)))); }));
+    if (held) [...at('watch').querySelectorAll('[data-k]')].find((x) => x.dataset.k === held)?.focus();
+  }
+  let later = false; addEventListener('focusout', () => { if (later) { later = false; setTimeout(drawWatch, 300); } });
+  async function add(field) {
+    const p = field.value.trim().replace(/\s+/g, ' '); if (p.length < 2) return field.focus(); if (products.some((x) => x.toLowerCase() === p.toLowerCase())) { at('says').textContent = 'It is on the list already.'; return; } if (products.length >= MOST) { at('says').textContent = `Up to ${MOST} products, so NVD is not asked too often.`; return; }
+    at('says').textContent = ''; field.value = ''; products = [...products, p]; await keep('products', products); while (busy) await wait(200); await due(p); at('product')?.focus();
+  }
+  function page(name) { at('says').textContent = ''; for (const x of ['found', 'watch']) at(x).hidden = x !== name; at('toFound').setAttribute('aria-pressed', String(name === 'found')); at('toWatch').setAttribute('aria-pressed', String(name === 'watch')); }
+
+  at('go').onclick = look; at('what').onkeydown = (e) => { if (e.key === 'Enter' && !e.isComposing) look(); }; at('toFound').onclick = () => page('found'); at('toWatch').onclick = () => { drawWatch(); page('watch'); };
+  bakery.onChange((key, value) => { if (key === 'products') { products = value; if (TILE) due(); } else if (key === 'got') { for (const [p, g] of Object.entries(value)) if (!(own(got, p)?.at > g.at)) got = { ...got, [p]: g }; trouble = ''; } else if (key === 'seen') seen = value; else return; drawWatch(); });   // the other page wrote it
+  (async () => {
+    try { products = await bakery.get('products') || []; got = await bakery.get('got') || {}; seen = await bakery.get('seen') || {}; round = await bakery.get('round') || 0; } catch { keeps = false; }
+    TILE = bakery.window === 'tile'; document.body.dataset.page = TILE ? 'tile' : 'main'; at('app').hidden = TILE; at('tile').hidden = !TILE;
+    drawWatch(); await due(); setInterval(() => { due().then(() => TILE && drawWatch()); }, 60_000);
+  })();
+</script>

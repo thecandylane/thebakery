@@ -1,0 +1,387 @@
+<style>
+  html { color-scheme: dark; background: #0A1234; color: #D4EEFF; font-variant-numeric: tabular-nums }
+  body { display: flex; flex-direction: column; padding: 8px 12px; gap: 8px }
+  p { margin: 0 } .sub { color: #B8C9E0 } .warn { color: #FF8A8A } [hidden] { display: none !important }
+  .line { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center }
+  .grow { flex: 1; min-width: 0; overflow-wrap: anywhere } .mono { font-family: var(--k-mono) }
+  input, select { height: 30px; min-width: 0; padding: 2px 8px; color: var(--white); background: #050A20; border: 1px solid #B8C9E0 }
+  .btn:disabled { opacity: .5; cursor: default }
+  #name { color: var(--white) }
+  #views button { padding: 4px 10px; color: #D4EEFF; background: none; border: 1px solid rgba(184, 201, 224, .4); cursor: pointer }
+  #views button[aria-pressed="true"] { background: var(--blue); color: var(--white) }
+  .view { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 8px }
+  .box { flex: 1; min-height: 60px; overflow: auto; border: 1px solid rgba(184, 201, 224, .4) }
+
+  /* One row: where it is, the bytes, the same bytes as letters */
+  #rows { padding: 4px 8px; font-family: var(--k-mono); line-height: 1.5; white-space: pre; outline-offset: -2px }
+  #rows .where { color: #B8C9E0 } #rows .zero { color: #7F90B8 } #rows mark { background: var(--yellow); color: #000 }
+
+  #strings button { display: flex; gap: 12px; width: 100%; padding: 3px 8px; text-align: left; color: #D4EEFF; background: none; border: 0; border-bottom: 1px solid rgba(184, 201, 224, .15); font-family: var(--k-mono); cursor: pointer }
+  #strings button:hover { background: rgba(184, 201, 224, .15) } #strings .where { flex: none; color: #B8C9E0 } #strings .words { min-width: 0; overflow-wrap: anywhere }
+
+  /* How mixed the bytes are, along the file: one bar for each part, 0 to 8 bits */
+  #plot { position: relative; height: 170px; margin: 6px 0 0 26px; border-left: 1px solid #7F90B8; border-bottom: 1px solid #7F90B8 }
+  #plot svg { position: absolute; inset: 0; width: 100%; height: 100%; cursor: crosshair } #plot rect { fill: #4FB3D9 } #plot rect.here { fill: var(--white) }
+  #plot span { position: absolute; left: -22px; color: #B8C9E0 } #plot i { position: absolute; left: 0; right: 0; border-top: 1px solid rgba(184, 201, 224, .18) }
+  dl { display: grid; grid-template-columns: max-content 1fr; gap: 8px 14px; margin: 0 } dt { color: #B8C9E0 } dd { margin: 0; overflow-wrap: anywhere; font-family: var(--k-mono); user-select: all }
+  progress { flex: 1; min-width: 80px; height: 12px; accent-color: var(--lcyan) }
+  #plot i, #plot span { pointer-events: none }   /* the lines lie over the bars and must not catch the press */
+</style>
+
+<!-- The first step, and whatever is in the way of it -->
+<div id="start"><p id="why" class="sub" role="status">Opening</p><p style="margin-top: 10px"><button id="again" class="btn" hidden>Look again</button></p></div>
+
+<div id="head" hidden>
+  <div class="line"><span id="name" class="grow"></span><button id="anew" class="btn">Read again</button></div>
+  <p id="kind"></p><p id="odd" class="warn" hidden></p>
+</div>
+<div id="whole" class="line" hidden><span id="how" class="sub grow" role="status"></span><progress id="done" max="1" value="0" aria-label="How much is read" hidden></progress><button id="read" class="btn">Read whole file</button></div>
+<div id="views" class="line" role="group" aria-label="View" hidden><button data-view="bytes">Bytes</button><button data-view="words">Text in it</button><button data-view="mix">Entropy</button><button data-view="sums">Checksums</button></div>
+
+<div class="view" id="bytes" hidden>
+  <div class="line"><select id="as" aria-label="Find as"><option value="text">Words</option><option value="hex">Bytes</option></select><input id="what" class="grow" aria-label="Find" placeholder="Find" spellcheck="false" autocapitalize="off"><button id="find" class="btn">Find next</button></div>
+  <p id="found" class="sub" role="status" hidden></p>
+  <div id="rows" class="box" tabindex="0" role="region" aria-label="Bytes. Arrow keys, Page Up and Page Down move, Home and End jump."></div>
+  <div class="line"><span id="range" class="sub grow" role="status"></span><input id="where" style="width: 120px" aria-label="Go to position" placeholder="0x1f0 or 496" spellcheck="false" autocapitalize="off"><button id="go" class="btn">Go</button><button id="back" class="btn">Previous</button><button id="next" class="btn">Next</button></div>
+</div>
+<div class="view" id="words" hidden>
+  <div class="line"><input id="only" class="grow" aria-label="Show only text with" placeholder="Show only text with" spellcheck="false" autocapitalize="off"><span id="many" class="sub" role="status"></span></div>
+  <div id="strings" class="box"></div>
+</div>
+<div class="view" id="mix" hidden>
+  <p id="mean"></p>
+  <div id="plot"><svg id="bars" preserveAspectRatio="none" tabindex="0" role="slider" aria-label="Part of the file"></svg><i style="top: 0"></i><i style="top: 50%"></i><span style="top: -8px">8</span><span style="top: calc(50% - 9px)">4</span><span style="bottom: -8px">0</span></div>
+  <p id="part" role="status"></p><p><button id="show" class="btn">Show these bytes</button></p>
+  <p class="sub">Bits for each byte. Near 8: packed, encrypted or a picture. Plain text is near 4 or 5. A hint, not a proof.</p>
+</div>
+<div class="view" id="sums" hidden><dl id="list"></dl><p class="sub">SHA-1 and MD5 are only for comparing with old lists. Files can be made that share them.</p></div>
+
+<script id="logic">
+  // Everything that only works things out: no page and no file in here, so it can be tried by itself.
+
+  // ---- Checksums, piece by piece, so that a big file never has to be in memory. The algorithms: RFC 1321 (MD5), FIPS 180-4 (SHA-1, SHA-256).
+  const turn = (x, n) => (x << n) | (x >>> (32 - n));
+  const SINES = Array.from({ length: 64 }, (_, i) => Math.floor(Math.abs(Math.sin(i + 1)) * 2 ** 32) | 0);
+  const TURNS = [[7, 12, 17, 22], [5, 9, 14, 20], [4, 11, 16, 23], [6, 10, 15, 21]];
+  const PRIMES = (() => { const l = []; for (let n = 2; l.length < 64; n++) if (l.every((p) => n % p)) l.push(n); return l; })();
+  const part = (x) => Math.floor((x - Math.floor(x)) * 2 ** 32) | 0;   // the first 32 bits after the point
+  const ROOTS = PRIMES.map((p) => part(Math.cbrt(p)));
+
+  const MD5 = { little: true, start: [0x67452301, 0xefcdab89, 0x98badcfe, 0x10325476], step(h, v, at) {
+    const w = new Int32Array(16); for (let i = 0; i < 16; i++) w[i] = v.getInt32(at + i * 4, true);
+    let [a, b, c, d] = h;
+    for (let i = 0; i < 64; i++) {
+      const round = i >> 4;
+      const f = round === 0 ? (b & c) | (~b & d) : round === 1 ? (d & b) | (~d & c) : round === 2 ? b ^ c ^ d : c ^ (b | ~d);
+      const g = round === 0 ? i : round === 1 ? (5 * i + 1) % 16 : round === 2 ? (3 * i + 5) % 16 : (7 * i) % 16;
+      const next = (b + turn((a + f + SINES[i] + w[g]) | 0, TURNS[round][i % 4])) | 0;
+      a = d; d = c; c = b; b = next;
+    }
+    h[0] = (h[0] + a) | 0; h[1] = (h[1] + b) | 0; h[2] = (h[2] + c) | 0; h[3] = (h[3] + d) | 0;
+  } };
+  const SHA1 = { start: [0x67452301, 0xefcdab89, 0x98badcfe, 0x10325476, 0xc3d2e1f0], step(h, v, at, w = new Int32Array(80)) {
+    for (let i = 0; i < 80; i++) w[i] = i < 16 ? v.getInt32(at + i * 4) : turn(w[i - 3] ^ w[i - 8] ^ w[i - 14] ^ w[i - 16], 1);
+    let [a, b, c, d, e] = h;
+    for (let i = 0; i < 80; i++) {
+      const f = i < 20 ? ((b & c) | (~b & d)) + 0x5a827999 : i < 40 ? (b ^ c ^ d) + 0x6ed9eba1 : i < 60 ? ((b & c) | (b & d) | (c & d)) + 0x8f1bbcdc : (b ^ c ^ d) + 0xca62c1d6;
+      const next = (turn(a, 5) + f + e + w[i]) | 0;
+      e = d; d = c; c = turn(b, 30); b = a; a = next;
+    }
+    h[0] = (h[0] + a) | 0; h[1] = (h[1] + b) | 0; h[2] = (h[2] + c) | 0; h[3] = (h[3] + d) | 0; h[4] = (h[4] + e) | 0;
+  } };
+  const SHA256 = { start: PRIMES.slice(0, 8).map((p) => part(Math.sqrt(p))), step(h, v, at, w = new Int32Array(64)) {
+    for (let i = 0; i < 64; i++) {
+      if (i < 16) { w[i] = v.getInt32(at + i * 4); continue; }
+      const x = w[i - 15], y = w[i - 2];
+      w[i] = (w[i - 16] + (turn(x, 25) ^ turn(x, 14) ^ (x >>> 3)) + w[i - 7] + (turn(y, 15) ^ turn(y, 13) ^ (y >>> 10))) | 0;
+    }
+    let [a, b, c, d, e, f, g, k] = h;
+    for (let i = 0; i < 64; i++) {
+      const one = (k + (turn(e, 26) ^ turn(e, 21) ^ turn(e, 7)) + ((e & f) ^ (~e & g)) + ROOTS[i] + w[i]) | 0;
+      const two = ((turn(a, 30) ^ turn(a, 19) ^ turn(a, 10)) + ((a & b) ^ (a & c) ^ (b & c))) | 0;
+      k = g; g = f; f = e; e = (d + one) | 0; d = c; c = b; b = a; a = (one + two) | 0;
+    }
+    [a, b, c, d, e, f, g, k].forEach((x, i) => { h[i] = (h[i] + x) | 0; });
+  } };
+  function summer(kind) {
+    const h = kind.start.map((x) => x | 0), rest = new Uint8Array(128), scratch = kind === MD5 ? undefined : new Int32Array(80);
+    let kept = 0, length = 0;
+    const eat = (bytes) => { const v = new DataView(bytes.buffer, bytes.byteOffset, bytes.length); let i = 0; for (; i + 64 <= bytes.length; i += 64) kind.step(h, v, i, scratch); return i; };
+    return {
+      add(bytes) {
+        length += bytes.length;
+        let from = 0;
+        if (kept) { from = Math.min(64 - kept, bytes.length); rest.set(bytes.subarray(0, from), kept); kept += from; if (kept < 64) return; eat(rest.subarray(0, 64)); kept = 0; }
+        const left = bytes.subarray(from), used = eat(left);
+        rest.set(left.subarray(used)); kept = left.length - used;
+      },
+      end() {
+        const size = kept < 56 ? 64 : 128, last = rest.slice(0, size), v = new DataView(last.buffer);
+        last.fill(0, kept); last[kept] = 0x80;
+        const high = Math.floor(length / 2 ** 29), low = (length * 8) >>> 0;   // the length in bits, which is more than 32 of them for a big file
+        v.setUint32(size - 8, kind.little ? low : high, !!kind.little); v.setUint32(size - 4, kind.little ? high : low, !!kind.little);
+        eat(last);
+        const out = new DataView(new ArrayBuffer(h.length * 4)); h.forEach((x, i) => out.setInt32(i * 4, x, !!kind.little));
+        return [...new Uint8Array(out.buffer)].map((x) => x.toString(16).padStart(2, '0')).join('');
+      },
+    };
+  }
+
+  // ---- What kind of file it is, by its first bytes. The name of a file proves nothing.
+  // [ what it is, first bytes in hex (?? is any), where they stand, endings such a file has ]
+  const KINDS = [
+    ['PNG picture', '89504e470d0a1a0a', 0, 'png'], ['JPEG picture', 'ffd8ff', 0, 'jpg jpeg'], ['GIF picture', '474946383761', 0, 'gif'], ['GIF picture', '474946383961', 0, 'gif'],
+    ['WebP picture', '52494646????????57454250', 0, 'webp'], ['WAV sound', '52494646????????57415645', 0, 'wav'], ['AVI film', '52494646????????41564920', 0, 'avi'],
+    ['TIFF picture', '49492a00', 0, 'tif tiff dng nef cr2 arw'], ['TIFF picture', '4d4d002a', 0, 'tif tiff dng nef'], ['Photoshop picture', '38425053', 0, 'psd psb'], ['Icon', '00000100', 0, 'ico'],
+    ['HEIC picture', '66747970686569', 4, 'heic heif'], ['AVIF picture', '6674797061766966', 4, 'avif'], ['QuickTime film', '667479707174', 4, 'mov qt'], ['MP4 film or sound', '66747970', 4, 'mp4 m4a m4v m4b mov 3gp'],
+    ['Matroska or WebM film', '1a45dfa3', 0, 'mkv webm mka'], ['Ogg sound', '4f676753', 0, 'ogg oga ogv opus'], ['FLAC sound', '664c6143', 0, 'flac'], ['MP3 sound', '494433', 0, 'mp3'], ['MIDI music', '4d546864', 0, 'mid midi'],
+    ['PDF document', '255044462d', 0, 'pdf ai'], ['PostScript', '25215053', 0, 'ps eps'], ['Rich text', '7b5c727466', 0, 'rtf'], ['Old Office file or Windows installer (OLE)', 'd0cf11e0a1b11ae1', 0, 'doc xls ppt msi msg'],
+    ['ZIP archive. Office files, apps and jar files are ZIPs too', '504b0304', 0, 'zip docx xlsx pptx jar apk ipa epub odt ods odp xpi whl nupkg vsix pages numbers key sketch 3mf'], ['Empty ZIP archive', '504b0506', 0, 'zip jar'],
+    ['gzip archive', '1f8b', 0, 'gz tgz svgz'], ['bzip2 archive', '425a68', 0, 'bz2 tbz'], ['xz archive', 'fd377a585a00', 0, 'xz txz'], ['Zstandard archive', '28b52ffd', 0, 'zst'], ['7-Zip archive', '377abcaf271c', 0, '7z'], ['RAR archive', '526172211a07', 0, 'rar'], ['tar archive', '7573746172', 257, 'tar'], ['Mac package archive (xar)', '78617221', 0, 'pkg xar xip'], ['Debian package or library (ar)', '213c617263683e0a', 0, 'deb a lib'], ['RPM package', 'edabeedb', 0, 'rpm'],
+    ['Linux program (ELF)', '7f454c46', 0, 'so o elf bin ko'], ['Mac program (Mach-O, 64 bit)', 'cffaedfe', 0, 'dylib o bundle'], ['Mac program (Mach-O, 32 bit)', 'cefaedfe', 0, 'dylib o bundle'],
+    ['WebAssembly program', '0061736d', 0, 'wasm'], ['Android program (DEX)', '6465780a', 0, 'dex'], ['Lua program', '1b4c7561', 0, 'luac'], ['Script', '2321', 0, 'sh py rb pl js mjs ts zsh bash command tool'],
+    ['SQLite database', '53514c69746520666f726d6174203300', 0, 'sqlite sqlite3 db'], ['Binary property list', '62706c6973743030', 0, 'plist'], ['Network capture (pcap)', 'd4c3b2a1', 0, 'pcap cap'], ['Network capture (pcapng)', '0a0d0d0a', 0, 'pcapng'], ['LUKS encrypted disk', '4c554b53babe', 0, 'img luks'],
+    ['Font (TrueType)', '0001000000', 0, 'ttf'], ['Font (OpenType)', '4f54544f', 0, 'otf'], ['Font (WOFF)', '774f4646', 0, 'woff'], ['Font (WOFF2)', '774f4632', 0, 'woff2'], ['Windows shortcut', '4c0000000114020000000000c000000000000046', 0, 'lnk'],
+    ['PEM key or certificate, as text', '2d2d2d2d2d424547494e20', 0, 'pem crt cer key csr pub asc'], ['BMP picture', '424d????????00000000', 0, 'bmp'],
+  ];
+  const fits = (b, hex, at) => b.length >= at + hex.length / 2 && hex.match(/../g).every((x, i) => x === '??' || b[at + i] === parseInt(x, 16));
+  // Bytes that read as words: no zero in them, and good UTF-8. The end may be cut in the middle of a letter.
+  function reads(b) { if (b.includes(0)) return false; try { new TextDecoder('utf-8', { fatal: true }).decode(b, { stream: true }); } catch { return false; } let odd = 0; for (const x of b) if (x < 9 || (x > 13 && x < 32 && x !== 27)) odd++; return odd * 50 <= b.length; }
+  function kindOf(b) {
+    if (!b.length) return { what: 'Empty file', ends: '' };
+    const v = new DataView(b.buffer, b.byteOffset, b.length);
+    if (fits(b, '4d5a', 0)) { const at = b.length >= 64 ? v.getUint32(60, true) : 0; return { what: at && fits(b, '50450000', at) ? 'Windows program (PE)' : 'DOS or Windows program', ends: 'exe dll sys scr ocx com efi cpl' }; }
+    if (fits(b, 'cafebabe', 0) && b.length >= 8) return v.getUint32(4) < 40 ? { what: 'Mac program for several processors', ends: 'dylib bundle' } : { what: 'Java class', ends: 'class' };   // both begin alike: then comes a count of parts, or a version
+    if (fits(b, 'efbbbf', 0)) return { what: 'Text (UTF-8)', ends: '' };
+    if (fits(b, 'fffe', 0) || fits(b, 'feff', 0)) return { what: 'Text (UTF-16)', ends: '' };
+    for (const [what, hex, at, ends] of KINDS) if (fits(b, hex, at)) return { what, ends };
+    if (b[0] === 0xff && (b[1] & 0xe0) === 0xe0 && (b[1] & 0x06) && b.length > 2 && (b[2] >> 4) < 15 && (b[2] >> 4) > 0 && (b[2] & 12) !== 12) return { what: 'Perhaps MP3 sound', ends: 'mp3 mp2 aac' };
+    return reads(b) ? { what: 'Text', ends: '' } : { what: 'Not a kind this app knows', ends: '', unknown: true };
+  }
+  const KNOWN = new Set(KINDS.flatMap((k) => k[3].split(' ')).concat('exe dll class'.split(' ')));
+  // Does the name say something else than the bytes? Only when both are known.
+  function oddName(name, kind) {
+    const end = /\.([a-z0-9]{1,8})$/i.exec(name)?.[1].toLowerCase();
+    if (!end || !KNOWN.has(end) || kind.unknown || kind.what === 'Empty file') return '';
+    if (!kind.ends) return /^(sh|py|rb|pl|js|mjs|ts|zsh|bash|command|tool|key|pub|asc|bin|img|csr|svgz|plist|ps|numbers|pages|db|cap|com|lib|o|a)$/.test(end) ? '' : `The name ends in .${end}, but the bytes are plain text.`;
+    return kind.ends.split(' ').includes(end) ? '' : `The name ends in .${end}, but the first bytes are of another kind.`;
+  }
+
+  // ---- How mixed the bytes of a part are: Shannon's entropy, 0 (all alike) to 8 (every byte as likely as any other)
+  function entropy(counts) { let all = 0, sum = 0; for (const n of counts) all += n; for (const n of counts) if (n) sum -= (n / all) * Math.log2(n / all); return Math.abs(sum); }
+
+  // ---- Text in it: runs of plain letters, as programs keep them, one byte or two (UTF-16) for each letter
+  const LEAST = 6, MOST = 2000, LONG = 300;
+  function stringer() {
+    const runs = [{ step: 1, at: -1, words: '', n: 0 }, { step: 2, at: -1, words: '', n: 0, gap: false }], found = [];
+    let count = 0, place = 0;
+    const end = (r) => { if (r.n >= LEAST) { count++; if (found.length < MOST) found.push({ at: r.at, words: r.words + (r.n > LONG ? '…' : ''), wide: r.step === 2 }); } r.at = -1; r.words = ''; r.n = 0; };
+    const take = (r, x) => { if (r.at < 0) r.at = place; if (r.n < LONG) r.words += String.fromCharCode(x); r.n++; };
+    const plain = (x) => (x > 31 && x < 127) || x === 9;
+    return {
+      add(bytes) {
+        const [one, two] = runs;
+        for (const x of bytes) {
+          if (plain(x)) take(one, x); else end(one);
+          if (two.gap) { if (x === 0) two.gap = false; else { end(two); if (plain(x)) take(two, x); two.gap = plain(x); } }   // a letter, a zero, a letter, a zero
+          else if (plain(x)) { take(two, x); two.gap = true; } else end(two);
+          place++;
+        }
+      },
+      end() { const two = runs[1]; if (two.gap && two.n) two.n--; runs.forEach(end); found.sort((a, b) => a.at - b.at); return { found, count }; },
+    };
+  }
+
+  // ---- What to find, as bytes; null when it is none
+  function needleOf(as, words) {
+    if (as === 'text') return words ? new TextEncoder().encode(words) : null;
+    const hex = words.replace(/0x/gi, '').replace(/[\s,:]/g, '');
+    return hex && hex.length % 2 === 0 && /^[0-9a-f]+$/i.test(hex) ? new Uint8Array(hex.match(/../g).map((x) => parseInt(x, 16))) : null;
+  }
+  function indexIn(hay, needle, from = 0) {
+    const last = hay.length - needle.length;
+    for (let i = hay.indexOf(needle[0], from); i >= 0 && i <= last; i = hay.indexOf(needle[0], i + 1)) { let k = 1; while (k < needle.length && hay[i + k] === needle[k]) k++; if (k === needle.length) return i; }
+    return -1;
+  }
+  function placeOf(words) { const s = words.trim().replace(/[\s_,]/g, ''); return /^0x[0-9a-f]+$/i.test(s) || /^\d+$/.test(s) ? Number(s) : /^[0-9a-f]+h?$/i.test(s) ? parseInt(s, 16) : NaN; }
+</script>
+<script>
+  const at = (id) => document.getElementById(id);
+  const make = (tag, cls, ...inside) => { const n = document.createElement(tag); if (cls) n.className = cls; n.append(...inside); return n; };
+  const number = (n) => n.toLocaleString('en-US'), hex = (n, w = 8) => n.toString(16).padStart(w, '0');
+  const size = (n) => n < 1024 ? `${n} bytes` : n < 1024 ** 2 ? `${(n / 1024).toFixed(1)} KB` : n < 1024 ** 3 ? `${(n / 1024 ** 2).toFixed(1)} MB` : `${(n / 1024 ** 3).toFixed(2)} GB`;
+  const rest = () => new Promise((r) => setTimeout(r, 0));   // lets the page draw and hear a press
+
+  const PIECE = 1_000_000, SMALL = 8_000_000, PARTS = 128;
+  let file = null;        // { name, size, changed }
+  let from = 0;           // the first byte shown
+  let hit = null;         // { at, length }: what was found last
+  let whole = null;       // what reading all of it gave: { sums, strings, count, parts, mean, step }
+  let view = 'bytes', here = 0, reading = 0, looking = 0;   // reading, looking: count up, and an old one stops
+  let kept = { at: -1, bytes: new Uint8Array() };           // the piece read last
+
+  function plain(error) {
+    const m = error.message;
+    if (/^Nothing picked/.test(m)) return 'No file yet. Choose one in Mods, under File inspector. This app only reads its bytes. It never opens, runs or changes it.';
+    if (/^Not granted: files/.test(m)) return 'It may not see your file. Switch that on in Mods, under File inspector.';
+    return m;
+  }
+
+  // A piece of the file as bytes. A file that is changed meanwhile is another file.
+  async function piece(start, length) {
+    if (kept.at >= 0 && start >= kept.at && start + length <= kept.at + kept.bytes.length) return kept.bytes.subarray(start - kept.at, start - kept.at + length);
+    const r = await bakery.files.read('file', undefined, { bytes: true, from: start, size: length });
+    if (file && (r.changed !== file.changed || r.size !== file.size)) throw new Error('The file was changed since. Press Read again.');
+    const bytes = r.body;
+    kept = { at: start, bytes };
+    return bytes;
+  }
+
+  async function open() {
+    reading++; looking++; at('again').disabled = at('anew').disabled = true;
+    try {
+      const { entries: [f] } = await bakery.files.list('file');
+      kept = { at: -1, bytes: new Uint8Array() }; file = { name: f.name, size: f.size, changed: f.changed }; whole = null; hit = null; here = 0;
+      from = 0;
+      const first = f.size ? await piece(0, Math.min(f.size, 65536)) : new Uint8Array(), kind = kindOf(first), odd = oddName(f.name, kind);
+      at('name').textContent = `${f.name}, ${size(f.size)}`;
+      at('kind').textContent = kind.what === 'Empty file' ? 'Empty file' : `By its first bytes: ${kind.what}`;
+      at('odd').textContent = odd; at('odd').hidden = !odd;
+      see(true); look(view); await show(0);
+      told('');
+      idle(); at('how').textContent = ''; if (f.size <= SMALL) readAll();
+    } catch (e) { file = null; at('why').textContent = plain(e); at('again').hidden = false; see(false); }
+    at('again').disabled = at('anew').disabled = false;
+  }
+  function see(on) { at('start').hidden = on; for (const id of ['head', 'whole', 'views']) at(id).hidden = !on; if (!on) for (const v of document.querySelectorAll('.view')) v.hidden = true; }
+  function look(which) { view = which; for (const v of document.querySelectorAll('.view')) v.hidden = v.id !== which; for (const b of at('views').children) b.setAttribute('aria-pressed', String(b.dataset.view === which)); draw(); }
+
+  // ---- The bytes. As many rows as the window has room for; eight in a row when it is narrow.
+  const wide = () => at('rows').clientWidth > 590 ? 16 : 8;
+  const room = () => Math.max(4, Math.floor((at('rows').clientHeight - 8) / (parseFloat(getComputedStyle(at('rows')).lineHeight) || 20)));
+  async function show(to) {
+    const mine = ++looking, w = wide(), page = w * room();
+    const start = Math.max(0, Math.min(Math.floor(to / w) * w, Math.max(0, Math.ceil(file.size / w) * w - w)));
+    try {
+      // Read a little more than is shown, so the next pages are there at once.
+      const n = Math.min(page, file.size - start), inKept = kept.at >= 0 && start >= kept.at && start + n <= kept.at + kept.bytes.length;
+      const bytes = !file.size ? new Uint8Array() : inKept ? await piece(start, n) : (await piece(start, Math.min(65536, file.size - start))).subarray(0, n);
+      if (mine !== looking) return;
+      from = start;
+      const rows = [];
+      for (let r = 0; r < bytes.length; r += w) {
+        const line = make('div', '', make('span', 'where', `${hex(start + r)}  `)), letters = make('span', '');
+        for (let i = 0; i < w; i++) {
+          const x = bytes[r + i], on = hit && start + r + i >= hit.at && start + r + i < hit.at + hit.length;
+          if (x === undefined) { line.append('   '); continue; }
+          line.append(make(on ? 'mark' : 'span', x ? '' : 'zero', hex(x, 2)), i === 7 && w === 16 ? '  ' : ' ');
+          letters.append(make(on ? 'mark' : 'span', '', x > 31 && x < 127 ? String.fromCharCode(x) : '·'));
+        }
+        line.append(' ', letters); rows.push(line);
+      }
+      at('rows').replaceChildren(...rows);
+      at('range').textContent = file.size ? `${number(start)} to ${number(start + bytes.length - 1)} of ${number(file.size)}` : 'No bytes in it';
+      at('back').disabled = start === 0; at('next').disabled = start + page >= file.size;
+    } catch (e) { if (mine === looking) told(plain(e), true); }
+  }
+  const told = (words, bad) => { at('found').textContent = words; at('found').hidden = !words; at('found').className = bad ? 'warn' : 'sub'; };
+
+  // ---- Finds it from the place after the last one, piece by piece
+  let hunting = 0;
+  async function seek() {
+    if (hunting) { hunting = 0; return; }
+    const needle = needleOf(at('as').value, at('what').value);
+    if (!needle) return told(at('as').value === 'hex' ? 'Bytes are pairs like 4d 5a.' : 'What should it find?', true);
+    if (needle.length > 1000) return told('That is too long to find.', true);
+    const mine = hunting = Date.now() + Math.random(), start = hit ? hit.at + 1 : from; at('find').textContent = 'Stop';
+    try {
+      let got = -1;
+      for (let p = start; p < file.size && got < 0; p += PIECE) {
+        if (hunting !== mine) { told('Stopped'); return; }
+        told(`Looking at ${number(p)} of ${number(file.size)}`);
+        const bytes = await piece(p, Math.min(PIECE + needle.length - 1, file.size - p)), i = indexIn(bytes, needle);
+        if (i >= 0) got = p + i;
+        await rest();
+      }
+      if (got < 0) { const all = start === 0; hit = null; from = all ? from : 0; await show(from); told(all ? 'Not in this file.' : 'Not from here to the end. Press again to look from the start.'); }
+      else { hit = { at: got, length: needle.length }; await show(got); told(`Found at ${number(got)} (0x${hex(got, 1)})`); }
+    } catch (e) { told(plain(e), true); } finally { if (hunting === mine) hunting = 0; at('find').textContent = 'Find next'; }
+  }
+
+  // ---- One way through the whole file gives checksums, text and entropy.
+  async function readAll() {
+    const mine = ++reading, f = file, step = Math.max(1, Math.ceil(f.size / PARTS));
+    const sums = { 'SHA-256': summer(SHA256), 'SHA-1': summer(SHA1), MD5: summer(MD5) }, strings = stringer(), all = new Float64Array(256), parts = [];
+    let counts = new Uint32Array(256), n = 0;
+    at('read').textContent = 'Stop'; at('done').hidden = false; at('how').textContent = 'Reading';
+    const close = () => { if (n) { parts.push(entropy(counts)); counts.forEach((x, i) => { all[i] += x; }); counts = new Uint32Array(256); n = 0; } };
+    try {
+      for (let p = 0; p < f.size; p += PIECE) {
+        const r = await bakery.files.read('file', undefined, { bytes: true, from: p, size: Math.min(PIECE, f.size - p) });
+        if (mine !== reading) return;
+        if (r.changed !== f.changed || r.size !== f.size) throw new Error('The file was changed while it was read. Press Read again.');
+        const bytes = r.body;
+        for (const s of Object.values(sums)) s.add(bytes);
+        strings.add(bytes);
+        for (const x of bytes) { counts[x]++; if (++n === step) close(); }
+        at('done').value = (p + bytes.length) / f.size; at('how').textContent = `Read ${size(p + bytes.length)} of ${size(f.size)}`;
+        await rest(); if (mine !== reading) return;
+      }
+      close();
+      whole = { sums: Object.fromEntries(Object.entries(sums).map(([k, s]) => [k, s.end()])), ...strings.end(), parts, step, mean: f.size ? entropy(all) : 0 };
+      at('how').textContent = 'The whole file is read.'; at('read').hidden = true; at('done').hidden = true; draw();
+    } catch (e) { if (mine === reading) { reading++; at('how').textContent = plain(e); idle(); } }
+  }
+  function idle() { at('read').textContent = 'Read whole file'; at('read').hidden = false; at('done').hidden = true; at('done').value = 0; }
+
+  // ---- The other three views. They need the whole file.
+  function draw() {
+    if (!whole) { idleViews(); return; }
+    if (view === 'words') {
+      const only = at('only').value.toLowerCase(), l = whole.found.filter((s) => s.words.toLowerCase().includes(only));
+      at('many').textContent = only ? `${number(l.length)} of ${number(whole.found.length)}` : whole.count > whole.found.length ? `First ${number(whole.found.length)} of ${number(whole.count)}` : number(whole.count);
+      at('strings').replaceChildren(...l.slice(0, 500).map((s) => { const b = make('button', '', make('span', 'where', hex(s.at)), make('span', 'words', s.words)); b.onclick = () => { hit = { at: s.at, length: s.wide ? s.words.length * 2 : s.words.length }; look('bytes'); show(s.at); at('rows').focus(); }; return b; }),
+        ...(l.length ? [] : [make('p', 'sub', only ? 'No text like that' : 'No text of six letters or more')]), ...(l.length > 500 ? [make('p', 'sub', 'The first 500 are shown. Type above to see fewer.')] : []));
+    }
+    if (view === 'mix') {
+      const ns = 'http://www.w3.org/2000/svg', svg = at('bars'), n = whole.parts.length; svg.setAttribute('viewBox', `0 0 ${Math.max(1, n)} 8`);
+      svg.replaceChildren(...whole.parts.map((bits, i) => { const r = document.createElementNS(ns, 'rect'); for (const [k, v] of Object.entries({ x: i + .08, y: 8 - bits, width: .84, height: bits })) r.setAttribute(k, v); return r; }));
+      at('mean').textContent = `Whole file: ${whole.mean.toFixed(2)} of 8 bits for each byte`; point(Math.min(here, n - 1));
+    }
+    if (view === 'sums') at('list').replaceChildren(...Object.entries(whole.sums).flatMap(([k, v]) => [make('dt', '', k), make('dd', '', v)]));
+  }
+  function idleViews() { const wait = make('p', 'sub', 'Not read yet. Press Read whole file.'); at('many').textContent = ''; at('strings').replaceChildren(wait); at('bars').replaceChildren(); at('mean').textContent = wait.textContent; at('part').textContent = ''; at('show').disabled = true; at('list').replaceChildren(make('dt', '', wait.textContent)); }
+  // The part the owner points at, by mouse or keys
+  function point(i) {
+    const n = whole?.parts.length ?? 0; at('show').disabled = !n; if (!n) { at('part').textContent = ''; return; }
+    here = Math.max(0, Math.min(n - 1, i)); [...at('bars').children].forEach((r, k) => r.classList.toggle('here', k === here));
+    const words = `${number(here * whole.step)} to ${number(Math.min(file.size, (here + 1) * whole.step) - 1)}: ${whole.parts[here].toFixed(2)} bits`; at('part').textContent = words;
+    for (const [k, v] of [['aria-valuemin', 1], ['aria-valuemax', n], ['aria-valuenow', here + 1], ['aria-valuetext', words]]) at('bars').setAttribute(k, v);
+  }
+  const under = (e) => { const b = at('bars').getBoundingClientRect(); return Math.floor((e.clientX - b.x) / b.width * (whole?.parts.length ?? 0)); };
+  at('bars').onpointermove = (e) => { if (whole) point(under(e)); };
+  at('bars').onclick = (e) => { if (whole) { point(under(e)); at('bars').focus(); } };
+  at('bars').onkeydown = (e) => { const to = { ArrowLeft: here - 1, ArrowRight: here + 1, Home: 0, End: PARTS }[e.key]; if (to !== undefined && whole) { e.preventDefault(); point(to); } if (e.key === 'Enter' && whole) at('show').click(); };
+  at('show').onclick = () => { hit = null; look('bytes'); show(here * whole.step); at('rows').focus(); };
+
+  // ---- Presses and keys
+  const page = () => wide() * room();
+  at('again').onclick = at('anew').onclick = open;
+  at('read').onclick = () => { if (at('read').textContent === 'Stop') { reading++; at('how').textContent = 'Stopped'; idle(); } else readAll(); };
+  for (const b of at('views').children) b.onclick = () => { look(b.dataset.view); if (b.dataset.view === 'bytes') show(from); };
+  at('back').onclick = () => { hit = null; show(from - page()); };
+  at('next').onclick = () => { hit = null; show(from + page()); };
+  at('go').onclick = () => { const n = placeOf(at('where').value); if (!(n >= 0 && n < file.size)) return told('Not a place in this file. Type a number, or one with 0x in front.', true); hit = { at: n, length: 1 }; told(''); show(n); };
+  at('find').onclick = seek;
+  at('what').oninput = at('as').onchange = () => { hit = null; hunting = 0; told(''); };
+  at('what').onkeydown = (e) => { if (e.key === 'Enter') seek(); };
+  at('where').onkeydown = (e) => { if (e.key === 'Enter') at('go').click(); };
+  at('only').oninput = draw;
+  at('rows').onkeydown = (e) => {
+    const w = wide(), to = { ArrowUp: from - w, ArrowDown: from + w, PageUp: from - page(), PageDown: from + page(), Home: 0, End: file.size - page() + w }[e.key];
+    if (to !== undefined && !e.metaKey) { e.preventDefault(); show(Math.max(0, to)); }
+  };
+  let later; addEventListener('resize', () => { clearTimeout(later); later = setTimeout(() => file && view === 'bytes' && show(from), 150); });
+  addEventListener('focus', () => { if (!at('start').hidden) open(); });   // back from Mods: perhaps there is a file now
+  open();
+</script>

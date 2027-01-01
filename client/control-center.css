@@ -1,0 +1,61 @@
+/* the tray at the right of the task bar, and the control center it opens */
+.tray { display: inline-flex; align-items: center; gap: 10px; padding: 0 8px; color: var(--white); background: none; border: 2px solid transparent; cursor: pointer }
+.tray[aria-expanded="true"] { border-color: var(--white) }
+.tray .t-clock { color: var(--yellow) }
+.tray .off { opacity: .55 }
+.tray [data-tray="sound"] { display: inline-flex; align-items: center }
+.tray .t-load { display: inline-flex; align-items: flex-end; gap: 2px; height: 16px; margin: 0 }
+.tray .t-load i { width: 5px; background: var(--yellow) }
+.center {
+  position: absolute; right: 8px; bottom: calc(100% + 6px); z-index: 5; width: min(360px, calc(100vw - 16px)); padding: 10px;
+  max-height: calc(100dvh - 60px); overflow-y: auto; overscroll-behavior: contain;
+  color: #EAF4FF; border-radius: 16px;
+  background: linear-gradient(135deg, rgba(255, 255, 255, .17), rgba(255, 255, 255, 0) 40%), rgba(10, 26, 60, .78);
+  -webkit-backdrop-filter: blur(16px) saturate(1.7); backdrop-filter: blur(16px) saturate(1.7);
+  box-shadow: inset 1px 1px 0 rgba(255, 255, 255, .42), 0 12px 32px rgba(0, 0, 0, .45);
+}
+html[data-win="paper"] .center { background: #0A1A3C; -webkit-backdrop-filter: none; backdrop-filter: none }
+.cc-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-flow: dense; gap: 8px }
+.cc-cell { display: flex; flex-direction: column; gap: 4px; min-width: 0 }
+.cc-cell.wide { grid-column: span 2 }
+.cc-cell > .cc-mod { flex: none }
+.cc-mod { padding: 6px 8px; color: inherit; background: rgba(255, 255, 255, .12); border: 0; border-radius: 12px; text-align: left; overflow: hidden }
+.tray .t-power { display: inline-flex; align-items: center }
+.cc-row { display: flex; flex-wrap: nowrap; align-items: center; justify-content: space-between; gap: 8px; min-height: 36px; height: 36px; box-sizing: border-box }
+.cc-row .k-seg { flex: none }
+.cc-l { display: inline-flex; align-items: center; gap: 6px; min-width: 0; overflow: hidden; white-space: nowrap }
+.cc-clock, .cc-counts, .cc-load { display: flex; flex-wrap: wrap; align-items: center; gap: 6px }
+.cc-counts { justify-content: space-around }
+.cc-n { display: inline-flex; align-items: center; gap: 5px }
+.cc-load { flex-direction: column; align-items: stretch }
+.cc-clock .time { font-size: 40px; line-height: 36px }
+.cc-m { display: grid; grid-template-columns: 64px 1fr; gap: 6px; align-items: center; width: 100%; padding: 0; color: inherit; background: none; border: 0; text-align: left; cursor: pointer }
+.cc-m i { display: block; height: 8px; background: var(--yellow) }
+.cc-foot { grid-column: span 2; display: flex; align-items: center; justify-content: flex-end; gap: 8px }
+.center :focus-visible { outline: 2px solid #FFFFFF; outline-offset: 2px }   /* the kit's controls keep their own ring (kit.css comes later) */
+.tray { touch-action: none }
+.tray.drag { cursor: grabbing }
+.tray .lift { position: relative; z-index: 1; opacity: .8 }
+.cc-ctl { display: flex; flex-wrap: nowrap; align-items: center; gap: 4px; min-width: 0 }
+.cc-ctl .cc-l { flex: none }
+.cc-mv { display: flex; gap: 4px }
+.center:has(.cc-mac) { width: min(420px, calc(100vw - 16px)) }
+.center.cc-wait { visibility: hidden }   /* the very first open, while This Mac measures itself */
+.cc-mac { display: block; width: 100%; height: 420px; margin-top: 8px; border: 0; border-radius: 12px; background: none }
+
+.cc-phone { display: flex; flex-direction: column; gap: 6px }
+.ph-row { display: flex; align-items: center; gap: 8px; min-height: 24px }
+.ph-row > .cc-l, .ph-row > .n { flex: 1; min-width: 0 }
+.ph-row.warn { flex-wrap: wrap }
+.ph-row.warn > .n { flex-basis: 200px; color: var(--yellow) }
+.ph-row.bad { color: #FF9A9A; overflow-wrap: anywhere }
+.ph-row .mut, .ph-left { color: #9FB4D8 }
+.ph-act { display: inline-flex; gap: 8px }
+.ph-t { padding-left: 14px; color: #9FB4D8 }
+.ph-in { display: flex; flex-wrap: wrap; gap: 12px; align-items: center }
+.ph-in .qr { width: 168px; height: 168px; flex: none }
+.ph-in > div { display: grid; gap: 8px; justify-items: start }
+.ph-code { font: 28px/32px var(--k-mono, monospace); letter-spacing: 1px; user-select: text }
+/* plain letters (Settings.text) */
+html[data-text="plain"]:not(.ph) .cc-clock .time { font-size: 28px }
+html[data-text="plain"]:not(.ph) .ph-code { font-size: 20px }

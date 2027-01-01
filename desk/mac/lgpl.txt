@@ -1,0 +1,17 @@
+Parts of this app under the GNU Lesser General Public License
+
+The Bakery itself is under Apache-2.0. Two programs in the app are built and published by others, and are passed on here unchanged. They hold libraries under the LGPL, version 2 or 2.1, and you may take version 2.1 for all of them. Its text is in LGPL-2.1.txt beside this file.
+
+Bun 1.4.5                     Contents/Resources/bun/bun
+  JavaScriptCore, of WebKit   https://github.com/oven-sh/WebKit/tree/d6375c72affe0f70222cdcb45012b10f0bf3a9d5
+  TinyCC                      https://github.com/oven-sh/tinycc/tree/05f0fafaa3be31e31d7b4b5c17dc60f62c991171
+  Both are inside the one program. Its own source, and how to build it with a library you changed: https://github.com/oven-sh/bun/tree/bun-v1.4.5 and Bun.txt beside this file.
+
+Electron 45.4.1               Contents/Frameworks/Electron Framework.framework
+  FFmpeg                      https://chromium.googlesource.com/chromium/third_party/ffmpeg/+/9db86ce5b5b454dfc96c435f9f0723012980c37f
+                              a file of its own, Versions/A/Libraries/libffmpeg.dylib: you can put another in its place
+  Blink, of Chromium 156.0.8078.100, in part
+                              https://chromium.googlesource.com/chromium/src/+/refs/tags/156.0.8078.100
+  Its own source, and how to build it: https://github.com/electron/electron/tree/v45.4.1. All its notices: Chromium.html beside this file.
+
+You may change these libraries for your own use, put them back into the app, and take the app apart to find faults in what you changed. Nothing in the licence of The Bakery forbids it. An app you changed has to be signed again on your Mac: sh desk/mac/sign.sh app "/Applications/The Bakery.app", from the source of The Bakery.

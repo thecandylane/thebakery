@@ -1,0 +1,15 @@
+{
+  "id": "bakery.domain",
+  "version": "1.0.0",
+  "title": "Domain lookup",
+  "publisher": "bakery",
+  "bakery": ">=1.0.0",
+  "platforms": ["darwin", "linux", "win32"],
+  "windows": [{ "id": "main", "page": "index.html", "icon": "globe", "color": "cyan", "w": 620, "h": 600 }],
+  "rights": {
+    "net": [
+      "cloudflare-dns.com", "api.certspotter.com", "data.iana.org",
+      "rdap.verisign.com", "rdap.publicinterestregistry.org", "rdap.identitydigital.services", "pubapi.registry.google", "rdap.centralnic.com", "rdap.nominet.uk", "rdap.radix.host"
+    ]
+  }
+}

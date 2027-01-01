@@ -1,0 +1,33 @@
+// Steps for browser.mjs: looks at data on a phone, with fingers. The page, the door and the looks are the real ones, in a folder of their own; every word is made up. The list and its search, the rows and more
+// of them, the chart, the Mac changing the look, a file that is gone, the line lost.   node desk/e2e/browser.mjs desk/e2e/phone-data.mjs <folder> [port]
+import assert from 'node:assert/strict';
+import { mkdtempSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { endAll } from '../data-files.ts';
+import { loaves } from './data.mjs';
+import { phoneIn, phonePlace } from './phone-docs.mjs';
+
+export default async ({ go, js, shot, nap, send }) => {
+  const at = await phonePlace(), F = mkdtempSync(join(tmpdir(), 'phone-data-')), { looks, front, logs, line } = at, sub = () => js(`document.querySelector('.ph-data .ph-ti small')?.textContent ?? ''`), T0 = Date.now(), step = (t) => { console.log(`${((Date.now() - T0) / 1000).toFixed(1)}s`, t); };
+  const wait = async (what, f) => { for (let i = 0; i < 150; i++) { if (await f()) return; await nap(100); } await shot('phone-data-stuck'); assert.fail(`waited for ${what}: ${await sub()} | ${await js('document.body.innerText.slice(0, 400)')} | ${logs.join(' | ')}`); };
+  const tap = async (sel) => { const p = await js(`(() => { const e = document.querySelector(${JSON.stringify(sel)}); if (!e) return null; const b = e.getBoundingClientRect(); return [b.x + b.width / 2, b.y + b.height / 2]; })()`); assert.ok(p, `nothing at ${sel}`); await send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: p[0], y: p[1] }] }); await send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); await nap(200); };
+  const cell = (r, c) => js(`document.querySelectorAll('.ph-data tbody tr')[${r}]?.querySelectorAll('td')[${c}]?.textContent ?? null`), long = () => js(`document.querySelectorAll('.ph-data tbody tr').length`);
+  try {
+    await loaves(join(F, 'loaves.csv'), 20000); writeFileSync(join(F, 'prices.csv'), 'loaf,price\nRye,4.5\n'); const src = await looks.files.add(join(F, 'loaves.csv')), few = await looks.files.add(join(F, 'prices.csv'));
+    const l = await looks.make({ title: 'Loaves', project: 'shop', delta: [{ look: { files: [src], sql: "select shop, date_trunc('month', day) as month, sum(pieces) as sold from loaves group by all order by month, shop", chart: { kind: 'line', x: 'month', y: ['sold'], by: 'shop' }, see: 'chart' } }] }), all = await looks.make({ title: 'Every sale', project: 'shop', delta: [{ look: { files: [src] } }] }); await looks.make({ title: 'Prices', delta: [{ look: { files: [few] } }] });
+    await phoneIn({ go, js, send }, at, wait); assert.equal(await js(`performance.getEntriesByType('resource').some((e) => /data-chart|phone-data/.test(e.name))`), false, 'nothing of it at the start'); await tap('.ph-hd [data-k=menu]'); await wait('the entry', () => js(`!!document.querySelector('[data-k=data]')`)); await js(`document.querySelector('[data-k=data]').scrollIntoView({ block: 'center' })`); await shot('phone-data-entry'); await tap('[data-k=data]');
+    await wait('three of them', () => js(`document.querySelectorAll('[data-doc]').length === 3`)); await shot('phone-data-list'); await js(`{ const q = document.querySelector('[type=search]'); q.value = 'every'; q.dispatchEvent(new Event('input')); }`); await wait('the one', () => js(`document.querySelectorAll('[data-doc]').length === 1`)); await tap(`[data-doc="${all.id}"]`);
+
+    step('rows'); await wait('the rows', async () => (await cell(0, 0)) === '2026-01-01'); assert.equal(await sub(), '20,000 rows'); assert.ok(await js(`document.querySelector('.pd-see').hidden`), 'no chart, no choice'); await nap(200); await shot('phone-data-rows'); assert.ok(await js('document.documentElement.scrollWidth <= innerWidth')); const n = await long(); for (let i = 0; i < 20 && (await long()) <= n; i++) { await js(`{ const b = document.querySelector('.ph-data .ps-b'); b.scrollTop = b.scrollHeight; }`); await nap(200); } assert.ok((await long()) > n, 'more come'); assert.equal(await js(`document.querySelectorAll('.ph-data tbody th')[${n}].textContent`), String(n + 1));
+    assert.equal(await js(`document.querySelectorAll('.ph-data input, .ph-data textarea, .ph-data [contenteditable]').length`), 0, 'to look at only');
+
+    step('chart'); await js(`document.querySelector('.ph-hd [data-k=back]').click()`); await wait('the list', () => js(`!!document.querySelector('.ph-page [type=search]')`)); await js(`{ const q = document.querySelector('[type=search]'); q.value = ''; q.dispatchEvent(new Event('input')); }`); await wait('all again', () => js(`!!document.querySelector('[data-doc="${l.id}"]')`)); await tap(`[data-doc="${l.id}"]`);
+    await wait('the lines', () => js(`!!document.querySelector('.ph-data svg path')`)); await nap(200); assert.equal(await js(`document.querySelectorAll('.dc-name').length`), 4); assert.ok(await js('document.documentElement.scrollWidth <= innerWidth')); await shot('phone-data-chart'); await tap('[data-k=see-table]'); await wait('its rows', async () => (await cell(0, 0)) === 'Harbour'); await shot('phone-data-answer'); assert.equal(await sub(), '48 rows');
+
+    step('the Mac changes it'); const d = await looks.one(l.id), look = d.delta[0].look; await looks.save({ id: l.id, rev: d.rev, key: 'mac.1', delta: [{ look: { ...look, sql: 'select shop, sum(pieces) as sold from loaves group by shop order by shop', chart: null, see: 'table' } }] }); await wait('the new answer', async () => (await sub()) === '4 rows' && (await long()) === 4);
+    step('the line'); line.down = true; front.closeAllConnections(); await wait('no line', async () => (await sub()) === 'No connection'); line.down = false; await wait('and back', async () => (await sub()) === '4 rows');
+    step('the file goes'); renameSync(join(F, 'prices.csv'), join(F, 'x.csv')); await js(`document.querySelector('.ph-hd [data-k=back]').click()`); await wait('the list', () => js(`document.querySelectorAll('[data-doc]').length === 3`)); await js(`[...document.querySelectorAll('[data-doc]')].find((x) => x.textContent.includes('Prices')).click()`); await wait('it says so', async () => /Gone: prices\.csv/.test(await js(`document.querySelector('.ph-data').innerText`))); await shot('phone-data-gone');
+    assert.deepEqual(await js('refused'), [], 'the page works under the door\'s policy'); assert.ok(!/Loaves|Harbour|pieces/i.test(logs.join('\n')), 'nothing of it is in the log'); console.log('PHONE DATA OK');
+  } finally { endAll(); at.end(); rmSync(F, { recursive: true, force: true }); }
+};

@@ -1,0 +1,487 @@
+<style>
+  html { color-scheme: dark; background: #0A1234; color: #D4EEFF; font-variant-numeric: tabular-nums }
+  body { overflow: auto; padding: 10px 14px 14px }
+  [hidden] { display: none !important }
+  p { margin: 4px 0 } h2 { margin: 16px 0 4px; font: inherit; color: var(--white) }
+  .sub { color: #B8C9E0 } .warn { color: #FF8A8A } .line { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center } .grow { flex: 1; min-width: 0; overflow-wrap: anywhere }
+  .link { padding: 4px 0; color: #B8C9E0; background: none; border: 0; text-decoration: underline; cursor: pointer }
+  .btn:disabled { opacity: .5; cursor: default }
+  label { display: block; margin-top: 8px } input:not([type]) { width: 100%; min-height: 34px; padding: 2px 8px; color: var(--white); background: #050A20; border: 1px solid #B8C9E0; font-family: var(--k-mono) }
+  fieldset { display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 8px 0 0; padding: 0; border: 0 } legend { float: left; margin-right: 16px } fieldset label { display: flex; gap: 6px; align-items: center; margin: 0 } input[type=checkbox] { width: 18px; height: 18px; margin: 0; accent-color: var(--lcyan) }
+
+  /* The test text: what you type lies exactly over a copy of it that has the marks. The copy gives the height, so the two never scroll apart. */
+  .paper { position: relative; max-height: 240px; overflow: auto; background: #050A20; border: 1px solid #B8C9E0 }
+  .paper pre, .paper textarea { margin: 0; padding: 6px 8px; border: 0; font: inherit; font-family: var(--k-mono); line-height: 24px; letter-spacing: 0; white-space: pre-wrap; overflow-wrap: anywhere; word-break: normal; tab-size: 8 }
+  .paper pre { min-height: 84px; color: transparent } .paper textarea { position: absolute; inset: 0; width: 100%; height: 100%; overflow: hidden; resize: none; color: var(--white); background: none }
+  .paper:focus-within { outline: 2px solid var(--yellow) } .paper textarea:focus-visible { outline: none; box-shadow: none }
+  mark { color: inherit; background: #1F5FBF } mark.b { background: #7A3FA8 } mark.none { box-shadow: -2px 0 0 #55FFFF }
+  mark i { font-style: normal } .g1 { box-shadow: inset 0 -3px 0 #FFE74A } .g2 { box-shadow: inset 0 -3px 0 #6BE36B } .g3 { box-shadow: inset 0 -3px 0 #FF9A5A } .g0 { box-shadow: inset 0 -3px 0 #FF9AD5 }
+
+  #list { max-height: 260px; overflow: auto } .hit { padding: 6px 0; border-bottom: 1px solid rgba(184, 201, 224, .25) } .hit b, .hit span b { font-weight: normal; color: var(--white); font-family: var(--k-mono); white-space: pre-wrap; overflow-wrap: anywhere } .part { padding: 0 4px }
+  pre.out { max-height: 200px; overflow: auto; margin: 4px 0; padding: 6px 8px; background: #050A20; color: var(--white); font-family: var(--k-mono); white-space: pre-wrap; overflow-wrap: anywhere }
+  #plain ul { margin: 0; padding-left: 20px } #plain > ul { padding-left: 18px } #plain li { overflow-wrap: anywhere }
+</style>
+<main>
+  <label>Pattern <input id="pattern" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="5000"></label>
+  <p id="wrong" class="warn" role="alert"></p>
+  <fieldset id="flags"><legend>Flags</legend></fieldset>
+  <label for="text">Test text</label>
+  <div class="paper"><pre id="marks" aria-hidden="true"></pre><textarea id="text" spellcheck="false" autocapitalize="off" maxlength="300000"></textarea></div>
+  <p id="count" role="status"></p>
+  <div id="found" hidden><h2>Matches</h2><div id="list" tabindex="0" role="region" aria-label="Matches"></div></div>
+  <label>Replace with <input id="swap" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="5000"></label>
+  <div id="swapped" hidden><pre class="out" id="result" tabindex="0" role="region" aria-label="Text after replacing"></pre><button class="link" id="copy">Copy</button> <span id="copied" class="sub" role="status"></span></div>
+  <div id="says" hidden><h2>What it says</h2><div id="plain"></div></div>
+  <h2>Kept patterns</h2>
+  <div id="kept"></div>
+  <p><button class="btn" id="keep">Keep this pattern</button></p>
+  <p id="note" class="warn" role="status"></p>
+  <p class="sub">These are JavaScript's patterns. Other languages differ a little.</p>
+</main>
+<script>
+  // ==== Part 1: patterns, as plain data. Nothing in this part touches the page, so the check runs it by itself (desk/e2e/app-regex.mjs).
+  //
+  // Why not simply use the browser's own RegExp? A pattern such as (a+)+$ can keep it busy for years, and nothing can stop it: a sealed page may not start a worker, and a window waits for its script.
+  // So the pattern is read into a tree here. The tree is good for two things: it is said in plain words, and it is matched step by step by a small machine that can stop at any step.
+  // RegExp still has two jobs that never take long: it says whether a pattern is right, and whether ONE character fits (\w, [a-z], \p{L}, upper and lower case).
+
+  // ---- reading: a pattern that RegExp took becomes a tree
+  function read(source, flags) {
+    const u = flags.includes('u');
+    let at = 0, groups = 0, total = 0, named = false;
+    // How many groups there are has to be known before: \3 is a group if there are three, and a character if not.
+    for (let i = 0, inSet = false; i < source.length; i++) {
+      if (source[i] === '\\') i++;
+      else if (inSet) inSet = source[i] !== ']';
+      else if (source[i] === '[') inSet = true;
+      else if (source[i] === '(') { const name = /^\(\?<(?![=!])/.test(source.slice(i, i + 4)); if (name) named = true; if (name || source[i + 1] !== '?') total++; }
+    }
+    const take = (re) => { re.lastIndex = at; const m = re.exec(source); if (m) at = re.lastIndex; return m; };
+    const char = (code) => ({ t: 'char', code });
+
+    function either() {
+      const of = [row()];
+      while (source[at] === '|') { at++; of.push(row()); }
+      return of.length === 1 ? of[0] : { t: 'either', of };
+    }
+    function row() {
+      const of = [];
+      while (at < source.length && source[at] !== '|' && source[at] !== ')') {
+        const first = groups + 1, start = at, one = atom();
+        const q = take(/(?:([*+?])|\{(\d+)(?:(,)(\d*))?\})(\??)/y);
+        if (!q) { of.push(one); continue; }
+        const min = q[1] ? (q[1] === '+' ? 1 : 0) : Number(q[2]), max = q[1] ? (q[1] === '?' ? 1 : Infinity) : q[3] ? (q[4] ? Number(q[4]) : Infinity) : min;
+        of.push({ t: 'many', min, max, lazy: q[5] === '?', of: one, first, last: groups, src: source.slice(start, at) });
+      }
+      return { t: 'row', of };
+    }
+    function atom() {
+      const c = source[at];
+      if (c === '^') { at++; return { t: 'start' }; }
+      if (c === '$') { at++; return { t: 'end' }; }
+      if (c === '.') { at++; return { t: 'set', src: '.' }; }
+      if (c === '[') { const m = take(/\[(?:[^\]\\]|\\[^])*\]/y); return { t: 'set', src: m[0] }; }
+      if (c === '(') return group();
+      if (c === '\\') return escape();
+      const code = u ? source.codePointAt(at) : source.charCodeAt(at);
+      at += code > 0xFFFF ? 2 : 1;
+      return char(code);
+    }
+    function group() {
+      let made;
+      const look = take(/\(\?(<?)([=!])/y);
+      if (look) made = { t: 'look', behind: !!look[1], not: look[2] === '!' };
+      else {
+        const mild = take(/\(\?([ims]*)(?:-([ims]*))?:/y);
+        if (mild) made = { t: 'plain', on: mild[1], off: mild[2] ?? '' };
+        else { const name = take(/\(\?<([^>]*)>/y); if (!name) at++; made = { t: 'group', n: ++groups, name: name ? unescaped(name[1]) : '' }; }
+      }
+      made.of = either();
+      at++;   // the closing one
+      return made;
+    }
+    const unescaped = (name) => name.replace(/\\u\{([0-9a-f]+)\}|\\u([0-9a-f]{4})/gi, (_, a, b) => (a ? String.fromCodePoint(parseInt(a, 16)) : String.fromCharCode(parseInt(b, 16))));
+    function escape() {
+      let m;
+      if (m = take(/\\([bB])/y)) return { t: 'word', not: m[1] === 'B' };
+      if (m = take(/\\[dDsSwW]/y)) return { t: 'set', src: m[0] };
+      if (u && (m = take(/\\[pP]\{[^}]*\}/y))) return { t: 'set', src: m[0] };
+      if ((u || named) && (m = take(/\\k<([^>]*)>/y))) return { t: 'again', name: unescaped(m[1]) };
+      if (m = /^\\([1-9]\d*)/.exec(source.slice(at, at + 12))) if (u || Number(m[1]) <= total) { at += m[0].length; return { t: 'again', n: Number(m[1]) }; }
+      if (!u && (m = take(/\\([0-3][0-7]{0,2}|[4-7][0-7]?)/y))) return char(parseInt(m[1], 8));   // an old way to write a character
+      if (m = take(/\\0/y)) return char(0);
+      if (m = take(/\\x([0-9a-fA-F]{2})/y)) return char(parseInt(m[1], 16));
+      if (u && (m = take(/\\u\{([0-9a-fA-F]+)\}/y))) return char(parseInt(m[1], 16));
+      if (u && (m = take(/\\u([dD][89abAB][0-9a-fA-F]{2})\\u([dD][c-fC-F][0-9a-fA-F]{2})/y))) return char(String.fromCharCode(parseInt(m[1], 16), parseInt(m[2], 16)).codePointAt(0));
+      if (m = take(/\\u([0-9a-fA-F]{4})/y)) return char(parseInt(m[1], 16));
+      if (m = take(/\\c([a-zA-Z])/y)) return char(m[1].charCodeAt(0) % 32);
+      if (source.startsWith('\\c', at)) { at++; return char(92); }   // \c with no letter after it: the backslash is itself
+      if (m = take(/\\([tnvfr])/y)) return char({ t: 9, n: 10, v: 11, f: 12, r: 13 }[m[1]]);
+      at++;
+      const code = u ? source.codePointAt(at) : source.charCodeAt(at);
+      at += code > 0xFFFF ? 2 : 1;
+      return char(code);
+    }
+    const tree = either();
+    return { tree, groups: total, u };
+  }
+
+  // ---- does ONE character fit? RegExp knows, and what it said is remembered.
+  const hex = (code) => (code > 0xFFFF ? `\\u{${code.toString(16)}}` : `\\u${code.toString(16).padStart(4, '0')}`);
+  function fits(src, flags) {
+    const re = new RegExp(`^(?:${src})$`, flags), low = new Uint8Array(256), high = new Map();
+    return (code) => {
+      if (code < 256) return (low[code] ||= re.test(String.fromCharCode(code)) ? 2 : 1) === 2;
+      let yes = high.get(code);
+      if (yes === undefined) high.set(code, yes = re.test(String.fromCodePoint(code)));
+      return yes;
+    };
+  }
+
+  // ---- from the tree to a list of small orders for the machine
+  // Registers: two for each group (where it begins and ends, -1: not there), and two for each loop and each look around.
+  function build({ tree, groups, u }, flags) {
+    const code = [], names = {};
+    let registers = 2 * groups + 2;
+    const collect = (n) => { if (n.t === 'group' && n.name) (names[n.name] ??= []).push(n.n); for (const x of Array.isArray(n.of) ? n.of : n.of ? [n.of] : []) collect(x); };
+    collect(tree);
+    const put = (order) => code.push(order) - 1;
+    const single = (n, f) => {
+      if (n.t === 'char') return f.i ? fits(hex(n.code), u ? 'iu' : 'i') : (c) => c === n.code;
+      return fits(n.src, (f.i ? 'i' : '') + (f.s ? 's' : '') + (u ? 'u' : ''));
+    };
+    function emit(n, back, f) {
+      switch (n.t) {
+        case 'char': case 'set': put({ op: 'one', test: single(n, f), back }); break;
+        case 'row': for (const x of back ? [...n.of].reverse() : n.of) emit(x, back, f); break;
+        case 'either': {
+          const ends = [];
+          n.of.forEach((x, i) => {
+            if (i === n.of.length - 1) return emit(x, back, f);
+            const fork = put({ op: 'fork' }); emit(x, back, f); ends.push(put({ op: 'go' })); code[fork].to = code.length;
+          });
+          for (const e of ends) code[e].to = code.length;
+          break;
+        }
+        case 'group': put({ op: 'save', r: 2 * n.n + (back ? 1 : 0) }); emit(n.of, back, f); put({ op: 'save', r: 2 * n.n + (back ? 0 : 1) }); break;
+        case 'plain': { const g = { ...f }; for (const x of n.on) g[x] = true; for (const x of n.off) g[x] = false; emit(n.of, back, g); break; }
+        case 'start': case 'end': put({ op: n.t, lines: f.m }); break;
+        case 'word': put({ op: 'word', not: n.not, test: fits('\\w', (f.i ? 'i' : '') + (u ? 'u' : '')) }); break;
+        case 'again': put({ op: 'again', back, of: n.name ? names[n.name] : [n.n], same: f.i ? alike(u) : null }); break;
+        case 'look': { const r = registers; registers += 2; const o = put({ op: 'look', not: n.not, r }); emit(n.of, n.behind, f); put({ op: 'looked', not: n.not, r }); code[o].to = code.length; break; }
+        case 'many': {
+          if (n.max === 0) break;
+          if (!n.lazy && (n.of.t === 'char' || n.of.t === 'set')) { put({ op: 'run', test: single(n.of, f), min: n.min, max: n.max, back }); break; }
+          const r = registers; registers += 2;
+          put({ op: 'zero', r });
+          const loop = put({ op: 'loop', r, min: n.min, max: n.max, lazy: n.lazy });
+          put({ op: 'enter', r, from: 2 * n.first, to: 2 * n.last + 2 });
+          emit(n.of, back, f);
+          put({ op: 'go', to: loop });
+          code[loop].to = code.length;
+        }
+      }
+    }
+    emit(tree, false, { i: flags.includes('i'), m: flags.includes('m'), s: flags.includes('s') });
+    put({ op: 'done' });
+    return { code, registers, groups, names, u };
+  }
+  const alike = (u) => { const known = new Map(); return (a, b) => { if (a === b) return true; if (!known.has(a)) known.set(a, fits(hex(a), u ? 'iu' : 'i')); return known.get(a)(b); }; };
+
+  // ---- the machine
+  // It goes forward through the orders. At each fork it puts the other way on a pile; when it is stuck, it takes the last one off the pile and goes on from there. That is what RegExp does too.
+  // run(ms) works for about that long and says 'more', 'match' (see .at) or 'end'. Between two calls everything stands still, so whoever calls can stop.
+  const PILE = 1_000_000, LINE = /[\n\r\u2028\u2029]/;
+  function machine(program, text) {
+    const { code, registers, u } = program, blank = new Array(registers).fill(-1), size = text.length;
+    const after = (p) => (u ? text.codePointAt(p) : text.charCodeAt(p));
+    const before = (p) => { if (u && p > 1) { const c = text.codePointAt(p - 2); if (c > 0xFFFF) return c; } return text.charCodeAt(p - 1); };
+    const wide = (c) => (u && c > 0xFFFF ? 2 : 1);
+    let pile = [], pc = 0, pos = 0, regs = blank, start = 0, over = false;
+    const begin = (from) => { pile = []; pc = 0; pos = start = from; regs = blank; };
+    const back = () => {   // the last other way; false when there is none
+      const w = pile.at(-1);
+      if (!w) return false;
+      pc = w.pc; pos = w.pos; regs = w.regs;
+      if (w.end === undefined || w.pos === w.end) pile.pop();
+      else w.pos += w.pos > w.end ? -wide(before(w.pos)) : wide(after(w.pos));   // a run gives back one character
+      return true;
+    };
+    const set = (r, v) => { regs = regs.slice(); regs[r] = v; };
+    const me = {
+      at: null,
+      from(p) { over = p > size; if (!over) begin(p); },
+      run(ms, sticky = false) {
+        const till = performance.now() + ms;
+        let steps = 0;
+        while (!over) {
+          if (++steps >= 4096) { steps = 0; if (performance.now() >= till) return 'more'; }
+          if (pile.length > PILE) throw new Error('It needs too much memory');
+          const o = code[pc++];
+          let ok = true;
+          switch (o.op) {
+            case 'one': {
+              if (o.back ? pos === 0 : pos === size) { ok = false; break; }
+              const c = o.back ? before(pos) : after(pos);
+              if (ok = o.test(c)) pos += o.back ? -wide(c) : wide(c);
+              break;
+            }
+            case 'run': {
+              let n = 0, least = pos;
+              for (; n < o.max && (o.back ? pos > 0 : pos < size); n++) { const c = o.back ? before(pos) : after(pos); if (!o.test(c)) break; pos += o.back ? -wide(c) : wide(c); if (n + 1 === o.min) least = pos; }
+              steps += n >> 3;
+              if (ok = n >= o.min) if (pos !== least) pile.push({ pc, pos: pos + (o.back ? wide(after(pos)) : -wide(before(pos))), regs, end: least });
+              break;
+            }
+            case 'fork': pile.push({ pc: o.to, pos, regs }); break;
+            case 'go': pc = o.to; break;
+            case 'save': set(o.r, pos); break;
+            case 'zero': regs = regs.slice(); regs[o.r] = 0; regs[o.r + 1] = -1; break;
+            case 'loop': {
+              const n = regs[o.r];
+              if (n > o.min && pos === regs[o.r + 1]) { ok = false; break; }   // a round that took nothing is no round, or it would go on for ever
+              if (n >= o.max) pc = o.to;
+              else if (n >= o.min) { if (o.lazy) { pile.push({ pc, pos, regs }); pc = o.to; } else pile.push({ pc: o.to, pos, regs }); }
+              break;
+            }
+            case 'enter': regs = regs.slice(); regs[o.r]++; regs[o.r + 1] = pos; for (let r = o.from; r < o.to; r++) regs[r] = -1; break;
+            case 'start': ok = pos === 0 || o.lines && LINE.test(text[pos - 1]); break;
+            case 'end': ok = pos === size || o.lines && LINE.test(text[pos]); break;
+            case 'word': { const w = (p) => p >= 0 && p < size && o.test(text.charCodeAt(p)); ok = (w(pos - 1) !== w(pos)) !== o.not; break; }
+            case 'again': {
+              const n = o.of.find((x) => regs[2 * x] >= 0 && regs[2 * x + 1] >= 0);
+              if (n === undefined) break;   // a group that is not there is the same as nothing
+              const a = regs[2 * n], long = regs[2 * n + 1] - a, b = o.back ? pos - long : pos;
+              ok = b >= 0 && b + long <= size;
+              for (let i = 0; ok && i < long;) { const x = after(a + i), y = after(b + i); ok = o.same ? o.same(x, y) : x === y; i += wide(x); steps++; }
+              if (ok) pos = o.back ? b : b + long;
+              break;
+            }
+            case 'look': regs = regs.slice(); regs[o.r] = pile.length; regs[o.r + 1] = pos; if (o.not) pile.push({ pc: o.to, pos, regs }); break;
+            case 'looked': pile.length = regs[o.r]; if (o.not) ok = false; else pos = regs[o.r + 1]; break;
+            case 'done': me.at = [start, pos, ...regs.slice(2, 2 * program.groups + 2)]; over = true; return 'match';
+          }
+          if (!ok && !back()) {
+            if (sticky || start >= size) over = true; else begin(start + wide(after(start)));
+          }
+        }
+        return 'end';
+      },
+    };
+    begin(0);
+    return me;
+  }
+
+  // ---- all matches, one after the other. next(ms) works for about that long and says whether there is more to do.
+  // at: [begin, end, begin of group 1, end of group 1, ...], -1 for a group that is not there
+  function search(source, flags, text, most = Infinity) {
+    const program = build(read(source, flags), flags), m = machine(program, text), hits = [];
+    return {
+      hits, names: program.names, groups: program.groups, more: false,   // more: there may be more than `most`
+      next(ms) {
+        const till = performance.now() + ms;
+        for (;;) {
+          const said = m.run(Math.max(1, till - performance.now()), flags.includes('y'));
+          if (said === 'more') return true;
+          if (said === 'end') return false;
+          hits.push(m.at);
+          if (!flags.includes('g')) return false;
+          if (hits.length >= most) { this.more = true; return false; }
+          const [a, b] = m.at;
+          m.from(b > a ? b : b + (flags.includes('u') && text.codePointAt(b) > 0xFFFF ? 2 : 1));
+          if (performance.now() >= till) return true;
+        }
+      },
+    };
+  }
+
+  // ---- $1, $<name>, $& and the others in what is put in place of a match
+  function swapped(text, { hits, names, groups }, swap) {
+    let out = '', last = 0;
+    const part = (h, n) => (h[2 * n] < 0 || h[2 * n + 1] < 0 ? '' : text.slice(h[2 * n], h[2 * n + 1]));
+    for (const h of hits) {
+      out += text.slice(last, h[0]);
+      out += swap.replace(/\$(?:([$&`'])|(\d\d?)|<([^>]*)>)/g, (all, sign, n, name) => {
+        if (sign) return sign === '$' ? '$' : sign === '&' ? part(h, 0) : sign === '`' ? text.slice(0, h[0]) : text.slice(h[1]);
+        if (n) { if (Number(n) >= 1 && Number(n) <= groups) return part(h, Number(n)); if (n.length === 2 && n[0] !== '0' && Number(n[0]) <= groups) return part(h, Number(n[0])) + n[1]; return all; }
+        return Object.keys(names).length ? (Object.hasOwn(names, name) ? names[name].map((x) => part(h, x)).join('') : '') : all;
+      });
+      last = h[1];
+    }
+    return out + text.slice(last);
+  }
+
+  // ---- the tree in plain words: [words, [the same for what is inside]]
+  const KNOWN = { '.': 'any character but a line break', '\\d': 'a digit, 0 to 9', '\\D': 'any character but a digit', '\\w': 'a letter a to z or A to Z, a digit or _', '\\W': 'any character but a letter a to z or A to Z, a digit or _', '\\s': 'a space, tab or line break', '\\S': 'any character but a space, tab or line break' };
+  const SEEN = { 0: 'the character 0', 8: 'a backspace', 9: 'a tab', 10: 'a line break', 11: 'a vertical tab', 12: 'a form feed', 13: 'a carriage return', 32: 'a space', 160: 'a hard space' };
+  const quoted = (c) => SEEN[c] ?? (c < 32 || c >= 0xD800 && c < 0xE000 ? `the character U+${c.toString(16).toUpperCase().padStart(4, '0')}` : `“${String.fromCodePoint(c)}”`);
+  const times = (n) => (n === 1 ? 'once' : n === 2 ? 'twice' : `${n} times`);
+  function explain(source, flags) {
+    const { tree } = read(source, flags);
+    const f = { i: flags.includes('i'), m: flags.includes('m'), s: flags.includes('s') };
+    const setWords = (src, g) => {
+      if (src === '.') return g.s ? 'any character, a line break too' : KNOWN['.'];
+      if (KNOWN[src]) return KNOWN[src];
+      if (/^\\[pP]/.test(src)) return `${src[1] === 'P' ? 'any character but one' : 'a character'} of the Unicode kind “${src.slice(3, -1)}”`;
+      const not = src[1] === '^', inner = src.slice(not ? 2 : 1, -1);
+      if (!inner) return not ? 'any character, a line break too' : 'nothing: this never fits';
+      const parts = [], u = flags.includes('u'), re = u ? /\\[pP]\{[^}]*\}|\\u\{[^}]*\}|\\u[dD][89abAB]..\\u[dD][c-fC-F]..|\\u[0-9a-fA-F]{4}|\\x[0-9a-fA-F]{2}|\\c[A-Za-z]|\\[^]|[^]/gu : /\\u[0-9a-fA-F]{4}|\\x[0-9a-fA-F]{2}|\\c[A-Za-z]|\\[0-3][0-7]{0,2}|\\[4-7][0-7]?|\\[^]|[^]/g;
+      const pieces = inner.match(re), codeOf = (p) => (p === '\\b' ? 8 : p.length > 1 || p === '\\' ? (() => { const x = read(p === '\\' ? '\\\\' : p, flags).tree.of[0]; return x.t === 'char' ? x.code : null; })() : p.codePointAt(0));
+      for (let i = 0; i < pieces.length; i++) {
+        const a = pieces[i], b = pieces[i + 2], kind = /^\\([dDsSwW]|[pP]\{)/;
+        if (kind.test(a)) parts.push(setWords(a, g));
+        else if (pieces[i + 1] === '-' && b !== undefined && !kind.test(b)) { parts.push(`${quoted(codeOf(a))} to ${quoted(codeOf(b))}`); i += 2; }
+        else parts.push(quoted(codeOf(a)));
+      }
+      return `${not ? 'any character but' : parts.length > 1 ? 'one of' : ''} ${parts.join(', ')}`.trim();
+    };
+    const words = (n, g) => {
+      switch (n.t) {
+        case 'row': return n.of.length ? joined(n.of, g) : [['nothing', []]];
+        case 'either': return [['one of these, the first that fits:', n.of.map((x) => { const w = words(x, g); return w.length === 1 ? w[0] : ['in this order:', w]; })]];
+        case 'char': return [[quoted(n.code), []]];
+        case 'set': return [[setWords(n.src, g), []]];
+        case 'start': return [[g.m ? 'the start of a line' : 'the start of the text', []]];
+        case 'end': return [[g.m ? 'the end of a line' : 'the end of the text', []]];
+        case 'word': return [[n.not ? 'not at the edge of a word' : 'the edge of a word', []]];
+        case 'again': return [[`the same text as group ${n.name ? `“${n.name}”` : n.n} found`, []]];
+        case 'group': return [[`group ${n.n}${n.name ? `, “${n.name}”` : ''}:`, words(n.of, g)]];
+        case 'plain': {
+          const h = { ...g }; for (const x of n.on) h[x] = true; for (const x of n.off) h[x] = false;
+          const say = [...n.on].map((x) => `with ${x}`).concat([...n.off].map((x) => `without ${x}`)).join(', ');
+          return [[`together${say ? `, ${say}` : ''}:`, words(n.of, h)]];
+        }
+        case 'look': return [[`${n.behind ? 'just before here there is' : 'next comes'}${n.not ? ' not' : ''}, only looked at:`, words(n.of, g)]];
+        case 'many': {
+          const { min, max, lazy } = n, how = min === max ? `exactly ${times(min)}` : max === Infinity ? (min === 0 ? 'any number of times, or not at all' : `${times(min)} or more`) : min === 0 && max === 1 ? 'once or not at all' : `${min} to ${max} times`;
+          const inside = words(n.of, g), rest = min === max ? '' : lazy ? ', as few as it can' : ', as many as it can';
+          return inside.length === 1 && !inside[0][1].length ? [[`${inside[0][0]}: ${how}${rest}`, []]] : [[`${how}${rest}:`, inside]];
+        }
+      }
+    };
+    // Letters that follow each other are one word.
+    const joined = (of, g) => {
+      const out = []; let run = '';
+      const flush = () => { if (run) out.push([`“${run}”`, []]); run = ''; };
+      for (const n of of) if (n.t === 'char' && !SEEN[n.code] && quoted(n.code).startsWith('“')) run += String.fromCodePoint(n.code); else { flush(); out.push(...words(n, g)); }
+      flush();
+      return out;
+    };
+    return words(tree, f);
+  }
+  // ==== end of part 1
+
+  // ==== Part 2: the page
+  const $ = (id) => document.getElementById(id);
+  const make = (tag, cls, ...inside) => { const n = document.createElement(tag); if (cls) n.className = cls; n.append(...inside); return n; };
+  const FLAGS = { g: 'all matches', i: 'upper and lower case are the same', m: '^ and $ at each line', s: '. takes line breaks', u: 'whole Unicode characters', y: 'only right after the last one' };
+  const LIMIT = 2000, SLICE = 12, MOST = 2000, SHOWN = 200;   // milliseconds of work for one search, and at a time; matches that are looked for, and that are listed
+  const flags = () => Object.keys(FLAGS).filter((f) => $(`f-${f}`).checked).join('');
+  for (const [f, words] of Object.entries(FLAGS)) {
+    const box = make('input'); box.type = 'checkbox'; box.id = `f-${f}`; box.checked = f === 'g'; box.onchange = () => go();
+    $('flags').append(make('label', '', box, `${f}: ${words}`));
+  }
+
+  // A search works for a moment, lets the window live, and goes on. A new one ends the one before.
+  let turn = 0;
+  async function go() {
+    const mine = ++turn, source = $('pattern').value, f = flags(), text = $('text').value;
+    let wrong = '', job = null;
+    try { new RegExp(source, f); } catch (e) { wrong = e.message.replace(/^Invalid regular expression: (?:\/[^]*\/\w*: )?/, ''); }
+    $('wrong').textContent = wrong && `Not a pattern yet: ${wrong}`;
+    $('keep').disabled = !source || !!wrong;
+    say(!wrong && source ? explain(source, f) : []);
+    if (!source || wrong) { show(text, null); $('count').textContent = source ? '' : 'Type a pattern. Then type or paste a text to try it on.'; return; }
+    if (!text) { show(text, null); $('count').textContent = 'Now type or paste a text to try it on.'; return; }
+    try {
+      job = search(source, f, text, MOST);
+      let used = 0;
+      for (;;) {
+        const t = performance.now(), more = job.next(SLICE);
+        used += performance.now() - t;
+        if (!more) break;
+        if (used > LIMIT) throw new Error('stopped after 2 seconds of work. The pattern has too many ways to try here');
+        if (used > 200) $('count').textContent = 'Looking';
+        await new Promise((r) => setTimeout(r));
+        if (mine !== turn) return;
+      }
+      show(text, job);
+      const n = job.hits.length;
+      $('count').textContent = n === 0 ? 'No match.' : job.more ? `The first ${n} matches.` : `${n} ${n === 1 ? 'match' : 'matches'}${n === 1 && !f.includes('g') ? '. For all of them switch on g' : ''}.`;
+    } catch (e) {
+      if (mine !== turn) return;
+      show(text, null);
+      $('count').textContent = `Not finished: ${e.message}.`;
+    }
+  }
+
+  const span = (words, cls) => { const n = make('i', cls); n.textContent = words; return n; };
+  // The text with its matches marked. Inside a match each group has a line in its colour under it, the innermost one where they overlap.
+  function show(text, job) {
+    const out = [], hits = job?.hits ?? [];
+    let last = 0;
+    hits.forEach((h, i) => {
+      out.push(text.slice(last, h[0]));
+      const mark = make('mark', `${i % 2 ? 'b' : ''}${h[0] === h[1] ? ' none' : ''}`);
+      const cuts = [...new Set(h.filter((x) => x >= h[0] && x <= h[1]))].sort((a, b) => a - b);
+      for (let c = 0; c + 1 < cuts.length; c++) {
+        let g = 0;
+        for (let n = 1; 2 * n < h.length; n++) if (h[2 * n] >= 0 && h[2 * n] <= cuts[c] && h[2 * n + 1] >= cuts[c + 1] && (!g || h[2 * n + 1] - h[2 * n] <= h[2 * g + 1] - h[2 * g])) g = n;
+        mark.append(g ? span(text.slice(cuts[c], cuts[c + 1]), `g${g % 4}`) : text.slice(cuts[c], cuts[c + 1]));
+      }
+      out.push(mark);
+      last = h[1];
+    });
+    $('marks').replaceChildren(...out, text.slice(last), '\n');   // one more line, as the field has it
+    const nameOf = (n) => Object.keys(job.names).find((k) => job.names[k].includes(n));
+    $('found').hidden = !hits.length;
+    $('list').replaceChildren(...hits.slice(0, SHOWN).map((h, i) => {
+      const whole = make('b', '', text.slice(h[0], h[1]) || '(empty)'), row = make('div', 'hit', make('div', 'line', make('span', 'sub', `${i + 1}`), make('span', 'grow', whole), make('span', 'sub', `at ${h[0]}`)));
+      for (let n = 1; 2 * n < h.length; n++) row.append(make('div', '', make('span', `part g${n % 4}`, `Group ${nameOf(n) ? `“${nameOf(n)}”` : n}`), ' ', h[2 * n] < 0 || h[2 * n + 1] < 0 ? make('span', 'sub', 'not there') : make('b', '', text.slice(h[2 * n], h[2 * n + 1]) || '(empty)')));
+      return row;
+    }), ...(hits.length > SHOWN ? [make('p', 'sub', `And ${hits.length - SHOWN} more, marked above.`)] : []));
+    $('swapped').hidden = !hits.length || !$('swap').value;
+    $('copied').textContent = '';
+    if (!$('swapped').hidden) $('result').textContent = swapped(text, job, $('swap').value) + (job.more ? `\n(only the first ${MOST} are replaced)` : '');
+  }
+  function say(lines) {
+    const list = (l) => make('ul', '', ...l.map(([words, inside]) => make('li', '', words, ...(inside.length ? [list(inside)] : []))));
+    $('says').hidden = !lines.length;
+    $('plain').replaceChildren(list(lines));
+  }
+
+  // ---- patterns that are kept. Only the pattern and its flags; the test text is never kept.
+  let kept = [];
+  const note = (e) => { $('note').textContent = /^Not granted/.test(e.message) ? 'It may not keep anything: this list is gone when the window closes. Switch that on in Mods, under Regex.' : 'Not kept: the desk does not answer.'; };
+  let loose = false;   // something is only here, since the desk did not take it: it is joined with what the desk has at the next write
+  async function change(how) {
+    kept = how(kept);
+    list();
+    try {
+      for (let i = 0; i < 4; i++) try { const now = await bakery.get('kept') ?? ''; const has = now || [], next = how(loose ? [...kept.filter((p) => !has.some((x) => x.source === p.source && x.flags === p.flags)), ...has] : has); await bakery.set('kept', next, now); kept = next; loose = false; $('note').textContent = ''; break; } catch (e) { if (!/changed since/.test(e.message) || i === 3) throw e; }
+    } catch (e) { loose = true; note(e); }
+    list();
+  }
+  function list() {
+    const held = document.activeElement?.dataset.k;
+    $('kept').replaceChildren(...(kept.length ? kept.map((p) => {
+      const use = make('button', 'link grow', `/${p.source}/${p.flags}`); use.style.textAlign = 'left'; use.style.fontFamily = 'var(--k-mono)'; use.dataset.k = `u${p.source}/${p.flags}`;
+      use.onclick = () => { $('pattern').value = p.source; for (const f of Object.keys(FLAGS)) $(`f-${f}`).checked = p.flags.includes(f); go(); $('pattern').focus(); };
+      const drop = make('button', 'link', 'Remove'); drop.setAttribute('aria-label', `Remove /${p.source}/${p.flags}`);
+      drop.onclick = () => { void change((l) => l.filter((x) => x.source !== p.source || x.flags !== p.flags)); $('keep').focus(); };
+      return make('div', 'line', use, drop);
+    }) : [make('p', 'sub', 'None yet.')]));
+    if (held) [...$('kept').querySelectorAll('button')].find((b) => b.dataset.k === held)?.focus();
+  }
+  $('keep').onclick = () => { const p = { source: $('pattern').value, flags: flags() }; void change((l) => [p, ...l.filter((x) => x.source !== p.source || x.flags !== p.flags)].slice(0, 50)); };
+  $('copy').onclick = () => {
+    const field = make('textarea'); field.value = $('result').textContent; document.body.append(field); field.select();
+    const ok = document.execCommand('copy'); field.remove(); $('copy').focus();
+    $('copied').textContent = ok ? 'Copied.' : 'Select the text and copy it with the keyboard.';
+  };
+  for (const id of ['pattern', 'text', 'swap']) $(id).oninput = go;
+  bakery.onChange((key, value) => { if (key === 'kept') { kept = value || []; list(); } });
+  bakery.get('kept').then((l) => { kept = l || []; list(); }, (e) => { if (/^Not granted/.test(e.message)) return; note(e); });
+  list();
+  go();
+</script>

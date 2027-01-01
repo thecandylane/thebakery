@@ -1,0 +1,151 @@
+/* the space panel: one working desk, as tabs of split panes */
+.win.space { border: 2px solid var(--c); box-shadow: 4px 4px 0 rgba(0, 0, 0, .5); overflow: hidden; container-type: inline-size }
+.win.space .sp-bar { gap: 4px; padding: 3px 4px 0; overflow: hidden; --k: var(--white) }
+.win.space .sp-bar.drop { box-shadow: inset 0 -4px 0 var(--lcyan) }
+.sp-bar .tgap { flex: 1; min-width: 12px; align-self: stretch }
+.sp-bar .k-tabs { flex: 0 1 auto }
+.sp-bar .k-tab { max-width: 200px; flex: 0 1 auto }
+.sp-bar .z { flex: none }
+.win.space .body { position: relative; display: flex; min-height: 0 }
+.sp-tree { flex: 1; min-width: 0; min-height: 0; display: flex; padding: 4px }
+.sp-drawer { flex: none; width: 210px; overflow: auto; padding: 4px 6px; border-left: 2px solid var(--c) }
+.sp-drawer h3 { margin: 2px 0 4px; font: inherit; color: var(--mute) }
+.frow { display: flex; width: 100%; gap: 8px; padding: 0 4px; background: none; color: inherit; border: 0; text-align: left; cursor: pointer }
+.frow:hover { background: rgba(128, 128, 128, .25) }
+.frow .nm { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+.frow .good, .hunk .good { color: var(--lgreen) }
+.frow .bad, .hunk .bad { color: var(--lred) }
+.frow .tw { flex: none; width: 1ch; color: var(--mute) }
+.frow.dir .nm { font-weight: bold }
+.sp-drawer[hidden], .sp-menu[hidden], .sp-drop[hidden] { display: none }
+/* docked: the drawer is the shell's element; the panel fills it and hides it */
+.sp-dock { display: flex; flex-direction: column; min-height: 0; overflow: hidden }
+.sp-dock[hidden] { display: none !important }
+.sp-dock > .sp-files { flex: 1; min-height: 0; overflow: auto; padding: 4px 6px }
+.sp-tree .split { flex: 1; display: flex; min-width: 0; min-height: 0 }
+.sp-tree .split.col { flex-direction: column }
+.sp-tree .sa, .sp-tree .sb { flex: 1 1 0; display: flex; min-width: 0; min-height: 0 }
+:is(.gut, .sd-edge) { flex: none; background: var(--mute); opacity: .45; touch-action: none }
+.split.row > .gut { width: 6px; cursor: col-resize }
+.split.col > .gut { height: 6px; cursor: row-resize }
+:is(.gut, .sd-edge):is(:hover, :focus-visible) { opacity: 1; background: var(--ink2); outline: 0 }
+.pane { position: relative; flex: 1; display: flex; flex-direction: column; min-width: 0; min-height: 0; overflow: hidden; border: 1px solid var(--mute) }
+.pane.p-chat .phd { position: absolute; top: 0; left: 0; right: 0; z-index: 4; opacity: 0; pointer-events: none; background: var(--paper); transition: opacity 120ms linear }
+html[data-win="glass"] .pane.p-chat .phd { background: rgba(10, 26, 60, .97) }   /* it lies over the chat: no words through it */
+.pane.p-chat.near .phd, .pane.p-chat .phd:hover, .pane.p-chat .phd:focus-within, .pane.p-chat .phd:has([aria-expanded="true"]), .pane.p-chat.drag .phd, .pane.p-chat.must .phd { opacity: 1; pointer-events: auto }
+.pane.p-chat.named .idn .amark, .pane.p-chat.named .idn .atitle { display: none }
+.pane.p-chat .cfind { top: 34px }   /* under the bar: its own ✕ is not the pane's */
+html.still .pane.p-chat .phd, html.calm .pane.p-chat .phd { transition: none }
+@media (hover: none) {
+  .pane.p-chat .phd { opacity: 1; pointer-events: none; background: none; border-bottom-color: transparent }
+  .pane.p-chat .phd .idn { visibility: hidden }
+  .pane.p-chat .ptl { pointer-events: auto }
+  .pane.p-chat .ptl .cb-i { min-width: 18px }
+}
+.pane:focus { outline: 0 }
+.pane.foc { border-color: var(--ink2); box-shadow: 0 0 0 1px var(--ink2) }
+.phd { flex: none; overflow: hidden; display: flex; align-items: center; gap: 6px; height: 28px; padding: 0 4px 0 6px; border-bottom: 1px solid var(--mute); white-space: nowrap }   /* the pane's one header row */
+.phd .nm { font-weight: bold }
+.phd .nm { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis }   /* the texts give way, the buttons stay */
+.phd .glyph { flex: none; display: inline-flex; color: var(--ink2) }
+.phd .grow { flex: 1 }
+/* the end of every pane's bar: ⋯ and ✕, always in sight. The bar itself is the pane's drag handle (touch too) */
+.ptl { flex: none; display: flex; align-items: center; gap: 2px }
+.pane .phd, .pane .tp-head { touch-action: none }
+/* an empty layout: four big buttons, icon over name */
+.sp-empty { flex: 1; min-width: 0; min-height: 0; display: flex; flex-wrap: wrap; align-content: center; justify-content: center; gap: 12px }
+.sp-empty .eb { width: 96px; min-height: 72px }
+.sp-empty .eb svg { width: 22px; height: 22px }
+.pbd { flex: 1; min-height: 0; display: flex; flex-direction: column }
+.code { flex: 1; margin: 0; padding: 4px 8px; overflow: auto; white-space: pre; color: var(--ink2); font: inherit }
+.diff { flex: 1; overflow: auto; padding: 4px 8px }
+.hunk { margin-bottom: 6px; border: 1px solid var(--mute) }
+.hunk.accepted { border-color: var(--lgreen); opacity: .75 }
+.hunk.rejected { border-color: var(--lred); opacity: .6 }
+.hunk .hh { display: flex; flex-wrap: wrap; align-items: center; gap: 0 8px; padding: 0 6px; color: var(--mute); border-bottom: 1px solid var(--mute) }   /* narrow, its title gives way and Keep and Undo go to a line of their own */
+.hunk .hh > :first-child { flex: 1 1 60px; min-width: 0; overflow: hidden; text-overflow: ellipsis }
+.hunk .hh > * { min-width: 0; white-space: nowrap }
+.hunk .hh .k-btn { overflow: hidden; text-overflow: ellipsis }
+.hunk .grow { display: none }
+.hunk pre { margin: 0; padding: 2px 6px; overflow: auto; font: inherit }
+.hunk .hb { display: flex; gap: 8px; padding: 4px 6px; border-top: 1px solid var(--mute) }
+.k-menu.sp-menu { position: absolute; z-index: 6; top: 2px; right: 8px }
+.sp-menu .k-btn { margin: 4px 3px 3px }
+.sp-menu .menu-note { padding: 2px 8px; color: var(--yellow) }
+.sp-drop { position: absolute; z-index: 5; background: rgba(85, 255, 255, .22); border: 2px dashed var(--lcyan); pointer-events: none }
+@container (max-width: 600px) {   /* a narrow panel keeps its room for the tabs, and a squeezed tab is never its own close button */
+  .sp-bar .k-tab[aria-selected="false"] .k-x { display: none }
+}
+#desk.phone .win.space { border-width: 0 }
+#desk.phone .sp-drawer { width: 150px }
+
+/* ---- live spaces: readable tabs in a strip that scrolls, the launcher, the editor, the web page, the whole diff ---- */
+.sp-bar .sp-tabs { overflow-x: auto; overflow-y: hidden; scrollbar-width: none }
+.sp-bar .sp-tabs::-webkit-scrollbar { display: none }
+.sp-bar .sp-tabs .k-tab { flex: 0 0 auto; min-width: 112px; max-width: 210px }
+.sp-bar .k-tab .tt { flex: 1 }
+.sp-bar .k-tab .ti { flex: none }
+.ed-dot { flex: none; width: 8px; height: 8px; background: var(--yellow) }
+.ed-dot[hidden] { display: none }
+.sp-empty.live { gap: 10px }
+.sp-empty.live .eb { width: 116px; min-height: 104px }
+.sp-empty.live .k-key { margin: 0 }
+.phd .dir { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--mute) }
+.ed { flex: 1; display: flex; flex-direction: column; min-width: 0; min-height: 0; background: rgba(0, 0, 30, .55) }
+.ed-in { flex: 1; min-height: 0; overflow: hidden }
+.ed-in > img { display: block; max-width: 100%; max-height: 100%; margin: auto; object-fit: contain }
+.ed.media { color: #fff } .ed.media > .mv-b { width: 100%; box-sizing: border-box } .ed-save a { text-decoration: none }
+.ed-bar { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 5px 8px; color: var(--black); background: var(--yellow) }
+.ed-bar[hidden] { display: none }
+.phd.p-web { gap: 3px }
+.web-at { flex: 1; min-width: 60px }
+.web-spot { flex: 1; min-width: 0; min-height: 0 }
+.sp-webs { position: absolute; inset: 0; z-index: 2; pointer-events: none }
+.web-page { position: absolute; display: flex; border: 0; background: #fff; pointer-events: auto }
+.doc-page { background: var(--panel) }
+/* the side at the right edge: beside the tree, over the panes at the right of a chat (over), or over all of it (full). Hidden, its pages stay where they are: one that goes out of sight loads again */
+.sp-side { position: relative; z-index: 4; flex: none; display: flex; min-width: 0; min-height: 0; box-sizing: border-box; background: var(--panel) }
+.sp-side.over { position: absolute; top: 0; bottom: 0; box-shadow: -6px 0 0 rgba(0, 0, 0, .35) }
+.sp-side.full { position: absolute; inset: 0 }
+.sp-side[hidden] { position: absolute; top: 0; bottom: 0; right: 0; visibility: hidden; pointer-events: none }
+.sp-side[hidden] > :not(.sp-webs), .sp-side.full > .sd-edge { display: none }
+.sd-edge { width: 6px; cursor: col-resize }
+.sd { flex: 1; min-width: 0; display: flex; flex-direction: column }
+.sd-h { flex: none; display: flex; align-items: center; gap: 4px; padding: 3px 4px 0; background: var(--k-deep); border-bottom: 1px solid var(--k-hair) }
+.sd-h .sp-tabs { flex: 0 1 auto; overflow-x: auto; overflow-y: hidden; scrollbar-width: none }
+.sd-h .k-tab { flex: 0 0 auto; min-width: 104px; max-width: 200px }
+.sd-h .k-tab .tt { flex: 1 } .sd-h .k-tab .ti { flex: none }
+.sd-h .tgap { flex: 1 }
+.sd-b { flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; container: pane / inline-size }
+.sd-none { flex: 1; min-height: 0; overflow: auto; padding: 8px }
+.sd-none .sp-empty { flex: none; justify-content: flex-start; padding: 8px 10px }
+.sd-outs { padding: 0 2px }
+.k-list .sd-outs { width: 360px; max-width: 100%; max-height: 150px; overflow: auto }
+.pp-tools { flex: none; display: flex; align-items: center; gap: 4px; margin-left: auto } .pp-err { max-width: 160px; overflow: hidden; text-overflow: ellipsis; color: var(--lred) }
+/* the pictures pane (pics-pane.ts): the chosen one large, the others in a strip under it */
+.pp { flex: 1; display: flex; flex-direction: column; min-width: 0; min-height: 0; background: #05052E }
+.pp-big { position: relative; flex: 1; min-height: 0; margin: 8px; overflow: hidden; cursor: zoom-in; touch-action: none; user-select: none }
+.pp-big:focus { outline: 0 } .pp-big:focus-visible { box-shadow: var(--k-ring) }
+.pp-big.full { cursor: zoom-out } .pp-big.moves { cursor: grab } .pp-big.moves:active { cursor: grabbing }
+.pp-big > img { position: absolute; left: 0; top: 0; max-width: none } .pp-big > [hidden] { display: none }
+.pp-gone { position: absolute; inset: 0; display: grid; place-items: center; color: var(--mute); cursor: default }
+.pp-strip { flex: none; display: flex; gap: 6px; padding: 8px; overflow-x: auto; border-top: 1px solid var(--k-hair); scrollbar-width: thin; scrollbar-color: var(--mute) transparent } .pp-strip[hidden] { display: none }
+.pp-s { flex: none; display: flex; flex-direction: column; gap: 4px; width: 104px; padding: 4px; color: var(--gray); background: rgba(0, 0, 0, .4); border: 2px solid #000; border-radius: 0; font: 13px/16px var(--k-ui); cursor: pointer }
+.pp-s:hover { color: var(--white) } .pp-s:focus-visible { outline: 0; box-shadow: var(--k-ring) } .pp-s[aria-selected="true"] { color: var(--white); border-color: var(--yellow) }
+.pp-t { display: grid; place-items: center; height: 62px; overflow: hidden } .pp-t img { max-width: 100%; max-height: 62px; object-fit: contain } .pp-no { color: var(--mute) }
+.pp-s .nm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: center }
+.pbd { container-type: inline-size }   /* a pane's own width decides how its content lies */
+.dall { flex: 1; display: flex; min-width: 0; min-height: 0 }
+.dall-l { width: 260px; border-left: 0; border-right: 1px solid var(--mute) }
+.dall-r { flex: 1; display: flex; flex-direction: column; min-width: 0; min-height: 0; overflow: auto }
+.dall-h { flex: none; padding: 4px 8px; font-weight: bold; border-bottom: 1px solid var(--mute) }
+@container (max-width: 620px) { .dall { flex-direction: column } .dall-l { width: auto; max-height: 45%; border-right: 0; border-bottom: 1px solid var(--mute) } }
+/* a narrow pane (96px at the least): its name gives way first, then what is left of its bar; ⋯ and ✕ stay whole, inside it */
+.pane { container: pane / inline-size }
+.phd .nm, .phd .idn, .tp-head .tp-name { flex-shrink: 1000 }
+.phd .ptl, .tp-head .ptl { margin-left: auto }
+@container pane (max-width: 200px) { .web-at { min-width: 0 } }
+@container pane (max-width: 140px) { .phd .glyph, .phd .dir, .phd .grow, .tp-gap, .tp-head [data-k="tp-new"], .phd [data-k="web-again"], .phd [data-k="web-out"] { display: none } }
+/* plain letters (Settings.text): names in the system's face, code in its even one */
+html[data-text="plain"]:not(.ph) :is(.code, .hunk pre) { font-family: var(--k-mono); font-size: 12.5px }
+html[data-text="plain"]:not(.ph) :is(.frow.dir .nm, .phd .nm, .dall-h) { font-weight: 600 }

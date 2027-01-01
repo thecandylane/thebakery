@@ -1,0 +1,49 @@
+/* What the Docs and the Sheets window share: the list, the bar over the paper, its tools, the line that says something, find, the versions. It is the desk's look (kit.css); each window says what its paper is. */
+html, body { height: 100% }
+body.papers { display: flex; padding: 0; overflow: hidden; font: 400 14px/20px var(--k-ui) }
+body.papers [hidden] { display: none !important }
+#side { flex: none; display: flex; flex-direction: column; gap: 6px; width: 216px; padding: 8px 6px; border-right: .5px solid var(--k-hair); background: var(--paper) }
+#side .top { display: flex; align-items: center; gap: 4px } #side #new { flex: 1; justify-content: center }
+#title::placeholder { color: var(--mute) }
+#list { flex: 1; min-height: 0; overflow: auto }
+.doc { display: flex; align-items: center; min-width: 0; padding-right: 4px }
+.doc > .open { flex: 1; min-width: 0; display: flex; flex-direction: column; padding: 5px 4px 5px 8px; color: var(--ink2); background: none; border: 0; text-align: left; cursor: pointer }
+.doc .nm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+.doc .nt { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--mute); font-size: 13px; line-height: 18px }
+.doc:hover { background: rgba(85, 255, 255, .10) }
+.doc.cur { background: rgba(85, 255, 255, .2) }
+@media (hover: hover) { .doc:not(:hover, .cur) > .cb-i:not(:focus-visible, [aria-expanded="true"]) { opacity: 0 } }
+html[data-win="paper"] .doc:hover { background: rgba(0, 0, 170, .08) } html[data-win="paper"] .doc.cur { background: rgba(0, 0, 170, .16) }
+
+#main { flex: 1; min-width: 0; display: flex; flex-direction: column }
+#head { flex: none; display: flex; align-items: center; gap: 6px; height: 40px; padding: 0 8px }
+#title { flex: 1; min-width: 0; height: 28px; padding: 0 6px; color: var(--ink2); background: none; border: .5px solid transparent; border-radius: 4px; font-size: 16px; font-weight: 600; text-overflow: ellipsis }
+#title:hover { border-color: var(--k-hair) } #title:focus { background: var(--field); border-color: var(--k-hair); outline: 0 }
+#move { flex: none; white-space: nowrap }
+#saved { flex: none; color: var(--mute); font-size: 13px } #saved.bad { color: var(--warn) }
+.papers .cb-i svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round }
+#tools { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 4px; padding: 0 8px 8px; border-bottom: .5px solid var(--k-hair) }
+#tools .gap { flex: none; width: 6px }
+.swatches { display: grid; grid-template-columns: repeat(6, 22px); gap: 6px; padding: 8px }
+.swatches button { width: 22px; height: 22px; padding: 0; border: 1px solid rgba(255, 255, 255, .4); cursor: pointer }
+.swatches [aria-pressed=true] { outline: 2px solid #fff; outline-offset: 1px }
+.ask { display: flex; gap: 6px; padding: 6px 8px } .ask input { width: 230px }
+
+#side .doc.asks .nt { color: var(--warn) }
+#say { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-height: 32px; padding: 3px 12px; color: var(--ink2); background: rgba(255, 255, 85, .14); border-bottom: .5px solid var(--k-hair) }
+#say .x { flex: 1; min-width: 80px }
+#find { flex: none; display: flex; align-items: center; gap: 4px; padding: 4px 8px; border-bottom: .5px solid var(--k-hair) } #what { width: 220px } #hits { min-width: 70px; color: var(--mute) }
+
+#room { flex: 1; min-height: 0; display: flex }
+#old { flex: none; width: 190px; overflow: auto; padding: 8px 6px; border-left: .5px solid var(--k-hair) } #old h2 { padding: 6px 8px 2px; color: var(--mute) }
+#old .open { width: 100%; display: flex; flex-direction: column; padding: 3px 8px; color: var(--ink2); background: none; border: 0; text-align: left; cursor: pointer } #old .nt { font-size: 13px; line-height: 18px } #old h2 { font-size: 13px; font-weight: 600 } #old .open:hover { background: rgba(85, 255, 255, .10) } #old .open[aria-pressed="true"] { background: rgba(85, 255, 255, .24) } #old .nt { color: var(--mute) }
+#foot { flex: none; padding: 3px 12px 5px; font-size: 13px; line-height: 18px; color: var(--mute); } #foot:empty { display: none }
+
+/* a narrow window: the list lies over the page when it is asked for */
+.papers.thin #side { position: absolute; inset: 0 auto 0 0; z-index: 20; background: var(--panel); box-shadow: 4px 0 0 rgba(0, 0, 0, .45) }
+.papers.thin #old { position: absolute; inset: 34px 0 0 auto; z-index: 15; background: var(--panel) }
+.papers.folded #side { display: none }
+
+/* The place a chat opened it at: a frame that goes by itself. */
+.point { position: fixed; z-index: 50; pointer-events: none; border: 3px solid #e37400; border-radius: 4px; background: rgba(227, 116, 0, .14); animation: point 2.5s ease-in forwards }
+@keyframes point { 0%, 60% { opacity: 1 } 100% { opacity: 0 } }

@@ -1,0 +1,11 @@
+{
+  "id": "bakery.database",
+  "version": "1.0.0",
+  "title": "Database",
+  "publisher": "bakery",
+  "bakery": ">=1.0.0",
+  "platforms": ["darwin"],
+  "windows": [{ "id": "main", "page": "index.html", "icon": "jobs", "color": "cyan", "w": 760, "h": 560 }],
+  "rights": { "files": [{ "name": "db", "label": "Your SQLite file", "pick": "file" }] },
+  "server": { "run": "server.mjs", "calls": ["open", "rows", "select"] }
+}

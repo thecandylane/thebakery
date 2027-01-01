@@ -1,0 +1,152 @@
+{
+  "anthropic": {
+    "maker": "Anthropic",
+    "program": "claude",
+    "name": "Claude Code",
+    "placeholder": "sk-ant-…",
+    "first": true,
+    "door": {
+      "base": "https://api.anthropic.com",
+      "send": "x-api-key",
+      "exact": ["POST /v1/messages", "POST /v1/messages/count_tokens"],
+      "test": "/v1/models?limit=1"
+    }
+  },
+  "openai": {
+    "maker": "OpenAI",
+    "program": "codex",
+    "name": "Codex",
+    "placeholder": "sk-…",
+    "managed": "Not started: a managed Codex setting would go around your own key.",
+    "plan": "Refused: this project uses your own key, not the plan.",
+    "first": true,
+    "door": {
+      "base": "https://api.openai.com",
+      "send": "bearer",
+      "exact": ["POST /v1/responses", "GET /v1/models"],
+      "test": "/v1/models",
+      "plan": ["chatgpt.com", "auth.openai.com", "api.openai.com", "api.openai.org"]
+    }
+  },
+  "openrouter": {
+    "maker": "OpenRouter",
+    "program": "claude",
+    "name": "Claude Code",
+    "placeholder": "sk-or-…",
+    "proposed": true,
+    "door": {
+      "base": "https://openrouter.ai/api",
+      "send": "bearer",
+      "test": "/api/v1/key",
+      "prefix": "anthropic/",
+      "exact": ["POST /v1/messages", "POST /v1/messages/count_tokens"]
+    },
+    "docs": ["https://openrouter.ai/docs/guides/coding-agents/claude-code-integration", "https://openrouter.ai/docs/api/api-reference/api-keys/get-current-key"]
+  },
+  "vercel": {
+    "maker": "Vercel AI Gateway",
+    "program": "claude",
+    "name": "Claude Code",
+    "placeholder": "",
+    "proposed": true,
+    "door": {
+      "base": "https://ai-gateway.vercel.sh/claude-code",
+      "send": "bearer",
+      "test": "/v1/credits",
+      "prefix": "anthropic/",
+      "exact": ["POST /v1/messages", "POST /v1/messages/count_tokens"]
+    },
+    "docs": ["https://vercel.com/docs/ai-gateway/coding-agents/claude-code", "https://vercel.com/docs/ai-gateway/sdks-and-apis/rest-api"]
+  },
+  "deepseek": {
+    "maker": "DeepSeek",
+    "program": "claude",
+    "name": "Claude Code",
+    "placeholder": "sk-…",
+    "proposed": true,
+    "door": {
+      "base": "https://api.deepseek.com/anthropic",
+      "send": "bearer",
+      "test": "/models",
+      "models": { "opus": "deepseek-v4-pro", "sonnet": "deepseek-flash", "haiku": "deepseek-flash" },
+      "exact": ["POST /v1/messages", "POST /v1/messages/count_tokens"]
+    },
+    "docs": ["https://api-docs.deepseek.com/quick_start/agent_integrations/claude_code", "https://api-docs.deepseek.com/api/list-models"]
+  },
+  "kimi": {
+    "maker": "Kimi Platform",
+    "program": "claude",
+    "name": "Claude Code",
+    "placeholder": "sk-…",
+    "proposed": true,
+    "door": {
+      "base": "https://api.moonshot.ai/anthropic",
+      "send": "bearer",
+      "test": "/v1/models",
+      "models": { "opus": "kimi-k3", "sonnet": "kimi-k3", "haiku": "kimi-k3" },
+      "exact": ["POST /v1/messages", "POST /v1/messages/count_tokens"]
+    },
+    "docs": ["https://platform.kimi.ai/docs/guide/claude-code-kimi", "https://platform.kimi.ai/docs/api/list-models"]
+  },
+  "kimi-code": {
+    "maker": "Kimi Code",
+    "program": "claude",
+    "name": "Claude Code",
+    "placeholder": "",
+    "proposed": true,
+    "door": {
+      "base": "https://api.kimi.ai/coding",
+      "send": "x-api-key",
+      "test": "/coding/v1/models",
+      "testSend": "bearer",
+      "models": { "opus": "k3.2-flash", "sonnet": "k3.2-flash", "haiku": "k3.2-flash" },
+      "exact": ["POST /v1/messages", "POST /v1/messages/count_tokens"]
+    },
+    "docs": ["https://www.kimi.com/code/docs/en/third-party-tools/claude-code", "https://github.com/MoonshotAI/kimi-cli/blob/bfd9d273/src/kimi_cli/auth/platforms.py"]
+  },
+  "minimax": {
+    "maker": "MiniMax",
+    "program": "claude",
+    "name": "Claude Code",
+    "placeholder": "",
+    "proposed": true,
+    "door": {
+      "base": "https://api.minimax.io/anthropic",
+      "send": "bearer",
+      "test": "/v1/models",
+      "models": { "opus": "MiniMax-M4", "sonnet": "MiniMax-M4", "haiku": "MiniMax-M4" },
+      "exact": ["POST /v1/messages", "POST /v1/messages/count_tokens"]
+    },
+    "docs": ["https://platform.minimax.io/docs/token-plan/claude-code", "https://platform.minimax.io/docs/api-reference/models/openai/list-models"]
+  },
+  "opencode-go": {
+    "maker": "OpenCode Go",
+    "program": "claude",
+    "name": "Claude Code",
+    "placeholder": "oc_sk_…",
+    "proposed": true,
+    "door": {
+      "base": "https://opencode.ai/inference/go/anthropic",
+      "send": "bearer",
+      "test": "/inference/go/v1/usage",
+      "models": { "opus": "kimi-k3", "sonnet": "kimi-k3", "haiku": "hy4-flash" },
+      "exact": ["POST /v1/messages", "POST /v1/messages/count_tokens"]
+    },
+    "docs": ["https://opencode.ai/docs/console/harnesses/claude-code/", "https://opencode.ai/docs/console/go"]
+  },
+  "ollama-cloud": {
+    "maker": "Ollama Cloud",
+    "program": "claude",
+    "name": "Claude Code",
+    "placeholder": "",
+    "proposed": true,
+    "door": {
+      "base": "https://ollama.com",
+      "send": "bearer",
+      "test": "/api/balance",
+      "models": { "opus": "glm-5.3-flash", "sonnet": "glm-5.3-flash", "haiku": "glm-5.3-flash" },
+      "exact": ["POST /v1/messages", "POST /v1/messages/count_tokens"]
+    },
+    "docs": ["https://docs.ollama.com/integrations/claude-code", "https://docs.ollama.com/cloud/usage"]
+  }
+}

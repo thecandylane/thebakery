@@ -1,0 +1,241 @@
+<style>
+  html { color-scheme: dark; background: #0A1234; color: #D4EEFF; font-variant-numeric: tabular-nums }
+  body { overflow: auto; padding: 10px 14px 14px }
+  p { margin: 4px 0 } h1 { margin: 0; font-size: inherit; font-weight: normal; color: var(--white) }
+  .sub { color: #B8C9E0 } .warn { color: #FF8A8A } .words { white-space: pre-wrap; overflow-wrap: anywhere }
+  .line { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center } .grow { flex: 1; min-width: 0; overflow-wrap: anywhere }
+  .row { padding: 8px 0; border-bottom: 1px solid rgba(184, 201, 224, .25) }
+  .btn:disabled { opacity: .5; cursor: default }
+  .link { padding: 4px 0; color: #B8C9E0; background: none; border: 0; text-decoration: underline; cursor: pointer }
+  input, textarea { width: 100%; padding: 4px 8px; color: var(--white); background: #050A20; border: 1px solid #B8C9E0 }
+  label { display: block; margin: 8px 0 } textarea { height: 60px; resize: vertical } #csv { height: 180px; font-family: var(--k-mono) }
+
+  /* The card that is asked */
+  #card { margin: 14px 0; padding: 20px 16px; min-height: 180px; background: #0A1234; color: var(--white); border: 1px solid #B8C9E0; text-align: center; font-size: 1.3em; line-height: 1.4 }
+  #card hr { margin: 16px 0; border: 0; border-top: 1px solid var(--gray) }
+  .rates { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px } .rates .btn { padding: 4px 2px } .rates small { display: block; font-size: .85em; line-height: 1.3 }
+  #new { margin-top: 14px } @media (hover: none) { .keys { display: none } }   /* no keyboard, no words about keys */
+  #total { font-size: 2.2em; line-height: 1.2; color: var(--white) }
+</style>
+<main id="app"></main>
+<script>
+  // ---- FSRS: when a card comes back. Version 6, with its standard weights.
+  // Ported from ts-fsrs and py-fsrs of Open Spaced Repetition, MIT License: LICENSE-fsrs.txt in this folder.
+  // stability: the days until you know a card with a chance of 90 in 100. difficulty: 1 to 10.
+  const AGAIN = 1, HARD = 2, GOOD = 3, EASY = 4;
+  const W = [0.212, 1.2931, 2.3065, 8.2956, 6.4133, 0.8334, 3.0194, 0.001, 1.8722, 0.1666, 0.796, 1.4835, 0.0614, 0.2629, 1.6483, 0.6014, 1.8729, 0.5425, 0.0912, 0.0658, 0.1542];
+  const WANTED = 0.9, DECAY = -W[20], FACTOR = 0.9 ** (1 / DECAY) - 1;
+  const clamp = (x, low, high) => Math.min(Math.max(x, low), high), days = (s) => clamp(s, 0.001, 36500);
+
+  const firstDifficulty = (rating) => W[4] - Math.exp((rating - 1) * W[5]) + 1;
+  const nextDifficulty = (d, rating) => clamp(W[7] * firstDifficulty(EASY) + (1 - W[7]) * (d + (-W[6] * (rating - 3) * (10 - d)) / 9), 1, 10);
+  const interval = (s) => clamp(Math.round((s / FACTOR) * (WANTED ** (1 / DECAY) - 1)), 1, 36500);
+  function nextStability(s, d, rating, passed) {
+    if (passed < 1) {   // seen before on the same day
+      const grows = s ** -W[19] * Math.exp(W[17] * (rating - 3 + W[18]));
+      return days(s * (rating >= HARD ? Math.max(grows, 1) : grows));
+    }
+    const known = (1 + (FACTOR * passed) / s) ** DECAY;   // the chance that you still knew it
+    if (rating === AGAIN) return days(Math.min(W[11] * d ** -W[12] * ((s + 1) ** W[13] - 1) * Math.exp((1 - known) * W[14]), s / Math.exp(W[17] * W[18])));
+    return days(s * (1 + Math.exp(W[8]) * (11 - d) * s ** -W[9] * (Math.exp((1 - known) * W[10]) - 1) * (rating === HARD ? W[15] : 1) * (rating === EASY ? W[16] : 1)));
+  }
+
+  // A new card, and one that was forgotten, first comes back after minutes. Then it waits for days.
+  const MINUTE = 60_000, DAY = 24 * 60 * MINUTE, NEW = [1, 10], FORGOTTEN = [10];
+  const midnight = (at) => new Date(at).setHours(0, 0, 0, 0);
+  // The card after your answer. `step` is its place in the minutes above; null when it waits for days.
+  function rate(card, rating, now) {
+    const fresh = !card.last, passed = fresh ? 0 : Math.round((midnight(now) - midnight(card.last)) / DAY);
+    const next = { ...card, last: now, begun: card.begun ?? now };
+    next.stability = fresh ? W[rating - 1] : nextStability(card.stability, card.difficulty, rating, passed);
+    next.difficulty = fresh ? clamp(firstDifficulty(rating), 1, 10) : nextDifficulty(card.difficulty, rating);
+
+    let minutes = null;
+    if (!fresh && card.step === null) {
+      next.step = null;
+      if (rating === AGAIN) { next.step = 0; next.forgotten = true; minutes = FORGOTTEN[0]; }
+    } else {
+      const steps = card.forgotten ? FORGOTTEN : NEW, step = card.step ?? 0;
+      next.step = rating === AGAIN ? 0 : rating === HARD ? step : rating === GOOD && step + 1 < steps.length ? step + 1 : null;
+      if (next.step !== null) minutes = rating !== HARD || step > 0 ? steps[next.step] : steps.length > 1 ? (steps[0] + steps[1]) / 2 : steps[0] * 1.5;
+    }
+    if (next.step === null) next.forgotten = false;
+    next.due = now + (minutes === null ? interval(next.stability) * DAY : minutes * MINUTE);
+    return next;
+  }
+  // ---- end of FSRS
+
+  // ---- what is due
+  const NEW_A_DAY = 20;
+  const tomorrow = () => new Date().setHours(24, 0, 0, 0);
+  // Three heaps: seen a moment ago and to come again, due today, and new ones, 20 a day at most.
+  function heaps(cards) {
+    const due = cards.filter((c) => c.last && c.due < tomorrow()).sort((a, b) => a.due - b.due), begun = cards.filter((c) => c.begun >= midnight(Date.now())).length;
+    return { soon: due.filter((c) => c.step !== null), today: due.filter((c) => c.step === null), fresh: cards.filter((c) => !c.last).slice(0, Math.max(0, NEW_A_DAY - begun)) };
+  }
+  const count = (cards) => { const h = heaps(cards); return h.soon.length + h.today.length + h.fresh.length; };
+  function nextCard(cards) {
+    const { soon, today, fresh } = heaps(cards);
+    return soon.find((c) => c.due <= Date.now()) ?? today[0] ?? fresh[0] ?? soon[0];
+  }
+
+  // ---- cards as text (CSV): one card a line, front and back. Words with a comma, a quote or a line break stand in quotes.
+  const quoted = (s) => (/[",;\t\r\n]/.test(s) ? `"${s.replaceAll('"', '""')}"` : s);
+  const toText = (cards) => ['front,back', ...cards.map((c) => `${quoted(c.front)},${quoted(c.back)}`)].join('\n');
+  function fromText(text) {
+    const first = text.replace(/"(?:[^"]|"")*"/g, '').split('\n', 1)[0], mark = first.includes('\t') ? '\t' : first.split(';').length > first.split(',').length ? ';' : ',';
+    const rows = [[]];
+    let field = '', open = false;
+    for (let i = 0; i < text.length; i++) {
+      const c = text[i];
+      if (open) { if (c !== '"') field += c; else if (text[i + 1] === '"') { field += '"'; i++; } else open = false; }
+      else if (c === '"' && !field.trim()) { open = true; field = ''; }
+      else if (c === mark) { rows.at(-1).push(field); field = ''; }
+      else if (c === '\n') { rows.at(-1).push(field); field = ''; rows.push([]); }
+      else if (c !== '\r') field += c;
+    }
+    rows.at(-1).push(field);
+    const full = rows.map((r) => r.map((f) => f.trim())).filter((r) => r.some(Boolean));
+    if (/^front$/i.test(full[0]?.[0]) && /^back$/i.test(full[0]?.[1])) full.shift();
+    return full;
+  }
+
+  // ---- what is kept: `decks` is a list of { id, name }, and `cards.<id>` holds the cards of one
+  const kept = {};             // as this page knows it
+  const late = new Set();      // what could not be written yet
+  let trial = false;           // without the right to store: everything works, and nothing stays
+  async function load(key) {
+    if (trial || late.has(key)) return kept[key] ??= [];
+    try { kept[key] = await bakery.get(key) ?? []; }
+    catch (e) { if (kept[key]) return kept[key]; if (!/^Not granted/.test(e.message)) throw e; trial = true; kept[key] = []; }
+    return kept[key];
+  }
+  // Every change reads first and then writes, one after another: another window may have written meanwhile.
+  let line = Promise.resolve();
+  const change = (key, how) => line = line.then(async () => {
+    const value = how(await load(key));
+    kept[key] = value;
+    if (trial) return;
+    try { await bakery.set(key, value); late.delete(key); problem = ''; }
+    catch (e) { late.add(key); problem = `Not saved: ${/^Not granted/.test(e.message) ? 'it may not keep its data. Switch that on in Mods' : e.message}.`; }
+  }).catch((e) => { problem = `Not saved: ${e.message}.`; });
+  const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+  const cardsOf = (deck) => kept[`cards.${deck.id}`] ?? [];
+
+  // ---- the pages of the window: { page: 'decks' }, or 'study', 'cards', 'text' with a deck
+  let view = { page: 'decks' }, problem = '';
+  const app = document.getElementById('app');
+  const make = (tag, cls, ...inside) => { const n = document.createElement(tag); if (cls) n.className = cls; n.append(...inside.filter((x) => x !== '' && x != null)); return n; };
+  const button = (words, press, cls = 'btn') => { const b = make('button', cls, words); b.onclick = press; return b; };
+  const go = (page, deck, more) => { view = { page, deck, ...more }; draw(); };
+  const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
+  const field = (words, tag, value = '') => { const f = make(tag); f.value = value; f.setAttribute('aria-label', words); return f; };
+  const enter = (f, press) => { f.onkeydown = (e) => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); press(); } }; };
+
+  // Every page says which part gets the keyboard, so nobody has to look for it.
+  function draw() {
+    const { parts, focus } = bakery.window === 'tile' ? tile() : PAGES[view.page]();
+    document.body.dataset.page = bakery.window === 'tile' ? 'tile' : 'main';
+    app.replaceChildren(...[trial && make('p', 'warn', 'Nothing is kept: it may not store its data. Switch that on in Mods, then open this window again.'), problem && make('p', 'warn', problem), ...parts].filter(Boolean));
+    if (focus && document.hasFocus()) focus.focus();
+  }
+
+  const PAGES = {
+    decks() {
+      const name = field('Name of a new deck', 'input'); name.placeholder = 'Name of a new deck'; name.maxLength = 80;
+      const add = async () => { const words = name.value.trim(); if (!words) return name.focus(); const deck = { id: newId(), name: words }; await change('decks', (l) => [...l, deck]); go('cards', deck); };
+      enter(name, add);
+      const form = make('div', 'line', make('span', 'grow', name), button('Add', add)); form.id = 'new';
+      if (!kept.decks.length) return { parts: [make('p', '', 'No cards yet. Make your first deck: give it a name.'), form], focus: name };
+      const rows = kept.decks.map((deck) => {
+        const n = count(cardsOf(deck)), study = button('Study', () => go('study', deck)); study.disabled = !n; study.setAttribute('aria-label', `Study ${deck.name}`);
+        const open = button('Cards', () => go('cards', deck), 'link'); open.setAttribute('aria-label', `Cards of ${deck.name}`);
+        return make('div', 'row line', make('div', 'grow', deck.name, make('div', 'sub', n ? `${n} due today` : `Nothing due today, ${plural(cardsOf(deck).length, 'card')}`)), open, study);
+      });
+      return { parts: [...rows, form], focus: rows.map((r) => r.querySelector('.btn:not(:disabled)')).find(Boolean) };
+    },
+
+    study() {
+      const { deck, shown } = view, cards = cardsOf(deck), card = cards.find((c) => c.id === view.card) ?? nextCard(cards);
+      const back = button('All decks', () => go('decks'), 'link');
+      if (!card) return { parts: [make('p', '', 'Done for today.'), back], focus: back };
+      view.card = card.id;
+      const head = make('div', 'line', make('h1', 'grow', deck.name), make('span', 'sub', `${count(cards)} left`), back);
+      const face = make('div', 'words', card.front), box = make('div', '', face); box.id = 'card';
+      if (!shown) { const show = button('Show answer', () => go('study', deck, { card: card.id, shown: true })); return { parts: [head, box, show, make('p', 'sub keys', 'Space shows the answer.')], focus: show }; }
+      box.append(make('hr'), make('div', 'words', card.back)); box.setAttribute('role', 'status');
+      const now = Date.now(), rates = Object.entries({ Again: AGAIN, Hard: HARD, Good: GOOD, Easy: EASY }).map(([word, rating]) => { const b = button(word, () => answer(card, rating)); b.append(make('small', '', ' ' + wait(rate(card, rating, now).due - now))); return b; });
+      return { parts: [head, box, make('div', 'rates', ...rates), make('p', 'sub', 'How well did you know it? ', make('span', 'keys', 'Keys 1 to 4.'))], focus: rates[2] };
+    },
+
+    cards() {
+      const { deck, edit, sure } = view, cards = cardsOf(deck);
+      const front = field('Front', 'textarea', edit?.front), back = field('Back', 'textarea', edit?.back);
+      const save = async () => {
+        const words = { front: front.value.trim(), back: back.value.trim() }; if (!words.front) return front.focus(); if (!words.back) return back.focus();
+        await change(`cards.${deck.id}`, (l) => (edit ? l.map((c) => (c.id === edit.id ? { ...c, ...words } : c)) : [...l, { id: newId(), ...words }])); go('cards', deck);
+      };
+      const remove = async () => { if (!sure) return go('cards', deck, { edit, sure: true }); await change(`cards.${deck.id}`, (l) => l.filter((c) => c.id !== edit.id)); go('cards', deck); };
+      const drop = async () => { if (!sure) return go('cards', deck, { sure: true }); await change('decks', (l) => l.filter((d) => d.id !== deck.id)); await change(`cards.${deck.id}`, () => []); go('decks'); };
+      const gone = edit ? button(sure ? 'Press again to delete this card' : 'Delete card', remove, 'link') : button(sure ? `Press again to delete ${plural(cards.length, 'card')}` : 'Delete deck', drop, 'link');
+      const rows = cards.slice(-200).reverse().map((c) => { const b = button('Change', () => go('cards', deck, { edit: c }), 'link'); b.setAttribute('aria-label', `Change ${c.front}`); return make('div', 'row line', make('div', 'grow words', c.front, make('div', 'sub', c.back)), make('span', 'sub', when(c)), b); });
+      return { parts: [
+        make('div', 'line', make('h1', 'grow', deck.name), button('All decks', () => go('decks'), 'link'), button('Import and export', () => go('text', deck), 'link')),
+        make('label', '', 'Front', front), make('label', '', 'Back', back),
+        make('div', 'line', button(edit ? 'Save' : 'Add card', save), edit && button('Cancel', () => go('cards', deck), 'link'), make('span', 'grow'), gone),
+        cards.length > 200 && make('p', 'sub', `The newest 200 of ${cards.length}`), ...rows].filter(Boolean), focus: sure ? gone : front };
+    },
+
+    text() {
+      const { deck, said } = view, csv = field('Cards as text', 'textarea', view.text); csv.id = 'csv'; csv.spellcheck = false; csv.placeholder = 'front,back';
+      const take = async () => {
+        const rows = fromText(csv.value), good = rows.filter((r) => r[0] && r[1]), there = new Set(cardsOf(deck).map((c) => JSON.stringify([c.front, c.back]))); if (!rows.length) return csv.focus();
+        const fresh = good.filter(([a, b]) => { const k = JSON.stringify([a, b]); return !there.has(k) && there.add(k); });
+        await change(`cards.${deck.id}`, (l) => [...l, ...fresh.map(([a, b]) => ({ id: newId(), front: a, back: b }))]);
+        go('text', deck, { text: problem ? csv.value : '', said: [`${plural(fresh.length, 'card')} added.`, good.length > fresh.length && `${good.length - fresh.length} there already.`, rows.length > good.length && `${plural(rows.length - good.length, 'line')} left out: no front or no back.`].filter(Boolean).join(' ') });
+      };
+      const give = () => { csv.value = toText(cardsOf(deck)); csv.focus(); csv.select(); note.textContent = document.execCommand('copy') ? 'Copied.' : 'Selected: copy it now.'; };
+      const note = make('p', '', said ?? ''); note.setAttribute('role', 'status');
+      return { parts: [make('div', 'line', make('h1', 'grow', deck.name), button('Back to the cards', () => go('cards', deck), 'link')),
+        make('p', 'sub', 'One card a line: front, comma, back. A spreadsheet can save and open this as CSV.'), csv,
+        make('div', 'line', button('Import', take), button('Export', give)), note, make('p', 'sub', 'An export has the words only, not when a card is due.')], focus: csv };
+    },
+  };
+
+  function tile() {
+    const due = kept.decks.map((deck) => [deck, count(cardsOf(deck))]).filter(([, n]) => n), total = due.reduce((sum, [, n]) => sum + n, 0), big = make('div', '', String(total)); big.id = 'total';
+    if (!kept.decks.length) return { parts: [make('p', '', 'No cards yet. Open Flashcards to make some.')] };
+    return { parts: [big, make('p', 'sub', total === 1 ? 'card due today' : 'cards due today'), ...due.map(([deck, n]) => make('div', 'line', make('span', 'grow', deck.name), String(n)))] };
+  }
+
+  const wait = (ms) => (ms < 60 * MINUTE ? `${Math.max(1, Math.round(ms / MINUTE))} min` : ms < 31 * DAY ? plural(Math.round(ms / DAY), 'day') : ms < 365 * DAY ? plural(Math.round(ms / DAY / 30.4), 'month') : `${(ms / DAY / 365).toFixed(1)} years`);
+  const when = (c) => (!c.last ? 'New' : c.due < tomorrow() ? 'Due today' : `In ${plural(Math.round((midnight(c.due) - midnight(Date.now())) / DAY), 'day')}`);
+
+  async function answer(card, rating) {
+    if (view.busy) return;
+    view.busy = true;   // two quick presses are one answer
+    await change(`cards.${view.deck.id}`, (l) => l.map((c) => (c.id === card.id ? rate(c, rating, Date.now()) : c)));
+    go('study', view.deck);
+  }
+  addEventListener('keydown', (e) => {
+    if (view.page !== 'study' || e.metaKey || e.ctrlKey || e.altKey) return;
+    if (e.repeat) return e.preventDefault();   // a key that is held down answers nothing
+    if (view.shown && '1234'.includes(e.key)) { const b = app.querySelectorAll('.rates button')[Number(e.key) - 1]; if (b) { e.preventDefault(); b.click(); } }
+    else if (!view.shown && e.key === ' ' && document.activeElement?.tagName !== 'BUTTON') { e.preventDefault(); go('study', view.deck, { card: view.card, shown: true }); }
+  });
+
+  // ---- begin
+  async function all() {
+    await load('decks');
+    for (const deck of kept.decks) await load(`cards.${deck.id}`);
+  }
+  bakery.onChange(async (key, value) => {   // the other page of this app wrote something. A page with words half typed is left as it is
+    if (late.has(key)) return;
+    kept[key] = value;
+    if (bakery.window === 'tile') { await all(); draw(); }
+    else if (view.page === 'decks' && !app.querySelector('input')?.value) draw();
+  });
+  const look = async () => { try { await all(); draw(); } catch (e) { app.replaceChildren(make('p', 'warn', `Your cards could not be read: ${e.message}.`), button('Try again', look)); } };
+  look();
+  setInterval(() => { if (bakery.window === 'tile') look(); }, 10 * MINUTE);   // a new day begins, or another computer studied
+</script>

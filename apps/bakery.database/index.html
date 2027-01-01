@@ -1,0 +1,192 @@
+<style>
+  html { color-scheme: dark; background: #0A1234; color: #D4EEFF; font-variant-numeric: tabular-nums }
+  body { display: flex; flex-direction: column; padding: 8px 12px; gap: 8px }
+  p { margin: 0 } .sub { color: #B8C9E0 } .warn { color: #FF8A8A } [hidden] { display: none !important }
+  #head, #ask, #foot, #ahead { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center }
+  #name { flex: 1; min-width: 0; overflow-wrap: anywhere; color: var(--white) }
+  .btn:disabled { opacity: .5; cursor: default }
+
+  /* The tables on the left, what is in one on the right. In a narrow window the tables are a row on top. */
+  #main { flex: 1; min-height: 0; display: flex; gap: 12px }
+  #tables { flex: none; width: 170px; overflow: auto; padding: 4px }
+  #tables button { display: block; width: 100%; padding: 4px 8px; text-align: left; overflow-wrap: anywhere; color: #D4EEFF; background: none; border: 0; cursor: pointer }
+  #tables button:hover { background: rgba(184, 201, 224, .15) } #tables button[aria-pressed="true"] { background: var(--blue); color: var(--white) }
+  #right { flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; gap: 8px }
+  #sql { flex: 1; min-width: 200px; height: 52px; padding: 4px 8px; resize: vertical; color: var(--white); background: #050A20; border: 1px solid #B8C9E0; font-family: var(--k-mono) }
+  #grid { flex: 1; min-height: 0; overflow: auto; border: 1px solid rgba(184, 201, 224, .4) }
+  table { border-collapse: collapse; font-family: var(--k-mono) }
+  th { position: sticky; top: 0; background: #1B2756; color: var(--white); text-align: left; font-weight: normal }
+  th, td { padding: 3px 10px; max-width: 320px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; border-bottom: 1px solid rgba(184, 201, 224, .2) }
+  td.number { text-align: right } td.none { color: #B8C9E0; font-style: italic }
+  #count { flex: 1 }
+  @media (max-width: 520px) {
+    #main { flex-direction: column } #tables { width: auto; display: flex; gap: 4px } #tables button { flex: none; width: auto; max-width: 220px; border: 1px solid rgba(184, 201, 224, .4) }
+  }
+</style>
+
+<!-- The first step, and whatever is in the way of it -->
+<div id="start"><p id="why" class="sub" role="status">Opening</p><p style="margin-top: 10px"><button id="again" class="btn" hidden>Look again</button> <button id="example" class="btn" hidden>Example</button></p></div>
+
+<div id="head" hidden><span id="name"></span><button id="save" class="btn" hidden>Save</button><button id="anew" class="btn">Read again</button></div>
+<p id="waiting" class="sub" hidden>Another program may keep newer rows beside this file. They are not shown.</p>
+<p id="loose" class="sub" hidden>This browser keeps no changes: save the file before you close the page.</p>
+<div id="ahead" hidden><span id="unsaved"></span><button id="over" class="btn"></button></div>
+<div id="main" hidden>
+  <nav id="tables" aria-label="Tables"></nav>
+  <div id="right">
+    <div id="ask"><textarea id="sql" aria-label="Your own SELECT" placeholder="SELECT …" spellcheck="false" autocapitalize="off"></textarea><button id="run" class="btn">Run</button><button id="stop" class="btn" hidden disabled>Stop</button></div>
+    <p id="wrong" class="warn" role="alert" hidden></p>
+    <div id="grid" tabindex="0" role="region" aria-label="Rows"></div>
+    <div id="foot"><span id="count" class="sub" role="status"></span><button id="back" class="btn">Previous</button><button id="next" class="btn">Next</button></div>
+  </div>
+</div>
+
+<script>
+  // This page only shows. The reading is done by server.mjs, the program of this app: see there how it keeps off your file.
+  // On the website there is no such program: SQLite runs in the browser, on a copy of the file, which may be changed (portal/sqlite.ts).
+  const web = false;   // portal/apps.ts writes true here
+  const at = (id) => document.getElementById(id);
+  const make = (tag, text, cls = '') => { const n = document.createElement(tag); n.textContent = text; n.className = cls; return n; };
+  const number = (n) => n.toLocaleString('en-US');
+
+  let showing = null;   // what the rows are of: { table } or { sql }
+  let from = 0;         // the first row shown
+  let asked = 0;        // counts the questions: only the answer to the newest is shown
+  let table = '';       // the table shown last: after a change it is shown again
+
+  // The desk's own words for what went wrong, said so that one knows what to do. What SQLite says goes through as it is.
+  function plain(error) {
+    const m = error.message;
+    if (/^Nothing picked/.test(m)) return 'No file yet. Choose a SQLite file in Mods, under Database. This app reads it and never changes it.';
+    if (/^Not granted: files/.test(m)) return 'It may not see your file. Switch that on in Mods, under Database.';
+    if (/^Not granted: call/.test(m)) return 'Its program is off. Switch that on in Mods, under Database.';
+    if (/^(not authorized|authorization denied)$/.test(m)) return web ? 'ATTACH and most PRAGMA settings do not work here.' : 'Only SELECT works here. Nothing in your file is ever changed.';
+    if (/^It did not answer/.test(m)) return 'That took over 30 seconds and was stopped.';
+    if (/disk image is malformed|^file is not a database/.test(m)) return 'This file is damaged and cannot be read.';
+    if (m === 'Open in another tab') return 'Database is open in another tab. Close it there first.';
+    if (m === 'Stopped') return 'Stopped.';
+    return m;
+  }
+
+  // The tables of the file, as buttons.
+  function list(tables) {
+    at('tables').replaceChildren(...tables.map((t) => {
+      const b = make('button', t.view ? `${t.name} (view)` : t.name);
+      b.dataset.table = t.name;
+      b.onclick = () => show({ table: t.name }, 0);
+      return b;
+    }));
+    if (!tables.length) at('tables').append(make('p', 'No tables in this file', 'sub'));
+    mark();
+  }
+
+  // Opens the file, or says what is missing. how, more: on the website, the example, or another file though something is not saved.
+  async function open(how = 'open', more) {
+    at('again').disabled = at('anew').disabled = at('example').disabled = true;
+    try {
+      const file = await bakery.call(how, more);
+      at('name').textContent = `${file.name}, ${number(Math.ceil(file.size / 1024))} KB`;
+      at('waiting').hidden = !file.waiting;
+      at('loose').hidden = file.keeps !== false;
+      at('ahead').hidden = !file.next;
+      at('unsaved').textContent = `Your changes to ${file.name} are not saved as a file yet.`;
+      at('over').textContent = `Open ${file.next}`;
+      list(file.tables);
+      see(true);
+      const names = file.tables.map((t) => t.name);
+      if (showing?.sql || names.includes(showing?.table)) await show(showing, from);
+      else if (names.length) await show({ table: names[0] }, 0);
+      else draw({ columns: [], rows: [] });
+    } catch (e) {
+      at('why').textContent = plain(e);
+      at('again').hidden = false;
+      at('example').hidden = !web || !/^(No file yet|It may not see)/.test(plain(e));
+      see(false);
+    }
+    at('again').disabled = at('anew').disabled = at('example').disabled = false;
+  }
+  function see(file) {
+    at('start').hidden = file;
+    at('head').hidden = at('main').hidden = !file;
+    if (!file) { at('waiting').hidden = at('loose').hidden = at('ahead').hidden = true; at('grid').replaceChildren(); showing = null; }
+  }
+
+  // Shows 50 rows of a table, or of the owner's own SELECT.
+  async function show(what, first, said = '') {
+    const mine = ++asked;
+    at('count').textContent = 'Reading';
+    at('back').disabled = at('next').disabled = true;
+    at('stop').disabled = false;
+    try {
+      const answer = what.sql ? await bakery.call('select', { sql: what.sql, from: first }) : await bakery.call('rows', { table: what.table, from: first });
+      if (mine !== asked) return;
+      // Something was written: neither the way to the next rows nor reading the file again does it a second time.
+      if (answer.changes !== undefined) {
+        said = `Rows changed: ${number(answer.changes)}`;
+        const { tables } = await bakery.call('open');
+        if (mine !== asked) return;
+        list(tables);
+        const back = tables.find((t) => t.name === table) ?? tables[0];
+        if (!answer.columns.length && back) return await show({ table: back.name }, 0, said);
+      }
+      showing = what.sql === undefined ? what : answer.again ? { sql: answer.again } : answer.changes === undefined ? what : null;
+      if (what.table !== undefined) table = what.table;
+      from = first;
+      at('wrong').hidden = true;
+      draw(answer);
+      if (said) at('count').textContent = [said, at('count').textContent].filter(Boolean).join('. ');
+    } catch (e) {
+      if (mine !== asked) return;
+      if (/^(Nothing picked|Not granted|It is not (where|there))/.test(e.message)) return void open();   // the file itself is gone from us
+      at('wrong').textContent = plain(e);
+      at('wrong').hidden = false;
+      at('count').textContent = 'Not read';
+      at('grid').replaceChildren();
+      showing = null;
+      mark();
+      if (web && what.sql) { const now = await bakery.call('open').catch(() => null); if (now && mine === asked) list(now.tables); }   // what stood before the mistake may have changed them
+    } finally {
+      if (mine === asked) at('stop').disabled = true;
+    }
+  }
+  const mark = () => { for (const b of at('tables').querySelectorAll('button')) b.setAttribute('aria-pressed', String(b.dataset.table === showing?.table)); };
+
+  function draw({ columns, rows, total, more, left }) {
+    mark();
+    const head = make('tr', '');
+    head.append(...columns.map((c) => { const h = make('th', c); h.scope = 'col'; return h; }));
+    const table = make('table', '');
+    table.append(head, ...rows.map((row) => { const r = make('tr', ''); r.append(...row.map(cell)); return r; }));
+    at('grid').replaceChildren(...(columns.length ? [table] : []));
+    at('grid').scrollTo(0, 0);
+    const range = rows.length ? `Rows ${number(from + 1)} to ${number(from + rows.length)}` : columns.length ? 'No rows' : '';
+    at('count').textContent = range + (total && rows.length ? ` of ${number(total)}` : '') + (left ? `, ${number(left)} more columns` : '');
+    at('back').disabled = from === 0;
+    at('next').disabled = !more;
+  }
+  // One value. It is somebody's data, so it goes in as text and never as html.
+  function cell(value) {
+    if (value === null) return make('td', 'NULL', 'none');
+    if (typeof value === 'object') return make('td', `${number(value.bytes)} bytes`, 'none');
+    const td = make('td', String(value), typeof value === 'number' ? 'number' : '');
+    td.title = String(value);
+    return td;
+  }
+
+  at('back').onclick = () => show(showing, Math.max(0, from - 50));
+  at('next').onclick = () => show(showing, from + 50);
+  at('again').onclick = at('anew').onclick = () => open();
+  if (web) {
+    at('save').hidden = at('stop').hidden = false;
+    at('example').onclick = () => open('example');
+    at('over').onclick = () => { showing = null; open('open', { anyway: true }); };
+    at('stop').onclick = () => bakery.call('stop');
+    at('save').onclick = async () => {
+      try { await bakery.call('save'); at('wrong').hidden = true; if (!at('ahead').hidden) await open(); } catch (e) { at('wrong').textContent = plain(e); at('wrong').hidden = false; }
+    };
+  }
+  at('run').onclick = () => { const sql = at('sql').value.trim(); if (sql) show({ sql }, 0); };   // no <form>: the page of an app cannot send one
+  at('sql').onkeydown = (e) => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); at('run').click(); } };
+  addEventListener('focus', () => { if (!at('start').hidden) open(); });   // back from Mods: perhaps there is a file now
+  open();
+</script>

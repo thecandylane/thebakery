@@ -1,0 +1,28 @@
+/* the fence of a space (fence.ts): the label in a chat's and a terminal's bar, and the pane */
+.fn-l { flex: none; display: inline-flex; align-items: center; gap: 5px; height: 22px; padding: 0 6px; color: var(--k-dim, #9FB4D8); background: rgba(0, 0, 0, .28); border: .5px solid var(--k-hair); border-radius: 0; font: 15px/20px var(--k-ui); white-space: nowrap; cursor: pointer; transition: border-color var(--k-t1) linear, background-color var(--k-t1) linear }
+.fn-l[hidden] { display: none }
+.fn-l:hover { border-color: var(--k-cyan); background: rgba(85, 255, 255, .12) }
+.fn-l:focus-visible { outline: 0; box-shadow: var(--k-ring) }
+.fn-l.good { color: var(--lgreen) }
+.fn-l.warn { color: var(--yellow) }
+.fn-l.bad { color: var(--lred) }
+@container pane (max-width: 380px) { .fn-l span { display: none } }   /* a narrow pane keeps the lock */
+/* a chat's bar is there on hover: the label comes with it, and holds it only when the fence that was promised is not there */
+.pane.p-chat .phd:has(.fn-l:is(.warn, .bad):not([hidden])) { opacity: 1; pointer-events: auto }
+@media (hover: none) { .pane.p-chat .fn-l { pointer-events: auto } .pane.p-chat .fn-l span { display: none } }
+.fn-box { flex: 1; display: flex; flex-direction: column; min-width: 0; min-height: 0; overflow: auto; background: rgba(0, 0, 30, .55); color: var(--white); font: 17px/20px var(--k-mono) }
+.fn { display: flex; flex-direction: column; gap: 4px; width: 100%; max-width: 560px; box-sizing: border-box; padding: 8px }
+.fn-err { flex: none; padding: 5px 8px; color: var(--black); background: var(--yellow) }
+.fn-err[hidden] { display: none }
+.fn-hd { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 8px; color: #9FB4D8; font: 15px/20px var(--k-ui) }
+.fn-row { display: flex; align-items: center; gap: 8px; min-height: 28px; min-width: 0; overflow-wrap: anywhere }
+.fn-answers { display: flex; flex-wrap: wrap; gap: 4px; min-width: 0 }
+.fn .n { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis }
+.fn .good { color: var(--lgreen); font-weight: 400 }
+.fn .bad { color: var(--lred); font-weight: 400 }
+.fn .mut { color: #9FB4D8 }
+.fn-doors { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 4px }
+.fn-door { justify-content: flex-start; min-width: 0 }
+.fn-stops { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 2px 16px }
+.fn-stops > span { display: flex; gap: 8px }
+html[data-text="plain"]:not(.ph) :is(.fn-l, .fn-hd, .fn-box) { font-family: var(--k-ui); font-size: 13px }   /* plain letters (Settings.text) */

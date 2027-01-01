@@ -1,0 +1,168 @@
+<style>
+  html { background: #0A1234; color: #D4EEFF; color-scheme: dark }   /* dark, as the desk's own windows */
+  [hidden] { display: none !important }
+  body { overflow: auto }
+  main { padding: 10px 12px }
+  .row { display: flex; flex-wrap: wrap; gap: 6px 8px; align-items: center }
+  .btn { min-height: 34px } .btn.alt, .btn[aria-pressed="false"] { background: #26325C; border-color: #26325C; color: var(--white) } .btn[aria-pressed="true"] { border-color: #B8C9E0 }
+  .btn:disabled { opacity: .45 } #tabs .btn, #c-quick .btn { padding: 0 8px } #tabs, #c-quick { gap: 6px }
+  .face { margin: 10px 0; padding: 12px 14px; background: #1B2756; color: var(--white) } .face .btn.alt { background: #0A1234; border-color: #B8C9E0 } .face.over { background: #0B5A28 }
+  .big { margin: 0; font-size: 60px; line-height: 68px; font-variant-numeric: tabular-nums } .face p { margin: 0 0 8px }
+  .field { display: block; margin: 8px 0 } input:not([type=checkbox]), select { display: block; width: 100%; min-height: 34px; padding: 2px 8px; border: 1px solid #B8C9E0; background: #050A20; color: var(--white) }
+  .line { display: flex; gap: 8px; align-items: center; margin: 8px 0 } .line input { width: 20px; height: 20px; margin: 0 }
+  ul { list-style: none; margin: 0; padding: 0 } li { display: flex; gap: 10px; align-items: center; padding: 6px 0; border-bottom: 1px solid rgba(184, 201, 224, .25) } li > :first-child { flex: 1; min-width: 0; overflow-wrap: anywhere; color: var(--white) } li small { display: block; font-size: 1em; color: #B8C9E0 } li b { color: var(--white); font-weight: normal; font-size: 1.7em; font-variant-numeric: tabular-nums }
+  li .btn { min-width: 34px } #laps li { padding: 3px 0 }
+  .soft { color: #B8C9E0; margin: 8px 0 } #note, .bad { color: #FF8A8A }
+  dl { display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; margin: 10px 0 } dt { color: #B8C9E0 } dd { margin: 0; color: var(--white); overflow-wrap: anywhere; user-select: text; -webkit-user-select: text }
+  #tile { height: 100vh; padding: 8px 12px; overflow: hidden; background: #1B2756; color: var(--white) } #tile .big { font-size: 40px; line-height: 44px } #tile p { margin: 0 } #tile div { display: flex; justify-content: space-between; gap: 8px; white-space: nowrap } #tile span:first-child { overflow: hidden; text-overflow: ellipsis }
+</style>
+
+<main id="window" hidden>
+  <div class="row" id="tabs" role="group" aria-label="Clock"></div>
+  <p id="note" role="status" hidden></p>
+  <section id="s-zones">
+    <div class="face"><p class="big" id="now"></p><p id="today"></p></div>
+    <ul id="zones"></ul>
+    <label class="field">Add a city <input id="find" autocomplete="off" maxlength="60"></label>
+    <div class="row" id="found"></div>
+  </section>
+  <section id="s-watch" hidden>
+    <div class="face"><p class="big" id="w-time" role="timer"></p><div class="row"><button class="btn" id="w-go"></button><button class="btn alt" id="w-lap">Lap</button><button class="btn alt" id="w-zero">Back to 0</button></div></div>
+    <ul id="laps"></ul>
+  </section>
+  <section id="s-count" hidden>
+    <div class="face" id="c-face"><p class="big" id="c-time" role="timer"></p><p id="c-said" role="status"></p><div class="row"><button class="btn" id="c-go"></button><button class="btn alt" id="c-zero">Back to the start</button></div></div>
+    <label class="field">Minutes, or 1:30:00 <input id="c-for" autocomplete="off" maxlength="9"></label>
+    <div class="row" id="c-quick"></div>
+    <label class="line"><input type="checkbox" id="c-ring"> Ring at the end</label>
+    <p class="soft">It rings only while the Bakery is open, with this window in it</p>
+  </section>
+  <section id="s-unix" hidden>
+    <label class="field">Unix time, or a date such as 2027-01-31 14:30 <input id="u-in" autocomplete="off" spellcheck="false" maxlength="40"></label>
+    <label class="field">The date is in <select id="u-zone"></select></label>
+    <button class="btn" id="u-now">Now</button>
+    <p id="u-said" role="status"></p>
+    <dl id="u-out"></dl>
+  </section>
+</main>
+
+<div id="tile" hidden><p class="big" id="t-now"></p><p id="t-count"></p><section id="t-zones"></section></div>
+
+<script>
+  // ==== Part 1: time, as plain data. Nothing in this part touches the page, so the check runs it by itself (desk/e2e/app-clock.mjs).
+  // A moment is a number: milliseconds since 1970 in UTC. What a clock shows in a zone comes from the browser's own table of zones, always with 24 hours.
+  const HOUR = 3600000, DAY = 24 * HOUR, two = (n) => String(n).padStart(2, '0'), formats = new Map();
+  const format = (zone) => { if (!formats.has(zone)) formats.set(zone, new Intl.DateTimeFormat('en-GB', { timeZone: zone, hourCycle: 'h23', era: 'short', year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', minute: 'numeric', second: 'numeric' })); return formats.get(zone); };
+  // The clock on the wall there, as if it were UTC: so walls can be compared and written with the same few lines.
+  function wall(ms, zone) { const p = Object.fromEntries(format(zone).formatToParts(ms).map((x) => [x.type, x.value])), year = p.era[0] === 'B' ? 1 - p.year : Number(p.year), d = new Date(0); d.setUTCFullYear(year, p.month - 1, p.day); d.setUTCHours(p.hour, p.minute, p.second); return d.getTime(); }
+  const offset = (ms, zone) => wall(ms, zone) - Math.floor(ms / 1000) * 1000;
+  // The moment a clock there shows this. When clocks go back it is shown twice: the first one counts. When they go forward some times never come: null.
+  function moment(w, zone) { const all = [offset(w - DAY, zone), offset(w + DAY, zone)].map((o) => w - o).filter((ms) => wall(ms, zone) === w); return all.length ? Math.min(...all) : null; }
+  const hm = (w) => new Date(w).toISOString().slice(-13, -8), hms = (w) => new Date(w).toISOString().slice(-13, -5);
+  const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'], MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+  const dateWords = (w) => { const d = new Date(w); return `${DAYS[d.getUTCDay()]}, ${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]} ${d.getUTCFullYear()}`; };
+  const stamp = (w) => `${new Date(w).toISOString().slice(0, -14)} ${hms(w)}`;
+  const span = (min) => { const m = Math.abs(min); return [Math.floor(m / 60) && `${Math.floor(m / 60)} h`, m % 60 && `${m % 60} min`].filter(Boolean).join(' '); };
+  // What another zone is to yours: its day, and how far ahead or behind.
+  function beside(ms, zone, here) { const a = wall(ms, zone), b = wall(ms, here), days = Math.floor(a / DAY) - Math.floor(b / DAY), min = Math.round((a - b) / 60000); return `${{ 0: 'Today', 1: 'Tomorrow', '-1': 'Yesterday' }[days] ?? dateWords(a)}, ${min ? `${span(min)} ${min > 0 ? 'ahead' : 'behind'}` : 'same time'}`; }
+
+  // The stopwatch: { from, ran, laps }. It runs while `from` is a moment. So it goes on correctly while the window is closed.
+  const NO_WATCH = { from: null, ran: 0, laps: [] }, ranOf = (w, now) => w.ran + (w.from === null ? 0 : Math.max(0, now - w.from));
+  const watchGo = (w, now) => (w.from === null ? { ...w, from: now } : { ...w, ran: ranOf(w, now), from: null }), watchLap = (w, now) => (w.from === null || w.laps.length > 98 ? w : { ...w, laps: [...w.laps, ranOf(w, now)] });
+  const tenths = (ms) => { const t = Math.floor(ms / 100), s = Math.floor(t / 10), h = Math.floor(s / 3600); return `${h ? `${h}:` : ''}${two(Math.floor(s / 60) % 60)}:${two(s % 60)}.${t % 10}`; };
+  // The countdown: { full, left, end, over }. It runs while `end` is a moment; `over` is the moment it was done.
+  const NO_COUNT = { full: 300000, left: 300000, end: null, over: null, ring: true };
+  const leftOf = (c, now) => (c.end === null ? c.left : Math.max(0, Math.min(c.end - now, c.full))), settle = (c, now) => (c.end !== null && now >= c.end ? { ...c, end: null, left: c.full, over: c.end } : c);
+  function countGo(c, now) { c = settle(c, now); return c.end !== null ? { ...c, left: leftOf(c, now), end: null } : { ...c, end: now + c.left, over: null }; }
+  const seconds = (ms) => { const s = Math.ceil(ms / 1000), h = Math.floor(s / 3600); return `${h ? `${h}:` : ''}${two(Math.floor(s / 60) % 60)}:${two(s % 60)}`; };
+  // 5 or 2.5 are minutes, 1:30 is minutes and seconds, 1:30:00 is hours too. null: not to be read, or longer than 99 hours.
+  function length(text) { const t = text.trim().replace(',', '.'); let s; if (/^\d+(\.\d+)?$/.test(t)) s = Number(t) * 60; else { const m = /^(?:(\d{1,2}):)?(\d{1,2}):([0-5]\d)$/.exec(t); if (!m || (m[1] && m[2] > 59)) return null; s = Number(m[1] ?? 0) * 3600 + Number(m[2]) * 60 + Number(m[3]); } s = Math.round(s); return s >= 1 && s <= 99 * 3600 ? s * 1000 : null; }
+
+  // Unix time or a date. A number is seconds, or milliseconds when it is too long for seconds (from 100 000 000 000 on, which as seconds would be the year 5138).
+  function read(text, zone) {
+    const t = text.trim(); if (/^[-+]?\d+(\.\d+)?$/.test(t)) { const n = Number(t), milli = Math.abs(n) >= 1e11, ms = Math.round(milli ? n : n * 1000); return Math.abs(ms) > 8.64e15 - 2 * DAY ? { error: 'This is more than a date can be' } : { ms, as: milli ? 'milliseconds' : 'seconds' }; }
+    const m = /^(\d{4})-(\d\d?)-(\d\d?)(?:[T ]+(\d\d?):(\d\d)(?::(\d\d)(?:\.(\d{1,3})\d*)?)?)?\s*(Z|UTC|[-+]\d\d:?\d\d)?$/i.exec(t); if (!m) return { error: 'Write a number, or a date such as 2027-01-31 14:30' };
+    const [y, mo, d, h, mi, s] = m.slice(1, 7).map((x) => Number(x ?? 0)), date = new Date(0); date.setUTCFullYear(y, mo - 1, d); date.setUTCHours(h, mi, s); if (date.getUTCMonth() !== mo - 1 || date.getUTCDate() !== d || h > 23 || mi > 59 || s > 59) return { error: 'There is no such date or time' };
+    const w = date.getTime(), part = Number((m[7] ?? '').padEnd(3, '0')); if (m[8]) { const o = /^([-+])(\d\d):?(\d\d)$/.exec(m[8]); return { ms: w + part - (o ? (o[1] === '-' ? -1 : 1) * (o[2] * 60 + Number(o[3])) * 60000 : 0), as: 'date' }; }
+    const ms = moment(w, zone); return ms === null ? { error: 'The clocks go forward there, and this time is left out' } : { ms: ms + part, as: 'date' };
+  }
+
+  // Cities, by the names of the zones. Some zones have an old name in the browser's table, and some big cities have no zone of their own.
+  const NEWER = { 'Asia/Calcutta': 'Kolkata', 'Asia/Saigon': 'Ho Chi Minh City', 'Europe/Kiev': 'Kyiv', 'Asia/Katmandu': 'Kathmandu', 'Asia/Rangoon': 'Yangon', 'America/Godthab': 'Nuuk', 'Atlantic/Faeroe': 'Faroe', 'America/Buenos_Aires': 'Buenos Aires' };
+  const MORE = { 'America/Los_Angeles': 'San Francisco,Seattle', 'America/New_York': 'Washington,Boston,Miami', 'America/Chicago': 'Houston,Dallas,Austin', 'America/Toronto': 'Montreal', 'Asia/Shanghai': 'Beijing', 'Asia/Calcutta': 'Mumbai,Delhi,Bangalore', 'Europe/Berlin': 'Munich,Hamburg,Cologne,Frankfurt', 'Europe/Zurich': 'Geneva,Basel,Bern', 'Europe/Madrid': 'Barcelona', 'Europe/Rome': 'Milan,Naples', 'Asia/Tokyo': 'Osaka,Kyoto' };
+  const cityOf = (zone) => NEWER[zone] ?? zone.split('/').pop().replaceAll('_', ' ');
+  const cities = (zones) => [{ name: 'UTC', zone: 'UTC' }, ...zones.filter((z) => z.includes('/') && !z.startsWith('Etc/')).map((zone) => ({ name: cityOf(zone), zone })), ...Object.entries(MORE).flatMap(([zone, names]) => (zones.includes(zone) ? names.split(',').map((name) => ({ name, zone })) : []))];
+  const bare = (t) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+  function search(all, text) { const t = bare(text); if (!t) return []; const at = (c) => { const n = bare(c.name); return n.startsWith(t) ? 0 : n.includes(t) ? 1 : bare(c.zone).replaceAll('_', ' ').includes(t) ? 2 : 3; }; return all.map((c) => [at(c), c]).filter(([n]) => n < 3).sort((a, b) => a[0] - b[0] || a[1].name.localeCompare(b[1].name)).slice(0, 6).map(([, c]) => c); }
+  // ==== end of part 1
+
+  // ==== Part 2: what is kept: three things, each by itself
+  const $ = (id) => document.getElementById(id), HERE = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC', known = (zone) => { try { format(zone); return true; } catch { return false; } };
+  const all = { zones: [], watch: NO_WATCH, count: NO_COUNT }, loose = new Set(); let trouble = '';   // loose: what was changed here and the desk does not have
+  // The window and the tile show the same. A change is made on what the desk has, and made again when that was changed meanwhile.
+  async function change(key, how) {
+    for (let i = 0; i < 5; i++) try { const was = await bakery.get(key), base = loose.has(key) ? all[key] : was ?? all[key], now = how(base); if (now !== base || loose.has(key)) await bakery.set(key, now, was ?? ''); all[key] = now; loose.delete(key); trouble = ''; draw(); return; } catch (e) { if (/changed since/.test(e.message)) continue; trouble = /^Not granted/.test(e.message) ? 'This is gone when the window closes. Switch on its data in Mods' : 'Not kept: the desk does not answer'; break; }
+    const now = how(all[key]); if (now !== all[key]) loose.add(key); all[key] = now; draw();
+  }
+
+  // ==== Part 3: the page
+  const put = (id, words) => { if ($(id).textContent !== words) $(id).textContent = words; }, make = (tag, words = '', cls = '') => { const e = document.createElement(tag); e.textContent = words; if (cls) e.className = cls; return e; };
+  let tab = 'zones', listed = '', wrong = '';
+  function draw() {
+    const now = Date.now(), here = wall(now, HERE), count = all.count, left = leftOf(count, now);
+    if (bakery.window === 'tile') {
+      put('t-now', hm(here)); put('t-count', count.end !== null ? `Countdown ${seconds(left)}` : count.over !== null && now - count.over < HOUR ? `Countdown done at ${hm(wall(count.over, HERE))}` : dateWords(here).replace(/ \d+$/, ''));
+      const rows = all.zones.slice(0, 3).map((z) => [z.name, hm(wall(now, z.zone))]), key = JSON.stringify(rows); if ($('t-zones').dataset.key !== key) { $('t-zones').dataset.key = key; $('t-zones').replaceChildren(...rows.map(([a, b]) => { const d = make('div'); d.append(make('span', a), make('span', b)); return d; })); } return;
+    }
+    $('note').hidden = !trouble; put('note', trouble);
+    if (tab === 'zones') {
+      put('now', hms(here)); put('today', `${dateWords(here)}, ${HERE === 'UTC' ? 'UTC' : cityOf(HERE)}`); const key = JSON.stringify(all.zones);
+      if (listed !== key) { listed = key; $('zones').replaceChildren(...all.zones.map((z) => { const li = make('li'), name = make('span', z.name), x = make('button', '\u00D7', 'btn alt'); name.append(make('small')); x.ariaLabel = `Remove ${z.name}`; x.onclick = () => { $('find').focus(); void change('zones', (l) => l.filter((o) => o.name !== z.name || o.zone !== z.zone)); }; li.append(name, make('b'), x); return li; })); }
+      all.zones.forEach((z, i) => { const li = $('zones').children[i], s = li.querySelector('small'), b = li.querySelector('b'), words = beside(now, z.zone, HERE), time = hm(wall(now, z.zone)); if (s.textContent !== words) s.textContent = words; if (b.textContent !== time) b.textContent = time; });
+    } else if (tab === 'watch') {
+      const w = all.watch, on = w.from !== null, ran = ranOf(w, now); put('w-time', tenths(ran)); put('w-go', on ? 'Stop' : ran ? 'Go on' : 'Start'); $('w-lap').disabled = !on; $('w-zero').disabled = on || !ran;
+      if ($('laps').childElementCount !== w.laps.length || $('laps').dataset.last !== String(w.laps.at(-1))) { $('laps').dataset.last = String(w.laps.at(-1)); $('laps').replaceChildren(...w.laps.map((t, i) => { const li = make('li'); li.append(make('span', `Lap ${i + 1}`), make('span', tenths(t - (w.laps[i - 1] ?? 0))), make('span', tenths(t))); return li; }).reverse()); }
+    } else if (tab === 'count') {
+      const on = count.end !== null, over = count.over !== null && !on; put('c-time', over ? '00:00' : seconds(left)); $('c-face').classList.toggle('over', over); put('c-go', on ? 'Pause' : ringing ? 'Stop ringing' : left < count.full ? 'Go on' : over ? 'Start again' : 'Start'); $('c-zero').disabled = !over && !on && left === count.full;
+      put('c-said', wrong ? wrong : over ? `Done at ${hms(wall(count.over, HERE))}` : on ? `Until ${hms(wall(count.end, HERE))}${count.ring && audio?.state !== 'running' ? '. Press anywhere here once, or it cannot ring' : ''}` : ''); $('c-ring').checked = count.ring;
+    }
+  }
+  function show(which) { tab = which; for (const b of $('tabs').children) b.ariaPressed = String(b.dataset.tab === which); for (const t of ['zones', 'watch', 'count', 'unix']) $(`s-${t}`).hidden = t !== which; if (which === 'unix') zonesToRead(); listed = ''; draw(); }
+
+  // ---- the ring: three tones, again and again for a minute or until it is stopped. Made here, no sound file. The browser lets a page make them only after a press in it.
+  let audio = null, ringing = 0; const wake = () => { if (all.count.ring && all.count.end !== null || tab === 'count' && $('c-ring').checked) { audio ??= new AudioContext(); void audio.resume().then(draw); } };
+  const tones = () => { if (audio?.state !== 'running') return; for (const [i, hz] of [659, 784, 1047].entries()) { const o = audio.createOscillator(), g = audio.createGain(), at = audio.currentTime + i * .2; o.frequency.value = hz; g.gain.setValueAtTime(.2, at); g.gain.linearRampToValueAtTime(0, at + .18); o.connect(g).connect(audio.destination); o.start(at); o.stop(at + .18); } };
+  function ring() { quiet(); if (audio?.state !== 'running') return; let n = 0; tones(); ringing = setInterval(() => { if (++n > 40) quiet(); else tones(); }, 1500); }
+  function quiet() { clearInterval(ringing); ringing = 0; }
+  // The countdown is done: it is shown, and it rings when we were there to see the end.
+  let settling = false; async function look() { const c = all.count, now = Date.now(); if (c.end !== null && now >= c.end && !settling) { settling = true; if (bakery.window === 'main') { if (c.ring && now - c.end < 5000) ring(); show('count'); } await change('count', (x) => settle(x, now)); settling = false; } else draw(); }
+
+  // ---- Unix time and back
+  const zonesToRead = () => { const was = $('u-zone').value; $('u-zone').replaceChildren(...[{ name: `${cityOf(HERE)}, your time`, zone: HERE }, { name: 'UTC', zone: 'UTC' }, ...all.zones].filter((z, i, l) => l.findIndex((o) => o.zone === z.zone) === i).map((z) => new Option(z.name, z.zone))); if (was) $('u-zone').value = was; if (!$('u-zone').value) $('u-zone').value = HERE; };
+  function turn() {
+    const text = $('u-in').value; if (!text.trim()) { put('u-said', ''); $('u-out').replaceChildren(); return; } const r = read(text, $('u-zone').value || HERE); $('u-said').classList.toggle('bad', !!r.error); if (r.error) { put('u-said', r.error); $('u-out').replaceChildren(); return; }
+    put('u-said', r.as === 'date' ? '' : `Read as ${r.as}`); const zone = $('u-zone').value || HERE, rows = [['Seconds', String(Math.floor(r.ms / 1000))], ['Milliseconds', String(r.ms)], ['UTC', stamp(wall(r.ms, 'UTC'))], ...(zone === 'UTC' ? [] : [[cityOf(zone), stamp(wall(r.ms, zone))]]), ['Day', dateWords(wall(r.ms, zone))]]; $('u-out').replaceChildren(...rows.flatMap(([a, b]) => [make('dt', a), make('dd', b)]));
+  }
+
+  // ==== Part 4: the start
+  for (const [t, name] of [['zones', 'Clock'], ['watch', 'Stopwatch'], ['count', 'Countdown'], ['unix', 'Unix time']]) { const b = make('button', name, 'btn'); b.dataset.tab = t; b.onclick = () => show(t); $('tabs').append(b); }
+  let places; const every = () => (places ??= cities(Intl.supportedValuesOf('timeZone')));
+  const add = (c) => { $('find').value = ''; $('found').replaceChildren(); $('find').focus(); void change('zones', (l) => (l.some((z) => z.name === c.name && z.zone === c.zone) || l.length > 29 ? l : [...l, { name: c.name, zone: c.zone }])); };
+  $('find').oninput = () => { const hits = search(every(), $('find').value); $('found').replaceChildren(...hits.map((c) => { const b = make('button', c.name, 'btn alt'); b.onclick = () => add(c); return b; })); if ($('find').value.trim() && !hits.length) $('found').append(make('span', 'Not found. Try a big city near it')); };
+  $('find').onkeydown = (e) => { if (e.key === 'Enter') { const [c] = search(every(), $('find').value); if (c) add(c); } };
+  $('w-go').onclick = () => { const now = Date.now(); void change('watch', (w) => watchGo(w, now)); }; $('w-lap').onclick = () => { const now = Date.now(); void change('watch', (w) => watchLap(w, now)); }; $('w-zero').onclick = () => { $('w-go').focus(); void change('watch', () => NO_WATCH); };
+  $('c-go').onclick = () => { if (ringing) { quiet(); draw(); return; } const now = Date.now(); void change('count', (c) => countGo(c, now)); }; $('c-zero').onclick = () => { quiet(); $('c-go').focus(); void change('count', (c) => ({ ...c, end: null, left: c.full, over: null })); };
+  const lasts = (ms) => { quiet(); wrong = ''; void change('count', (c) => ({ ...c, full: ms, left: ms, end: null, over: null })); };
+  $('c-for').onchange = () => { const ms = length($('c-for').value); if (ms) { $('c-for').value = ''; $('c-for').removeAttribute('aria-invalid'); lasts(ms); } else if ($('c-for').value.trim()) { $('c-for').ariaInvalid = 'true'; wrong = 'Write minutes, such as 5, or 1:30:00'; draw(); } }; $('c-for').oninput = () => { wrong = ''; draw(); }; $('c-for').onkeydown = (e) => { if (e.key === 'Enter') $('c-for').blur(); };
+  for (const m of [1, 3, 5, 10, 25, 60]) { const b = make('button', `${m} min`, 'btn alt'); b.onclick = () => lasts(m * 60000); $('c-quick').append(b); }
+  $('c-ring').onchange = () => { const on = $('c-ring').checked; if (!on) quiet(); void change('count', (c) => ({ ...c, ring: on })); };
+  $('u-in').oninput = turn; $('u-zone').onchange = turn; $('u-now').onclick = () => { $('u-in').value = String(Math.floor(Date.now() / 1000)); turn(); };
+  addEventListener('click', wake);   // any press will do, also after the window was opened anew
+  async function begin() {
+    for (const key of ['zones', 'watch', 'count']) await change(key, (v) => (key === 'zones' ? v.every((z) => known(z.zone)) ? v : v.filter((z) => known(z.zone)) : v));   // an answer has come, so bakery.window now says which page this is
+    const tile = bakery.window === 'tile'; $(tile ? 'tile' : 'window').hidden = false; if (!tile) show(all.count.end !== null ? 'count' : all.watch.from !== null ? 'watch' : 'zones');
+    bakery.onChange((key, v) => { if (!(key in all) || v == null || loose.has(key)) return; if (key === 'count' && all.count.end !== null && v.over === all.count.end && v.ring && !tile && !ringing && !settling && Date.now() - v.over < 5000) { ring(); show('count'); } all[key] = v; draw(); });   // the tile may have been first to see the end
+    setInterval(look, tile ? 1000 : 100); addEventListener('focus', () => { if (trouble) setTimeout(async () => { for (const key of loose.size ? [...loose] : ['zones']) await change(key, (v) => v); }, 400); });   // you may come from Mods
+  }
+  void begin();
+</script>

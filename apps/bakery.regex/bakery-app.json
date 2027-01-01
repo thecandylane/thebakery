@@ -1,0 +1,10 @@
+{
+  "id": "bakery.regex",
+  "version": "1.0.0",
+  "title": "Regex",
+  "publisher": "bakery",
+  "bakery": ">=1.0.0",
+  "platforms": ["darwin", "linux", "win32"],
+  "windows": [{ "id": "main", "page": "index.html", "icon": "sonar", "color": "blue", "w": 720, "h": 640 }],
+  "rights": { "storage": true }
+}

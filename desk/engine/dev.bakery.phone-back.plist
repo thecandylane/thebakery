@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- A Mac that runs agents without a screen: what stands behind the phone's front (dev.bakery.phone-front.plist): the Bakery's server without a screen, as the user the agents run as, beside that user's engine, whose socket opens for that user only.
+     It listens on 127.0.0.1:47911 and answers only the calls on the phone's list, and only to the key the owner put down as phone-back.key in its data folder. It serves no page and lets no phone in.
+     The checkout must be at the joined commit first: an older one has no desk/phone-back.ts, so nothing starts.
+     Goes to /Library/LaunchDaemons, root:wheel, mode 644. The steps are in desk/phone-pack.ts. In a copy of this file AGENT_USER is replaced by that user's name, and CHECKOUT by the folder of this repository. paseo is expected in .local/bin of its home folder; Homebrew's node runs the server. Umask 63 is 077. -->
+<plist version="1.0">
+<dict>
+  <key>Label</key><string>dev.bakery.phone-back</string>
+  <key>UserName</key><string>AGENT_USER</string>
+  <key>WorkingDirectory</key><string>CHECKOUT</string>
+  <key>ProgramArguments</key>
+  <array><string>/opt/homebrew/bin/node</string><string>desk/phone-back.ts</string></array>
+  <key>EnvironmentVariables</key>
+  <dict>
+    <key>HOME</key><string>/Users/AGENT_USER</string>
+    <key>USER</key><string>AGENT_USER</string>
+    <key>LOGNAME</key><string>AGENT_USER</string>
+    <key>SHELL</key><string>/bin/zsh</string>
+    <key>LANG</key><string>en_US.UTF-8</string>
+    <key>PATH</key><string>/Users/AGENT_USER/.local/bin:/opt/homebrew/bin:/usr/bin:/bin:/usr/sbin:/sbin</string>
+    <key>PASEO_HOME</key><string>/Users/AGENT_USER/.paseo</string>
+    <key>NODE_NO_WARNINGS</key><string>1</string>
+  </dict>
+  <key>Umask</key><integer>63</integer>
+  <key>RunAtLoad</key><true/>
+  <key>KeepAlive</key><true/>
+  <key>ProcessType</key><string>Interactive</string>
+  <key>ThrottleInterval</key><integer>30</integer>
+  <key>StandardOutPath</key><string>/Users/AGENT_USER/Library/Logs/bakery-phone-back.log</string>
+  <key>StandardErrorPath</key><string>/Users/AGENT_USER/Library/Logs/bakery-phone-back.log</string>
+</dict>
+</plist>

@@ -1,0 +1,10 @@
+{
+  "id": "bakery.calculator",
+  "version": "1.0.0",
+  "title": "Calculator",
+  "publisher": "bakery",
+  "bakery": ">=1.0.0",
+  "platforms": ["darwin", "linux", "win32"],
+  "windows": [{ "id": "main", "page": "index.html", "icon": "toolkit", "color": "brown", "w": 380, "h": 660 }],
+  "rights": { "storage": true }
+}

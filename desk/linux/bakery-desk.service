@@ -1,0 +1,24 @@
+# The desk's server, on 127.0.0.1 only. Goes to /etc/systemd/system by desk/linux/bakery.sh.
+# KillMode=process: the desk's shells are a program of their own that outlives a restart of the desk, as on the Mac (desk/host-link.ts).
+[Unit]
+Description=The Bakery: the desk
+After=bakery-paseo.service
+Wants=bakery-paseo.service
+StartLimitIntervalSec=0
+
+[Service]
+Type=simple
+User=bakery
+Group=bakery
+WorkingDirectory=/home/bakery
+UMask=0077
+Environment=HOME=/home/bakery SHELL=/bin/bash LANG=C.UTF-8 NODE_NO_WARNINGS=1 BAKERY_SERVICE=1 BAKERY_WEB=1 PORT=47911
+Environment=PATH=/home/bakery/.local/bin:/opt/bakery/current/tools/bin:/opt/bakery/current/node/bin:/usr/local/bin:/usr/bin:/bin
+ExecStartPre=/opt/bakery/current/node/bin/node /opt/bakery/current/code/desk/linux/prove.ts --quiet
+ExecStart=/opt/bakery/current/node/bin/node /opt/bakery/current/code/desk/server.ts
+KillMode=process
+Restart=always
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,34 @@
+/* The page of a document, in the Docs window and on the phone. */
+/* the page: wear() in docs-edit.ts sets its measures */
+.sheet { --s-bg: #fff; --s-ink: #1b1b1b; --s-line: #c9c9c9; --s-soft: #f3f3f1; --s-link: #0b57d0; width: var(--d-w); min-height: var(--d-h); margin: 0 auto; background: var(--s-bg); color: var(--s-ink); box-shadow: 0 0 0 .5px rgba(0, 0, 0, .5), 0 4px 18px rgba(0, 0, 0, .35); -webkit-font-smoothing: auto; font-variant-ligatures: common-ligatures }
+.sheet[data-sheet="paper"] { --s-bg: #f7f1e3; --s-ink: #2d2a24; --s-line: #cfc4a8; --s-soft: #ece3cd; --s-link: #7a4a00 }
+.sheet[data-sheet="dark"] { --s-bg: #16181d; --s-ink: #e2e2dd; --s-line: #474b55; --s-soft: #22252c; --s-link: #8ab4f8 }
+.sheet .ql-container { height: auto; font: inherit }
+.sheet .ql-editor { height: auto; overflow: visible; min-height: var(--d-h); padding: var(--d-m0) var(--d-m1) var(--d-m2) var(--d-m3); font-family: var(--d-font); font-size: var(--d-size); line-height: var(--d-line); tab-size: 36pt; caret-color: var(--s-ink); overflow-wrap: break-word }
+.sheet .ql-editor:focus-visible { outline: 0; box-shadow: none }
+.sheet .ql-editor > * { cursor: text }
+.sheet .ql-editor :is(p, h1, h2, h3, h4, h5, h6, blockquote) { margin: 0 0 var(--d-gap); font-weight: inherit }
+.sheet .ql-editor :is(h1, h2, h3, h4, h5, h6) { font-weight: bold } .sheet .ql-editor strong { font-weight: bold }
+.sheet .ql-editor h1 { font-size: var(--d-h1) } .sheet .ql-editor h2 { font-size: var(--d-h2) } .sheet .ql-editor h3 { font-size: var(--d-h3) } .sheet .ql-editor h4 { font-size: var(--d-h4) } .sheet .ql-editor h5 { font-size: var(--d-h5) } .sheet .ql-editor h6 { font-size: var(--d-h6) }
+.sheet .ql-editor ol { margin: 0 0 var(--d-gap); padding-left: 0 }
+.sheet .ql-indent-1 { --in: 1 } .sheet .ql-indent-2 { --in: 2 } .sheet .ql-indent-3 { --in: 3 } .sheet .ql-indent-4 { --in: 4 } .sheet .ql-indent-5 { --in: 5 } .sheet .ql-indent-6 { --in: 6 } .sheet .ql-indent-7 { --in: 7 } .sheet .ql-indent-8 { --in: 8 }
+.sheet .ql-editor [class*="ql-indent-"] { padding-left: calc(36pt * var(--in)) } .sheet .ql-editor blockquote[class*="ql-indent-"] { padding-left: 12pt; margin-left: calc(36pt * var(--in)) }
+.sheet .ql-editor li[data-list] { padding-left: calc(18pt * (1 + var(--in, 0))) } .sheet .ql-editor li[data-list] > .ql-ui::before { width: 14pt; margin-left: -18pt; margin-right: 4pt }
+.sheet .ql-editor li[data-list="checked"] { color: color-mix(in srgb, var(--s-ink) 60%, var(--s-bg)) }
+.sheet .ql-editor blockquote { padding-left: 12pt; border-left: 2pt solid var(--s-line) }
+.sheet .ql-editor a { color: var(--s-link); text-decoration: underline }
+.sheet .ql-editor code { font-family: "Courier New", Courier, monospace; background: var(--s-soft) }
+.sheet .ql-editor .ql-code-block-container { margin: 0 0 var(--d-gap); padding: 6pt 8pt; font-family: "Courier New", Courier, monospace; background: var(--s-soft) }
+.sheet .ql-editor img { max-width: 100%; height: auto; vertical-align: bottom } .sheet .ql-editor img::selection { background: rgba(11, 87, 208, .35) }
+.sheet .ql-editor table { width: 100%; margin: 0 0 var(--d-gap); border-collapse: collapse; table-layout: fixed } .sheet .ql-editor td { padding: 3pt 5pt; border: .5pt solid var(--s-line); vertical-align: top; outline: 0 }
+.sheet .ql-editor .ql-rule-under { border-bottom: .5pt solid currentColor }
+.sheet .ql-editor .ql-page { height: 0; margin: 12pt calc(-1 * var(--d-m1)) 12pt calc(-1 * var(--d-m3)); border: 0; border-top: 1px dashed var(--s-line) }
+/* a right tab: what stands after it goes to the right edge */
+.sheet .ql-editor :is(p, h1, h2, h3, h4, h5, h6):has(> .ql-tab) { display: flex; align-items: baseline } .sheet .ql-editor .ql-tab { flex: 1; min-width: 12pt }
+.sheet .ql-font-arial { font-family: Arial, Helvetica, sans-serif } .sheet .ql-font-times { font-family: "Times New Roman", Times, serif } .sheet .ql-font-georgia { font-family: Georgia, serif }
+.sheet .ql-font-verdana { font-family: Verdana, sans-serif } .sheet .ql-font-trebuchet { font-family: "Trebuchet MS", sans-serif } .sheet .ql-font-courier { font-family: "Courier New", Courier, monospace }
+/* no room for a page: the words take the width there is */
+.docs.flow .sheet { width: auto; min-height: 100%; box-shadow: none } .docs.flow .sheet .ql-editor { min-height: 0; padding: 14px 18px 40px } .docs.flow .sheet .ql-page { margin-left: -18px; margin-right: -18px }
+
+/* on the phone (phone-docs.ts), which loads this sheet with its first document */
+.ph-doc .ph-body { padding: 0; background: #fff } #phone .ph-doc .ph-in { display: block; width: calc(100% - 20px); margin: 10px } .ph-doc [hidden] { display: none !important }

@@ -1,0 +1,10 @@
+<style>p { margin: 12px; white-space: pre-wrap; } img { margin: 0 12px; width: 32px; height: 32px; image-rendering: pixelated; }</style>
+<p id="p">Looking</p><img id="i" alt="">
+<script>
+// The right "files", tried in the smallest way: what is in the folder, one line more in a file there, a picture out of it, and one step beside it.
+const say = (name, x) => x.then((a) => `${name}: ${a}`, (e) => `${name}: ${e.message}`), F = bakery.files;
+(async () => {
+  const l = [await say('In it', F.list('box').then((a) => a.entries.map((e) => e.name).join(', '))), await say('Written', F.write('box', 'words.txt', 'one more\n', { add: true }).then((a) => `${a.size} characters`)), await say('Beside it', F.read('box', '../beside.txt').then((a) => a.body))];
+  l.push(await say('A picture', F.read('box', 'dot.png', { bytes: true }).then(async (a) => { i.src = URL.createObjectURL(new Blob([a.body], { type: 'image/png' })); await i.decode(); return `${i.naturalWidth} wide`; }))); p.textContent = l.join('\n');
+})();
+</script>

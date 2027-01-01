@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- macOS starts Paseo's engine at login, by itself, so it belongs to no app: quitting Paseo stops no chat, and no icon stays in the Dock for it.
+     Goes to ~/Library/LaunchAgents. Turn "Manage built-in daemon" off in Paseo beside it, or the app starts one of its own. The login shell gives it the owner's PATH, as the app does.
+     It comes back after a crash, not after "paseo daemon stop". After an update of Paseo: paseo daemon stop, then launchctl kickstart gui/$(id -u)/dev.bakery.engine -->
+<plist version="1.0">
+<dict>
+  <key>Label</key><string>dev.bakery.engine</string>
+  <key>ProgramArguments</key>
+  <array><string>/bin/zsh</string><string>-ilc</string><string>cd; PATH="$HOME/.local/bin:$PATH" exec paseo daemon run</string></array>
+  <key>RunAtLoad</key><true/>
+  <key>KeepAlive</key><dict><key>SuccessfulExit</key><false/></dict>
+  <key>ProcessType</key><string>Interactive</string>
+</dict>
+</plist>

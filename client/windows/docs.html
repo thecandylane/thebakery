@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en" data-text="plain">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' blob: data:; connect-src 'self' data:; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<title>Docs</title>
+<link rel="stylesheet" href="../temple.css">
+<link rel="stylesheet" href="../kit.css">
+<link rel="stylesheet" href="../vendor/quill/quill.core.css">
+<link rel="stylesheet" href="window.css">
+<link rel="stylesheet" href="papers.css">
+<link rel="stylesheet" href="docs.css">
+<link rel="stylesheet" href="../docs.css">
+</head>
+<body class="docs papers">
+<aside id="side" aria-label="Documents">
+  <div class="top"><button type="button" id="new" class="k-btn">New</button><button type="button" id="open" class="k-btn ghost">Open</button><button type="button" id="bin" class="k-btn ghost" aria-pressed="false">Bin</button></div>
+  <input id="q" class="k-find" type="search" placeholder="Search" aria-label="Search documents" spellcheck="false" autocomplete="off">
+  <div id="list" role="list"></div>
+</aside>
+<main id="main">
+  <header id="head">
+    <button type="button" id="fold" class="cb-i" aria-label="Documents" aria-expanded="true"></button>
+    <input id="title" aria-label="Title" spellcheck="false" autocomplete="off" maxlength="200">
+    <span id="saved" role="status"></span>
+    <button type="button" id="move" class="k-btn ghost" hidden></button>
+    <button type="button" id="more" class="cb-i" aria-label="Document" aria-haspopup="menu" aria-expanded="false"></button>
+  </header>
+  <div id="tools" role="toolbar" aria-label="Format"></div>
+  <div id="say" role="status" hidden></div>
+  <form id="find" hidden><input id="what" class="k-find" type="search" placeholder="Find" aria-label="Find" spellcheck="false" autocomplete="off"><span id="hits"></span><button type="button" id="prev" class="cb-i" aria-label="Previous">&#9650;</button><button type="button" id="next" class="cb-i" aria-label="Next">&#9660;</button><button type="button" id="shut" class="cb-i" aria-label="Close">&#215;</button></form>
+  <div id="room">
+    <div id="scroll"><div id="paper" class="sheet"><div id="ed"></div><div id="was" hidden></div></div><p id="none" class="none" hidden>No document</p></div>
+    <aside id="old" aria-label="Versions" hidden></aside>
+  </div>
+  <footer id="foot"><span id="count"></span></footer>
+</main>
+<input id="files" type="file" accept="image/png,image/jpeg,image/gif,image/webp" multiple hidden>
+<input id="in" type="file" accept=".docx,.rtf,.html,.htm,.md,.markdown,.txt" multiple hidden>
+<script type="module" src="docs.ts"></script>
+</body>
+</html>

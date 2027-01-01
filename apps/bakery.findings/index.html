@@ -1,0 +1,298 @@
+<style>
+  html { color-scheme: dark; background: #0A1234; color: #D4EEFF; font-variant-numeric: tabular-nums }
+  body { display: flex; flex-direction: column; padding: 8px 12px; gap: 8px }
+  p { margin: 0 } h2 { margin: 0; font-size: inherit; color: var(--white) } .sub { color: #B8C9E0 } .warn { color: #FF8A8A } [hidden] { display: none !important }
+  .line { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center } .grow { flex: 1; min-width: 0; overflow-wrap: anywhere }
+  input, select, textarea { min-width: 0; padding: 4px 8px; color: var(--white); background: #050A20; border: 1px solid #B8C9E0; border-radius: 0; font: inherit }
+  input, select { height: 30px } textarea { display: block; width: 100%; min-height: 66px; resize: vertical } .mono { font-family: var(--k-mono) }
+  .btn:disabled { opacity: .5; cursor: default }
+  #notice:empty { display: none }
+
+  /* The list on the left, one thing on the right. In a narrow window one of the two at a time. */
+  #main { flex: 1; min-height: 0; display: flex; gap: 12px }
+  #list { flex: none; width: 220px; overflow: auto; padding: 4px }
+  #list button { display: block; width: 100%; padding: 5px 8px; text-align: left; overflow-wrap: anywhere; color: #D4EEFF; background: none; border: 0; cursor: pointer }
+  #list button:hover { background: rgba(184, 201, 224, .15) } #list button[aria-current="true"] { background: var(--blue); color: var(--white) } #list button[aria-current="true"] .sub { color: var(--white) }
+  #list .programme { margin-top: 8px; color: var(--white); border-bottom: 1px solid rgba(184, 201, 224, .4) } #list .finding { padding-left: 18px }
+  #one { flex: 1; min-width: 0; overflow: auto; padding: 4px 6px 12px 4px; display: flex; flex-direction: column; gap: 10px }
+  label.field { display: block } label.field > span { display: block; margin-bottom: 2px; color: #B8C9E0 } label.field > input, label.field > select { width: 100% }
+  .two { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 8px 12px }
+  .card { padding: 8px 10px; border: 1px solid rgba(184, 201, 224, .4); display: flex; flex-direction: column; gap: 8px }
+  .score { font-size: 1.5em; color: var(--white) } .scope { white-space: pre-wrap; overflow-wrap: anywhere }
+  #report { flex: 1; min-height: 200px }
+  @media (max-width: 560px) { #list { width: auto; flex: 1 } body:not(.open) #one { display: none } body.open #list { display: none } }
+  @media (min-width: 561px) { #home { display: none } }
+</style>
+
+<div class="line"><button id="home" class="btn" hidden>All findings</button><span class="grow"></span><button id="addProgramme" class="btn">New programme</button><button id="addFinding" class="btn">New finding</button></div>
+<p id="notice" class="warn" role="alert"></p>
+<div id="main"><nav id="list" aria-label="Programmes and findings"></nav><div id="one"></div></div>
+
+<script id="logic">
+  // Everything that only works things out: no page and no storage in here, so it can be tried by itself.
+
+  // ---- CVSS, owned by FIRST and used by permission. 3.1: https://www.first.org/cvss/v3.1/specification-document, chapter 7.
+  // 4.0: https://www.first.org/cvss/v4.0/specification-document, chapter 8; its tables are FIRST's own, see LICENSE-cvss.txt.
+  // A metric: [ short name, name, { value: what it is called }, whether a score needs it ]
+  const HLN = { H: 'High', L: 'Low', N: 'None' }, NEED = { X: 'Not said', H: 'High', M: 'Medium', L: 'Low' };
+  const V4 = [
+    ['AV', 'Attack vector', { N: 'Network', A: 'Adjacent', L: 'Local', P: 'Physical' }, true], ['AC', 'Attack complexity', { L: 'Low', H: 'High' }, true], ['AT', 'Attack requirements', { N: 'None', P: 'Present' }, true],
+    ['PR', 'Privileges required', { N: 'None', L: 'Low', H: 'High' }, true], ['UI', 'User interaction', { N: 'None', P: 'Passive', A: 'Active' }, true],
+    ['VC', 'This system: confidentiality', HLN, true], ['VI', 'This system: integrity', HLN, true], ['VA', 'This system: availability', HLN, true],
+    ['SC', 'Systems after it: confidentiality', HLN, true], ['SI', 'Systems after it: integrity', HLN, true], ['SA', 'Systems after it: availability', HLN, true],
+    ['E', 'Exploit maturity', { X: 'Not said', A: 'Attacked', P: 'Proof of concept', U: 'Unreported' }],
+    ['CR', '', NEED], ['IR', '', NEED], ['AR', '', NEED], ['MAV', '', { X: 1, N: 1, A: 1, L: 1, P: 1 }], ['MAC', '', { X: 1, L: 1, H: 1 }], ['MAT', '', { X: 1, N: 1, P: 1 }], ['MPR', '', { X: 1, N: 1, L: 1, H: 1 }], ['MUI', '', { X: 1, N: 1, P: 1, A: 1 }],
+    ['MVC', '', { X: 1, H: 1, L: 1, N: 1 }], ['MVI', '', { X: 1, H: 1, L: 1, N: 1 }], ['MVA', '', { X: 1, H: 1, L: 1, N: 1 }], ['MSC', '', { X: 1, H: 1, L: 1, N: 1 }], ['MSI', '', { X: 1, S: 1, H: 1, L: 1, N: 1 }], ['MSA', '', { X: 1, S: 1, H: 1, L: 1, N: 1 }],
+    ['S', '', { X: 1, N: 1, P: 1 }], ['AU', '', { X: 1, N: 1, Y: 1 }], ['R', '', { X: 1, A: 1, U: 1, I: 1 }], ['V', '', { X: 1, D: 1, C: 1 }], ['RE', '', { X: 1, L: 1, M: 1, H: 1 }], ['U', '', { X: 1, Clear: 1, Green: 1, Amber: 1, Red: 1 }],
+  ];
+  const V3 = [
+    ['AV', 'Attack vector', { N: 'Network', A: 'Adjacent', L: 'Local', P: 'Physical' }, true], ['AC', 'Attack complexity', { L: 'Low', H: 'High' }, true], ['PR', 'Privileges required', { N: 'None', L: 'Low', H: 'High' }, true], ['UI', 'User interaction', { N: 'None', R: 'Required' }, true],
+    ['S', 'Scope', { U: 'Unchanged', C: 'Changed' }, true], ['C', 'Confidentiality', HLN, true], ['I', 'Integrity', HLN, true], ['A', 'Availability', HLN, true],
+    ['E', 'Exploit code', { X: 'Not said', H: 'High', F: 'Functional', P: 'Proof of concept', U: 'Unproven' }], ['RL', 'Remedy', { X: 'Not said', U: 'None', W: 'Workaround', T: 'Temporary fix', O: 'Official fix' }], ['RC', 'Report confidence', { X: 'Not said', C: 'Confirmed', R: 'Reasonable', U: 'Unknown' }],
+    ['CR', '', NEED], ['IR', '', NEED], ['AR', '', NEED], ['MAV', '', { X: 1, N: 1, A: 1, L: 1, P: 1 }], ['MAC', '', { X: 1, L: 1, H: 1 }], ['MPR', '', { X: 1, N: 1, L: 1, H: 1 }], ['MUI', '', { X: 1, N: 1, R: 1 }], ['MS', '', { X: 1, U: 1, C: 1 }], ['MC', '', { X: 1, H: 1, L: 1, N: 1 }], ['MI', '', { X: 1, H: 1, L: 1, N: 1 }], ['MA', '', { X: 1, H: 1, L: 1, N: 1 }],
+  ];
+  const METRICS = { '4.0': V4, '3.1': V3 };
+
+  // "CVSS:4.0/AV:N/…" as { version, values }, or an Error that says what is wrong with it
+  function readVector(text) {
+    const [head, ...parts] = String(text).trim().split('/'), version = /^CVSS:(4\.0|3\.1)$/.exec(head)?.[1];
+    if (!version) throw new Error('It starts with CVSS:4.0/ or CVSS:3.1/');
+    const values = {};
+    for (const p of parts) {
+      const [name, value, more] = p.split(':'), i = METRICS[version].findIndex((m) => m[0] === name);
+      if (i < 0 || more !== undefined || !Object.hasOwn(METRICS[version][i][2], value ?? '')) throw new Error(`Not known in ${version}: ${p.slice(0, 20) || 'an empty part'}`);
+      if (Object.hasOwn(values, name)) throw new Error(`Twice in it: ${name}`);
+      values[name] = value;   // 4.0 asks for one order. Any is read, and writeVector puts it right
+    }
+    const gone = METRICS[version].filter((m) => m[3] && !values[m[0]]).map((m) => m[0]);
+    if (gone.length) throw new Error(`Missing: ${gone.join(', ')}`);
+    return { version, values };
+  }
+  const writeVector = (version, values) => `CVSS:${version}` + METRICS[version].filter((m) => values[m[0]] && (m[3] || values[m[0]] !== 'X')).map((m) => `/${m[0]}:${values[m[0]]}`).join('');
+  const missing = (version, values) => METRICS[version].filter((m) => m[3] && !values[m[0]]).length;
+
+  // Up to one place after the point, as appendix A of 3.1 says, so that 4.000000001 stays 4.0
+  const roundUp = (x) => { const n = Math.round(x * 100000); return n % 10000 === 0 ? n / 100000 : (Math.floor(n / 10000) + 1) / 10; };
+  function score3(v) {
+    const W = { AV: { N: .85, A: .62, L: .55, P: .2 }, AC: { L: .77, H: .44 }, UI: { N: .85, R: .62 }, CIA: { H: .56, L: .22, N: 0 }, E: { X: 1, H: 1, F: .97, P: .94, U: .91 }, RL: { X: 1, U: 1, W: .97, T: .96, O: .95 }, RC: { X: 1, C: 1, R: .96, U: .92 }, NEED: { X: 1, H: 1.5, M: 1, L: .5 } };
+    const get = (m) => v[m] ?? 'X', rights = (pr, s) => ({ N: .85, L: s === 'C' ? .68 : .62, H: s === 'C' ? .5 : .27 })[pr];
+    const later = W.E[get('E')] * W.RL[get('RL')] * W.RC[get('RC')];
+    const reach = (g) => 8.22 * W.AV[g('AV')] * W.AC[g('AC')] * rights(g('PR'), g('S')) * W.UI[g('UI')];
+    const whole = (impact, e, s) => impact <= 0 ? 0 : roundUp(Math.min((s === 'C' ? 1.08 : 1) * (impact + e), 10));
+    const iss = 1 - (1 - W.CIA[v.C]) * (1 - W.CIA[v.I]) * (1 - W.CIA[v.A]);
+    const base = whole(v.S === 'C' ? 7.52 * (iss - .029) - 3.25 * (iss - .02) ** 15 : 6.42 * iss, reach((m) => v[m]), v.S);
+    if (!['CR', 'IR', 'AR', 'MAV', 'MAC', 'MPR', 'MUI', 'MS', 'MC', 'MI', 'MA'].some((m) => get(m) !== 'X')) return later === 1 ? base : roundUp(base * later);
+    const own = (m) => get(`M${m}`) !== 'X' ? v[`M${m}`] : v[m];
+    const miss = Math.min(1 - (1 - W.NEED[get('CR')] * W.CIA[own('C')]) * (1 - W.NEED[get('IR')] * W.CIA[own('I')]) * (1 - W.NEED[get('AR')] * W.CIA[own('A')]), .915);
+    return roundUp(whole(own('S') === 'C' ? 7.52 * (miss - .029) - 3.25 * (miss * .9731 - .02) ** 13 : 6.42 * miss, reach(own), own('S')) * later);
+  }
+
+  // 4.0 sorts a vector into one of 270 groups by six questions, each with a score, and then goes down from it by how far the vector is from the worst of its group.
+  // The scores times ten, for the answers 000000, 000001, 000010 … 212221; "-" is a group that cannot be.
+  const GROUPS = `
+    100 99 98 95 95 92 100 96 93 87 91 81 93 90 89 80 81 68 98 95 95 92 90 84 93 92 89 81 81 65 88 80 78 70 69 48 - 92 - 82 - 72 - 79 - 69 - 50 - 69 - 55 - 27
+    99 97 95 92 92 85 95 91 90 83 84 71 92 81 82 71 72 53 95 93 92 85 85 73 92 82 80 72 70 59 84 70 71 52 50 30 - 86 - 75 - 52 - 71 - 52 - 29 - 63 - 29 - 17
+    98 95 94 87 91 81 94 89 86 74 77 64 87 75 74 63 63 49 94 89 88 77 76 67 86 76 74 58 59 50 72 57 57 52 52 25 - 83 - 70 - 54 - 65 - 58 - 26 - 53 - 21 - 13
+    95 90 88 76 76 70 90 77 75 62 61 53 77 66 68 59 52 30 89 78 76 67 62 58 74 59 57 57 47 23 61 52 57 29 24 16 - 71 - 59 - 30 - 58 - 26 - 15 - 23 - 13 - 6
+    93 87 86 72 75 58 86 74 74 61 56 34 70 54 52 40 40 22 85 75 74 55 62 51 72 57 55 41 46 19 53 36 34 19 19 8 - 64 - 51 - 20 - 47 - 21 - 11 - 24 - 9 - 4
+    88 75 73 53 60 50 73 55 59 40 41 20 54 43 45 22 20 11 75 55 58 45 40 21 61 51 48 18 20 9 46 18 17 7 8 2 - 53 - 24 - 14 - 24 - 12 - 5 - 10 - 3 - 1
+  `.trim().split(/\s+/);
+  const SIZES = [3, 2, 3, 3, 3, 2];
+  const groupScore = (g) => { if (g.some((x, i) => x >= SIZES[i])) return NaN; const n = GROUPS[g.reduce((all, x, i) => all * SIZES[i] + x, 0)]; return n === '-' ? NaN : Number(n) / 10; };
+  // The worst vectors of each group, question by question; three and six belong together.
+  const WORST = {
+    1: [['AV:N/PR:N/UI:N'], ['AV:A/PR:N/UI:N', 'AV:N/PR:L/UI:N', 'AV:N/PR:N/UI:P'], ['AV:P/PR:N/UI:N', 'AV:A/PR:L/UI:P']],
+    2: [['AC:L/AT:N'], ['AC:H/AT:N', 'AC:L/AT:P']],
+    36: [[['VC:H/VI:H/VA:H/CR:H/IR:H/AR:H'], ['VC:H/VI:H/VA:L/CR:M/IR:M/AR:H', 'VC:H/VI:H/VA:H/CR:M/IR:M/AR:M']],
+      [['VC:L/VI:H/VA:H/CR:H/IR:H/AR:H', 'VC:H/VI:L/VA:H/CR:H/IR:H/AR:H'], ['VC:L/VI:H/VA:L/CR:H/IR:M/AR:H', 'VC:L/VI:H/VA:H/CR:H/IR:M/AR:M', 'VC:H/VI:L/VA:H/CR:M/IR:H/AR:M', 'VC:H/VI:L/VA:L/CR:M/IR:H/AR:H', 'VC:L/VI:L/VA:H/CR:H/IR:H/AR:M']],
+      [[], ['VC:L/VI:L/VA:L/CR:H/IR:H/AR:H']]],
+    4: [['SC:H/SI:S/SA:S'], ['SC:H/SI:H/SA:H'], ['SC:L/SI:L/SA:L']],
+  };
+  const DEPTH = { 1: [1, 4, 5], 2: [1, 2], 36: [[7, 6], [8, 8], [0, 10]], 4: [6, 5, 4] };   // how many steps a group has from its worst to its mildest
+  const ORDER = { AV: 'NALP', PR: 'NLH', UI: 'NPA', AC: 'LH', AT: 'NP', VC: 'HLN', VI: 'HLN', VA: 'HLN', SC: 'SHLN', SI: 'SHLN', SA: 'SHLN', CR: 'HML', IR: 'HML', AR: 'HML' };
+  function score4(v) {
+    const m = (name) => { const own = v[`M${name}`]; if (own && own !== 'X') return own; const x = v[name] ?? 'X'; return x === 'X' ? (name === 'E' ? 'A' : 'H') : x; };
+    if (['VC', 'VI', 'VA', 'SC', 'SI', 'SA'].every((x) => m(x) === 'N')) return 0;
+    const is = (name, x) => m(name) === x, safe = m('SI') === 'S' || m('SA') === 'S';
+    const easy = [is('AV', 'N'), is('PR', 'N'), is('UI', 'N')];
+    const g = [
+      easy.every(Boolean) ? 0 : easy.some(Boolean) && !is('AV', 'P') ? 1 : 2,
+      is('AC', 'L') && is('AT', 'N') ? 0 : 1,
+      is('VC', 'H') && is('VI', 'H') ? 0 : is('VC', 'H') || is('VI', 'H') || is('VA', 'H') ? 1 : 2,
+      safe ? 0 : is('SC', 'H') || is('SI', 'H') || is('SA', 'H') ? 1 : 2,
+      { A: 0, P: 1, U: 2 }[m('E')],
+      (is('CR', 'H') && is('VC', 'H')) || (is('IR', 'H') && is('VI', 'H')) || (is('AR', 'H') && is('VA', 'H')) ? 0 : 1,
+    ];
+    // The first of the group's worst vectors that is at least as bad in each metric, and how many steps lie between
+    const steps = (list) => {
+      for (const worst of list) {
+        const far = worst.split('/').map((p) => { const [name, x] = p.split(':'); return ORDER[name].indexOf(m(name)) - ORDER[name].indexOf(x); });
+        if (far.every((n) => n >= 0)) return far.reduce((a, b) => a + b, 0);
+      }
+      return 0;
+    };
+    const top = groupScore(g), lower = (...places) => groupScore(g.map((x, i) => x + (places.includes(i) ? 1 : 0)));
+    const next36 = g[2] === 0 && g[5] === 0 ? Math.max(lower(5), lower(2)) : g[2] === 1 && g[5] === 0 ? lower(5) : lower(2);
+    const falls = [
+      [lower(0), steps(WORST[1][g[0]]) / DEPTH[1][g[0]]], [lower(1), steps(WORST[2][g[1]]) / DEPTH[2][g[1]]],
+      [next36, steps(WORST[36][g[2]][g[5]]) / DEPTH[36][g[2]][g[5]]], [lower(3), steps(WORST[4][g[3]]) / DEPTH[4][g[3]]], [lower(4), 0],
+    ].filter(([next]) => !Number.isNaN(next)).map(([next, share]) => (top - next) * share);
+    const mean = falls.length ? falls.reduce((a, b) => a + b, 0) / falls.length : 0;
+    return Math.round((Math.min(10, Math.max(0, top - mean)) + 1e-9) * 10) / 10;
+  }
+  const scoreOf = (version, values) => (version === '4.0' ? score4 : score3)(values);
+  const grade = (n) => n === 0 ? 'None' : n < 4 ? 'Low' : n < 7 ? 'Medium' : n < 9 ? 'High' : 'Critical';
+  // Which metrics went into it: CVSS-B, -BT, -BE, -BTE as 4.0 says it; words for 3.1
+  function kindOfScore(version, v) {
+    const said = (list) => list.some((m) => v[m] && v[m] !== 'X'), t = said(version === '4.0' ? ['E'] : ['E', 'RL', 'RC']), e = Object.keys(v).some((m) => /^(M|[CIA]R$)/.test(m) && v[m] !== 'X');
+    return version === '4.0' ? `CVSS-B${t ? 'T' : ''}${e ? 'E' : ''}` : e ? 'Environmental score' : t ? 'Temporal score' : 'Base score';
+  }
+
+  // ---- The report. What the owner wrote stays as they wrote it; evidence goes into a block that nothing in it can end.
+  const STATES = { draft: 'Draft', ready: 'Ready to report', reported: 'Reported', accepted: 'Accepted', fixed: 'Fixed', duplicate: 'Duplicate', rejected: 'Not accepted' };
+  const oneLine = (s) => String(s ?? '').replace(/\s+/g, ' ').trim();
+  const fence = (s) => '`'.repeat(Math.max(3, ...[...s.matchAll(/`+/g)].map((m) => m[0].length + 1)));
+  const NO_SCOPE = 'No scope is written down for this finding.';
+  const hasScope = (p) => !!p?.scope?.trim();
+  function reportOf(f, p) {
+    const out = [`# ${oneLine(f.title) || 'Finding without a title'}`, ''], say = (head, body) => { if (body?.trim()) out.push(`## ${head}`, '', body.trim(), ''); };
+    if (p) out.push(`- Programme: ${oneLine(p.name) || 'without a name'}`);
+    if (oneLine(f.where)) out.push(`- Where: ${oneLine(f.where)}`);
+    out.push(`- State: ${STATES[f.state] ?? STATES.draft}`);
+    for (const version of ['4.0', '3.1']) { const v = f.cvss?.[version]; if (v && !missing(version, v)) { const n = scoreOf(version, v); out.push(`- CVSS ${version}: ${n.toFixed(1)} ${grade(n)} (${kindOfScore(version, v)}), \`${writeVector(version, v)}\``); } }
+    if (!hasScope(p)) out.push(`- Scope: ${NO_SCOPE}`);
+    out.push('');
+    say('Summary', f.summary); say('Steps', f.steps); say('Impact', f.impact);
+    if (f.evidence?.trim()) { const e = f.evidence.replace(/\s+$/, ''), mark = fence(e); out.push('## Evidence', '', mark, e, mark, ''); }
+    say('Fix', f.fix);
+    if (hasScope(p)) { say('Scope', p.scope); say('Out of scope', p.out); }
+    return out.join('\n').trimEnd() + '\n';
+  }
+</script>
+<script>
+  // Kept on this machine only: this app has no way to the internet. `book` holds the programmes and which findings there are; each finding has a key of its own.
+  const at = (id) => document.getElementById(id);
+  const make = (tag, cls, ...inside) => { const n = document.createElement(tag); if (cls) n.className = cls; n.append(...inside.filter((x) => x !== '' && x != null)); return n; };
+  const button = (words, go, cls = 'btn') => { const b = make('button', cls, words); b.onclick = go; return b; };
+  const two = (n) => String(n).padStart(2, '0');
+  const day = (t) => { const d = new Date(t); return `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())} ${two(d.getHours())}:${two(d.getMinutes())}`; };
+  const fresh = () => Date.now().toString(36) + Math.floor(Math.random() * 46656).toString(36).padStart(3, '0');
+
+  let book = { programmes: [], findings: [] }, findings = new Map();   // the newest that is kept, with what is typed on top
+  let kept = new Map();                    // by key: exactly what the desk has ('' while there is nothing), so a change made elsewhere is noticed and never written over
+  let open = null;                         // { kind: 'programme' | 'finding' | 'report', id }
+  let storing = true, clash = '';          // clash: the key that was changed in another window
+  const waiting = new Map();               // by key: the timer of a change that is not kept yet
+
+  const plain = (e) => /^Not granted/.test(e.message) ? 'This app may not keep anything. What you write is gone when the window closes. Switch storage on in Mods, under Findings.' : /^Too big/.test(e.message) ? 'There is no room to keep this. Shorten the evidence.' : `Not kept: ${e.message}`;
+  const tell = (words, bad = true) => { at('notice').className = bad ? 'warn' : ''; at('notice').textContent = words; };
+  const valueOf = (key) => key === 'book' ? book : findings.get(key.slice(2));
+
+  // ---- Keeping. Half a second after the last letter, one key at a time.
+  function keep(key, soon = 500) { clearTimeout(waiting.get(key)); waiting.set(key, setTimeout(() => store(key), soon)); }
+  let line = Promise.resolve();
+  function store(key) {
+    waiting.delete(key);
+    return line = line.then(async () => {
+      if (clash) return;
+      const value = JSON.parse(JSON.stringify(valueOf(key) ?? null));
+      try { await bakery.set(key, value, kept.has(key) ? kept.get(key) : ''); kept.set(key, value); if (!storing) { storing = true; } tell(''); }
+      catch (e) {
+        if (/changed since/.test(e.message)) { clash = key; ask(); return; }
+        storing = false; tell(plain(e));
+      }
+    });
+  }
+  function ask() {
+    at('notice').className = 'warn'; at('notice').replaceChildren('This was changed in another window. ', button('Keep mine', async () => { const key = clash; kept.set(key, await bakery.get(key).catch(() => '') ?? ''); clash = ''; tell(''); store(key); }), ' ', button('Take the other', async () => { clash = ''; tell(''); await load(); draw(); }));
+  }
+  async function load() {
+    try {
+      const b = await bakery.get('book'); kept = new Map([['book', b ?? '']]); findings = new Map();
+      book = { programmes: Array.isArray(b?.programmes) ? structuredClone(b.programmes) : [], findings: Array.isArray(b?.findings) ? [...b.findings] : [] };
+      for (const id of book.findings) { const f = await bakery.get(`f.${id}`); kept.set(`f.${id}`, f ?? ''); if (f) findings.set(id, structuredClone(f)); }
+      storing = true; tell('');
+    } catch (e) { storing = false; tell(plain(e)); }
+  }
+  bakery.onChange((key, value) => {
+    if (JSON.stringify(value) === JSON.stringify(kept.get(key) ?? '')) return;      // our own
+    if (waiting.has(key)) return;                                                     // something is typed here: keeping it will ask
+    load().then(draw);
+  });
+
+  // ---- The list
+  const programme = (id) => book.programmes.find((p) => p.id === id);
+  const scores = (f) => ['4.0', '3.1'].flatMap((v) => f.cvss?.[v] && !missing(v, f.cvss[v]) ? [scoreOf(v, f.cvss[v])] : []);
+  function drawList() {
+    const item = (kind, id, cls, ...inside) => { const b = button('', () => go(kind, id), cls); b.replaceChildren(...inside); b.setAttribute('aria-current', String(open?.id === id)); b.dataset.id = id; return b; };
+    const row = (f) => { const s = scores(f)[0]; return item('finding', f.id, 'finding', make('div', '', oneLine(f.title) || 'No title yet'), make('div', 'sub', [STATES[f.state], s === undefined ? '' : `${s.toFixed(1)} ${grade(s)}`, hasScope(programme(f.programme)) ? '' : 'no scope'].filter(Boolean).join(', '))); };
+    const all = book.findings.map((id) => findings.get(id)).filter(Boolean), loose = all.filter((f) => !programme(f.programme)), scroll = at('list').scrollTop;
+    at('list').replaceChildren(...book.programmes.flatMap((p) => [item('programme', p.id, 'programme', oneLine(p.name) || 'No name yet', hasScope(p) ? '' : make('div', 'sub', 'No scope yet')), ...all.filter((f) => f.programme === p.id).map(row)]), ...(loose.length ? [make('p', 'programme', 'Without a programme'), ...loose.map(row)] : []));
+    at('list').scrollTop = scroll;
+  }
+  function go(kind, id) { open = { kind, id }; draw(); at('one').scrollTop = 0; (innerWidth <= 560 ? at('home') : at('one').querySelector('input, textarea, button'))?.focus(); }
+  function draw() {
+    drawList(); document.body.classList.toggle('open', !!open); at('home').hidden = !open;
+    const p = open?.kind === 'programme' && programme(open.id), f = (open?.kind === 'finding' || open?.kind === 'report') && findings.get(open.id);
+    at('one').replaceChildren(...(p ? drawProgramme(p) : f ? open.kind === 'report' ? drawReport(f) : drawFinding(f) : drawStart()));
+  }
+  const drawStart = () => [make('p', 'sub', book.programmes.length || findings.size ? 'Choose one on the left.' : 'Start with New programme: whose it is, and what you may test there.'), make('p', 'sub', 'Everything stays on this computer.')];
+
+  // ---- The fields. What is typed goes into the thing at once, and is kept a little later.
+  function field(words, thing, name, key, { long, mono, hint, after } = {}) {
+    const i = make(long ? 'textarea' : 'input', mono ? 'mono' : ''); i.value = thing[name] ?? ''; if (hint) i.placeholder = hint; if (mono) i.spellcheck = false; if (long) i.style.height = `${Math.min(260, 26 + 20 * Math.max(2, i.value.split('\n').length))}px`;
+    i.oninput = () => { thing[name] = i.value; if (key !== 'book') thing.changed = Date.now(); keep(key); drawList(); after?.(); };
+    return make('label', 'field', make('span', '', words), i);
+  }
+  function choice(words, options, value, go) {
+    const s = make('select', '', ...Object.entries(options).map(([v, name]) => { const o = make('option', '', name); o.value = v; return o; })); s.value = value; s.onchange = () => go(s.value);
+    return make('label', 'field', make('span', '', words), s);
+  }
+  // Gone only at the second press
+  function remover(words, go) { let sure = false; const b = button(words, () => { if (sure) return go(); sure = true; b.textContent = 'Press again to delete'; }); b.onblur = () => { sure = false; b.textContent = words; }; return b; }
+
+  function drawProgramme(p) {
+    const own = [...findings.values()].filter((f) => f.programme === p.id).length;
+    return [make('h2', '', 'Programme'), field('Name', p, 'name', 'book'), field('In scope', p, 'scope', 'book', { long: true, hint: 'What you may test, one thing on each line' }), field('Not in scope', p, 'out', 'book', { long: true }), field('Rules', p, 'rules', 'book', { long: true, hint: 'Where to report, what is not allowed' }),
+      make('div', 'line', button('New finding here', () => addFinding(p.id)), own ? make('span', 'sub', `${own} ${own === 1 ? 'finding' : 'findings'}. Delete those first to delete this.`) : remover('Delete programme', () => { book.programmes = book.programmes.filter((x) => x !== p); keep('book', 0); open = null; draw(); }))];
+  }
+  function drawFinding(f) {
+    const key = `f.${f.id}`, p = programme(f.programme), touch = () => { f.changed = Date.now(); keep(key); drawList(); };
+    const scope = hasScope(p) ? make('details', 'card', make('summary', '', 'Scope of this programme'), make('p', 'scope', p.scope.trim()), ...(p.out?.trim() ? [make('p', 'sub', 'Not in scope'), make('p', 'scope', p.out.trim())] : [])) : make('p', 'warn', p ? `${NO_SCOPE} Write it into the programme, and test nothing before.` : `${NO_SCOPE} Choose its programme, and test nothing before.`);
+    return [make('div', 'line', make('h2', 'grow', 'Finding'), button('Report', () => go('report', f.id)), remover('Delete', () => { book.findings = book.findings.filter((x) => x !== f.id); findings.delete(f.id); keep(key, 0); keep('book', 0); open = null; draw(); })),
+      field('Title', f, 'title', key),
+      make('div', 'two', choice('Programme', { '': 'None', ...Object.fromEntries(book.programmes.map((x) => [x.id, oneLine(x.name) || 'No name yet'])) }, p ? p.id : '', (v) => { f.programme = v; touch(); draw(); }), choice('State', STATES, f.state, (v) => { f.state = v; touch(); }), field('Where', f, 'where', key, { hint: 'Address, app or file' })),
+      scope, field('Summary', f, 'summary', key, { long: true }), field('Steps', f, 'steps', key, { long: true, hint: '1. ' }), field('Evidence', f, 'evidence', key, { long: true, mono: true, hint: 'Requests, answers, log lines. No passwords.' }), field('Impact', f, 'impact', key, { long: true }), field('Fix', f, 'fix', key, { long: true }),
+      drawScore(f, '4.0', touch), drawScore(f, '3.1', touch), make('p', 'sub', `Changed ${day(f.changed)}. CVSS is owned by FIRST and used by permission.`)];
+  }
+  // The score: no metric is chosen for the owner, and there is none before all that are needed are there.
+  function drawScore(f, version, touch) {
+    const box = make('div', 'card'), v = () => ((f.cvss ??= {})[version] ??= {}), result = make('p', ''), line = make('input', 'mono'), wrong = make('p', 'warn'); line.spellcheck = false; line.setAttribute('aria-label', `Vector ${version}`); line.style.width = '100%'; line.placeholder = `CVSS:${version}/…  (you can paste one)`; wrong.hidden = true;
+    const picks = METRICS[version].filter((m) => m[1]).map(([name, words, options, needed]) => {
+      const c = choice(words, needed ? { '': 'Choose', ...options } : options, '', (x) => { if (x) v()[name] = x; else delete v()[name]; touch(); fill(); }); c.lastChild.dataset.metric = `${version} ${name}`; return [name, c, needed];
+    });
+    const fill = () => {
+      const now = f.cvss?.[version] ?? {}, left = missing(version, now);
+      for (const [name, c, needed] of picks) c.lastChild.value = now[name] ?? (needed ? '' : 'X');
+      if (left) result.replaceChildren(make('span', 'sub', `No score yet: ${left} to choose`));
+      else { const n = scoreOf(version, now); result.replaceChildren(make('span', 'score', `${n.toFixed(1)} ${grade(n)}`), make('span', 'sub', `  ${kindOfScore(version, now)}`)); }
+      line.value = left ? '' : writeVector(version, now); wrong.hidden = true;
+    };
+    line.onchange = () => { if (!line.value.trim()) return; try { const r = readVector(line.value); if (r.version !== version) throw new Error(`This is a vector of ${r.version}`); f.cvss = { ...f.cvss, [version]: r.values }; touch(); fill(); } catch (e) { wrong.textContent = e.message; wrong.hidden = false; } };
+    line.onkeydown = (e) => { if (e.key === 'Enter') line.onchange(); };
+    box.append(make('div', 'line', make('h2', 'grow', `CVSS ${version}`), button('Clear', () => { if (f.cvss) delete f.cvss[version]; touch(); fill(); })), result, make('div', 'two', ...picks.map((x) => x[1])), line, wrong); fill(); box.dataset.score = version; return box;
+  }
+  function drawReport(f) {
+    const t = make('textarea', 'mono'); t.id = 'report'; t.readOnly = true; t.value = reportOf(f, programme(f.programme)); t.setAttribute('aria-label', 'Report as Markdown');
+    return [make('div', 'line', make('h2', 'grow', 'Report as Markdown'), button('Back to finding', () => go('finding', f.id)), button('Select all', () => { t.focus(); t.select(); said.textContent = 'Now copy it with ⌘C or Ctrl C.'; })), t];
+    }
+  const said = { set textContent(words) { tell(words, false); setTimeout(() => { if (at('notice').textContent === words) tell(''); }, 6000); } };
+
+  // ---- New ones
+  function addFinding(id) { const f = { id: fresh(), programme: id ?? '', title: '', where: '', state: 'draft', summary: '', steps: '', evidence: '', impact: '', fix: '', cvss: {}, made: Date.now(), changed: Date.now() }; findings.set(f.id, f); book.findings.push(f.id); keep(`f.${f.id}`, 0); keep('book', 0); go('finding', f.id); }
+  at('addProgramme').onclick = () => { const p = { id: fresh(), name: '', scope: '', out: '', rules: '' }; book.programmes.push(p); keep('book', 0); go('programme', p.id); };
+  at('addFinding').onclick = () => { const now = open?.kind === 'programme' ? open.id : findings.get(open?.id)?.programme; addFinding(now ?? (book.programmes.length === 1 ? book.programmes[0].id : '')); };
+  at('home').onclick = () => { const id = open?.id; open = null; draw(); at('list').querySelector(`[data-id="${id}"]`)?.focus(); };
+  addEventListener('focus', () => { if (!storing && !findings.size && !book.programmes.length) load().then(draw); });
+  load().then(draw);
+</script>

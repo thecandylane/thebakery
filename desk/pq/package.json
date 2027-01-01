@@ -1,0 +1,7 @@
+{
+  "name": "desk-pq",
+  "private": true,
+  "dependencies": {
+    "@noble/post-quantum": "0.8.2"
+  }
+}

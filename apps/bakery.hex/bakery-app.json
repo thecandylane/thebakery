@@ -1,0 +1,12 @@
+{
+  "id": "bakery.hex",
+  "version": "1.0.0",
+  "title": "File inspector",
+  "publisher": "bakery",
+  "bakery": ">=1.0.0",
+  "platforms": ["darwin"],
+  "windows": [{ "id": "main", "page": "index.html", "icon": "grip", "color": "cyan", "w": 700, "h": 580 }],
+  "rights": {
+    "files": [{ "name": "file", "label": "The file to look at", "pick": "file" }]
+  }
+}

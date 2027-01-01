@@ -1,0 +1,15 @@
+Other people's work inside the example apps. It is written into their pages, not saved as files, so sha256 is of the licence text beside it. No other app has a file or a part of somebody else's in it.
+
+bakery.findings/index.html: the tables of CVSS 4.0 and the way they are used
+  url:     https://github.com/FIRSTdotorg/cvss-v4-calculator
+  version: as read on 2026-12-29 (BSD-2-Clause, bakery.findings/LICENSE-cvss.txt)
+  note:    changed: written anew for this page. CVSS is owned by FIRST and used by permission
+
+bakery.flashcards/index.html: the scheduling, between "FSRS" and "end of FSRS"
+  url:     https://registry.npmjs.org/ts-fsrs/-/ts-fsrs-6.0.1.tgz and https://github.com/open-spaced-repetition/py-fsrs
+  version: ts-fsrs 6.0.1 (the formulas) and py-fsrs as read on 2026-12-29 (the learning steps), both MIT, bakery.flashcards/LICENSE-fsrs.txt
+  note:    changed: ported
+
+sha256
+  4be0d4432ef6bef896c2f9507d5bd1dfad05a0406d71ca2b6a7560b9d6603be1  bakery.findings/LICENSE-cvss.txt
+  5dd25ab05aaa5f7c75bca2a10815e752802b36a7c299fdfff91e457faba060b0  bakery.flashcards/LICENSE-fsrs.txt

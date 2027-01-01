@@ -1,0 +1,6 @@
+/* Docs. Around the page it is the desk's look (kit.css); the page itself is paper, in points, so that what stands on it falls as it does in the PDF. */
+#tools .k-sel { width: 104px } #tools .k-sel .k-t { flex: 1; text-align: left }
+#size { width: 44px; text-align: center }
+::highlight(docs-find) { background: #ffe58a; color: #000 } ::highlight(docs-find-now) { background: #ff9a3c; color: #000 }
+.docs.flow #scroll { padding: 0; scrollbar-gutter: auto }
+#scroll { flex: 1; min-width: 0; overflow: auto; padding: 14px 0; scrollbar-gutter: stable; scrollbar-color: rgba(127, 160, 200, .6) transparent }

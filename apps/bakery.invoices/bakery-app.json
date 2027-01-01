@@ -1,0 +1,10 @@
+{
+  "id": "bakery.invoices",
+  "version": "1.0.0",
+  "title": "Invoices",
+  "publisher": "bakery",
+  "bakery": ">=1.0.0",
+  "platforms": ["darwin", "linux", "win32"],
+  "windows": [{ "id": "main", "page": "index.html", "icon": "docs", "color": "cyan", "w": 720, "h": 640 }],
+  "rights": { "storage": true, "files": [{ "name": "invoices", "label": "Your invoices", "pick": "folder", "write": true }] }
+}

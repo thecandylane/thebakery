@@ -1,0 +1,10 @@
+/* The Whiteboard. Around the board it is the desk's look (papers.css, kit.css); the board itself is white. */
+.boards #paper { flex: 1; min-width: 0; display: flex; flex-direction: column }
+.boards #none { flex: 1; padding: 14px 12px }
+.boards #tools { row-gap: 6px } .boards #tools .k-seg svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round } .boards #tools .k-seg > button { padding: 0 6px }
+.boards #ed { flex: 1; min-height: 0; position: relative; overflow: hidden; background: #fff; outline: 0; touch-action: none; user-select: none; -webkit-user-select: none; cursor: crosshair }
+#ed:focus-visible { outline: 0; box-shadow: none } #ed[data-tool="select"] { cursor: default } #ed[data-tool="text"] { cursor: text } #ed[data-tool="hand"], #ed.grabs { cursor: grab } #ed.pans { cursor: grabbing } #ed [data-h] { cursor: move }
+.bd { display: block; width: 100%; height: 100% }
+.bd-words:focus-visible { box-shadow: none } .bd-words { position: absolute; margin: 0; padding: 0; border: 0; border-radius: 0; outline: 0; resize: none; overflow: hidden; user-select: text; -webkit-user-select: text; white-space: pre-wrap; overflow-wrap: break-word }
+.boards #foot { display: flex; align-items: center; gap: 6px; min-height: 28px; white-space: nowrap } #zoom { margin-left: auto; display: flex; align-items: center; gap: 4px } #zoom .share { min-width: 44px; text-align: center; font-variant-numeric: tabular-nums }
+.boards #tools .two { display: flex; gap: inherit }

@@ -1,0 +1,75 @@
+/* the project window as an IDE: header, rail, drawer, pane tree, bottom terminal */
+.ps {
+  --navy: #000066; --deep: #00003a; --hair: rgba(255, 255, 255, .28); --hair2: rgba(85, 255, 255, .5); --c: var(--cyan);
+  --ui: var(--k-ui); --mono: var(--k-mono); --capf: var(--k-cap);
+  --ease: cubic-bezier(.2, .8, .2, 1);
+  flex: 1; min-height: 0; display: flex; flex-direction: column; position: relative; overflow: hidden;
+  background: var(--blue); color: var(--white); font: 15px / 20px var(--ui);
+}
+html[data-window="project"] body { background: var(--blue) }
+.ps-nf .k-sel { display: flex; justify-content: space-between; width: calc(100% - 8px); margin: 2px 4px }
+/* the shell's own buttons start bare (zero weight, so every class below wins); the space panel's keep their own look */
+:where(.ps-hdr, .ps-rail, .ps-crew, .ps-pop) button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer }
+.ps [hidden] { display: none !important }
+.ps-grow { flex: 1 }
+
+/* header: the kit's tab strip, the project button before the tabs, the layout pill at the right */
+.ps-hdr {
+  position: relative; flex: none; height: 28px; display: flex; align-items: center; gap: 8px; padding: 0 6px 0 8px; z-index: 10;
+  background: var(--k-deep); border-bottom: .5px solid var(--k-hair); color: var(--white);
+}
+.ps-pj { flex: none; width: 14px; height: 14px; background: var(--pj, var(--white)); box-shadow: inset 0 0 0 .5px #000 }
+.ps-tabs { flex: 0 1 auto; align-self: flex-end; margin: 0 0 -.5px 4px }
+.ps-tabs .k-tab { flex: 0 1 auto }
+
+/* rail */
+.ps-mid { flex: 1; min-height: 0; display: flex }
+.ps-rail {
+  flex: none; width: 44px; display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 6px 0; z-index: 5;
+  background: linear-gradient(var(--navy), var(--deep)); border-right: .5px solid var(--hair);
+}
+.ps-rb { position: relative }
+.ps-bdg {
+  position: absolute; right: 1px; top: 1px; min-width: 14px; height: 14px; padding: 0 2px; background: var(--yellow); color: var(--black);
+  font: 16px / 14px var(--mono); text-align: center; box-shadow: 0 0 0 1px #000;
+}
+
+/* drawer */
+.ps-drawer { flex: none; width: 264px; min-height: 0; display: flex; flex-direction: column; overflow: auto; background: linear-gradient(var(--navy), var(--deep)); border-right: .5px solid var(--hair) }
+.ps-pd { flex: 1; min-height: 0; display: flex; flex-direction: column }
+.ps-pd:empty { display: none }
+.ps-pd:not(.git) { padding: 0 4px 4px; overflow: auto }
+.ps-pd .frow { min-height: 24px; align-items: center; font: 19px / 24px var(--mono) }
+.ps-crew { flex: 1; min-height: 0; overflow: auto; padding: 0 0 4px }
+.ps-cap { display: block; padding: 6px 12px 2px; font: 8px / 12px var(--capf); letter-spacing: .5px; text-transform: uppercase; color: var(--cyan) }
+.ps-cr { display: flex; align-items: center; gap: 6px; width: 100%; min-height: 28px; padding: 0 8px 0 12px; text-align: left; transition: background-color 100ms linear }
+.ps-cr:hover { background: rgba(85, 255, 255, .1) }
+.ps-cr.hot { background: rgba(255, 85, 85, .22); box-shadow: inset 2px 0 0 #FF5555 }
+.ps-cr.seen { background: rgba(85, 255, 85, .18); box-shadow: inset 2px 0 0 #55FF55 }
+.ps-cr.seen .ps-nm { color: #fff }
+.ps-cr.cur, .ps-cr.cur.hot, .ps-cr.cur.seen { background: rgba(255, 255, 255, .16); box-shadow: inset 2px 0 0 #fff }
+.ps-cr.pulse { animation: mark-pulse .45s linear 2 }
+@media (prefers-reduced-motion: reduce) { .ps-cr.pulse { animation: none } }
+.ps-nm { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0 }
+.ps-rt { flex: none; padding: 0 4px; border: .5px solid var(--hair); font: 18px / 18px var(--mono) }
+.ps-mc { flex: 1; min-width: 0; text-align: right; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font: 18px / 18px var(--mono); color: var(--gray) }
+.ps-new .ps-nm { color: var(--cyan) }
+
+/* the pane tree, and the terminal under it */
+.ps-main { flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column }
+.ps-body { flex: 1; min-width: 0; min-height: 0; position: relative; display: flex }
+.ps-split { flex: none; height: 6px; background: var(--hair2); opacity: .45; cursor: row-resize; touch-action: none }
+.ps-split:hover, .ps-split:focus-visible { opacity: 1; background: var(--yellow); outline: 0 }
+.ps-bottom { flex: 0 0 30%; min-height: 80px; display: flex; flex-direction: column; background: var(--black); border-top: 2px solid var(--dcyan, var(--cyan)) }
+.ps-term { flex: 1; min-height: 0; display: flex; flex-direction: column }
+.ps-term .tp { flex: 1; min-height: 0 }
+
+/* menus: glass, over the window */
+.ps-pop { position: absolute; inset: 0; z-index: 60; pointer-events: none }
+.k-menu.ps-menu { position: absolute; pointer-events: auto; min-width: 200px }
+.ps-menu .k-find { margin: 2px 0 }
+
+/* plain letters (Settings.text) */
+html[data-text="plain"]:not(.ph) .ps { font-size: 14px }
+html[data-text="plain"]:not(.ph) :is(.ps-pd .frow, .ps-rt, .ps-mc) { font-family: var(--k-ui); font-size: 13px }
+html[data-text="plain"]:not(.ph) :is(.ps-cap, .ps-bdg) { font-size: 12px }

@@ -1,0 +1,53 @@
+@import 'kit.choice.css';
+/* The first run: the chef's card over the sea, and the small one beside the chat while the first task runs. Every control is the kit's. */
+.f-back { position: fixed; inset: 0; z-index: 8000; display: grid; place-items: center; padding: 16px; overflow: auto; background: rgba(0, 0, 40, .45) }
+:is(.f-card, .f-dock) { box-sizing: border-box; color: var(--white); background: #00003A; border: 2px solid var(--white); box-shadow: 6px 6px 0 rgba(0, 0, 0, .5); font: 16px/22px var(--k-ui) }
+.f-card { width: min(640px, 100%); padding: 26px 28px 20px }
+:is(.f-card, .f-dock) :is(h1, h2, p) { margin: 0 }
+.f-says { display: flex; align-items: center; gap: 20px }
+.f-chef { flex: none; line-height: 0 }
+.f-card h1 { font: 400 32px/36px var(--k-ui); color: var(--yellow); outline: 0 }
+#f-line { margin-top: 6px; font-size: 18px; line-height: 25px }
+.f-body { display: grid; gap: 12px; margin: 22px 0 }
+.f-small { font-size: 14px; line-height: 20px; color: var(--k-soft) }
+.f-small b { color: var(--white); font-weight: 600 }
+.f-bad { padding: 10px 12px; color: var(--black); background: var(--yellow); border: 2px solid var(--black) }
+.f-foot { display: flex; align-items: center; gap: 10px }
+.f-foot .grow { flex: 1 }
+.f-dots { display: flex; justify-content: center; gap: 8px }
+.f-dots i { width: 10px; height: 10px; border: 2px solid var(--k-soft) }
+.f-dots i.was { background: var(--lgreen); border-color: var(--lgreen) }
+.f-dots i.now { background: var(--yellow); border-color: var(--yellow) }
+.f-doors { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px }
+.f-doors .k-btn { min-width: 0; padding: 12px 6px; white-space: normal }
+.f-doors small { font-size: 13px; line-height: 17px; opacity: .85 }
+.f-ask { display: flex; align-items: center; gap: 16px; padding-top: 14px; border-top: 1px solid var(--k-hair) }
+.f-ask > div { flex: 1; min-width: 0 }
+.f-term { height: 190px; min-width: 0; background: #000 }
+.f-dock { position: fixed; z-index: 7000; right: 16px; bottom: 56px; width: min(360px, calc(100vw - 32px)); padding: 14px 16px }
+.f-dock.wide { width: min(560px, calc(100vw - 32px)) }
+.f-dock .f-says { gap: 14px }
+.f-dock h2 { font: 400 22px/26px var(--k-ui); color: var(--yellow) }
+.f-marks { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin: 12px 0; padding: 0; list-style: none; font-size: 13px; line-height: 18px; color: var(--k-soft) }
+.f-marks li { padding-top: 4px; border-top: 4px solid var(--k-well) }
+.f-marks .was { border-color: var(--lgreen) }
+.f-marks .now { color: var(--white); border-color: var(--yellow) }
+.f-diff { max-height: min(300px, 38vh); margin: 0 0 12px; overflow: auto; background: #00001f }
+/* what the guide points at: a yellow frame that takes no press */
+.f-ring { position: fixed; z-index: 6900; pointer-events: none; border: 3px solid var(--yellow); box-shadow: 0 0 0 2px #000 }
+@media (max-width: 560px) {
+  .f-back { place-items: end stretch; padding: 0 }
+  .f-card { width: 100%; padding: 20px 16px calc(16px + env(safe-area-inset-bottom)); border-width: 2px 0 0; box-shadow: none }
+  .f-card .f-says { gap: 14px }
+  .f-card .f-chef svg { width: 64px; height: auto }
+  .f-card h1 { font-size: 26px; line-height: 30px }
+  #f-line { font-size: 16px; line-height: 22px }
+  .f-body { margin: 16px 0 }
+  .f-dots { order: -1; flex: 1 0 100% !important }
+  .f-card .f-foot { flex-wrap: wrap }
+  .f-card .f-foot .main { flex: 1; height: 46px }
+  .f-ask { align-items: flex-start; gap: 10px }
+  .f-dock { right: 8px; bottom: calc(8px + env(safe-area-inset-bottom)); width: calc(100vw - 16px) }
+}
+@media (prefers-reduced-motion: no-preference) { html:not(.still) .f-chef svg { animation: f-nod 2.4s steps(2, jump-none) infinite } }
+@keyframes f-nod { 50% { transform: translateY(3px) } }

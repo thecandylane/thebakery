@@ -1,0 +1,14 @@
+{
+  "id": "acme.pad",
+  "version": "1.0.0",
+  "title": "Pad",
+  "publisher": "acme",
+  "bakery": ">=1.0.0",
+  "platforms": ["darwin", "linux", "win32"],
+  "windows": [{ "id": "main", "page": "index.html", "icon": "notepad", "color": "lmagenta", "w": 380, "h": 260 }],
+  "rights": { "storage": true },
+  "actions": [
+    { "id": "add", "title": "Write in the pad", "call": "store.append:text", "input": [{ "name": "text", "label": "Words", "max": 20000 }] },
+    { "id": "read", "title": "Read the pad", "call": "store.get:text" }
+  ]
+}

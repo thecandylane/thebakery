@@ -1,0 +1,144 @@
+<style>
+  html { background: #0A1234; color: #D4EEFF; color-scheme: dark }   /* dark, as the desk's own windows; paper is white */
+  [hidden] { display: none !important }
+  body { overflow: auto }
+  .btn { min-height: 36px } .btn.alt { background: #26325C; border-color: #26325C; color: var(--white) }
+
+  /* The time stands on blue while you work, and on green in a break. The word above it says which, too. */
+  .face { padding: 14px 16px; background: #1B2756; color: var(--white) }
+  .rest .face { background: #0B5A28 }
+  .face .btn.alt { background: #0A1234; border-color: #B8C9E0 }
+  .face p { margin: 0 }
+  #time { font-size: 76px; line-height: 84px; font-variant-numeric: tabular-nums }
+  #dots { display: flex; gap: 6px; margin: 6px 0 12px } #dots i { width: 14px; height: 14px; border: 2px solid currentColor } #dots .full { background: currentColor }
+  .row { display: flex; flex-wrap: wrap; gap: 10px }
+  #said { min-height: 20px; margin-top: 10px }
+
+  .rest-of-it { padding: 12px 16px }
+  label { display: block; margin-bottom: 10px } input { display: block; width: 100%; min-height: 34px; padding: 2px 8px; border: 1px solid #B8C9E0; background: #050A20; color: var(--white) }
+  h2 { font: inherit; margin: 6px 0 4px } #total { color: var(--white); font-size: 1.4em; line-height: 1.3 }
+  ul { list-style: none; margin: 4px 0 12px; padding: 0 } li { display: flex; gap: 12px; padding: 2px 0 } li span:first-child { flex: 1; min-width: 0; overflow-wrap: anywhere }
+  summary { cursor: pointer; padding: 6px 0 } .numbers { display: grid; grid-template-columns: 1fr 1fr; gap: 0 12px; margin-top: 6px }
+  label.line { display: flex; gap: 8px; align-items: center } label.line input { width: 20px; min-height: 20px; margin: 0 }
+  .note { margin: 0 0 10px; color: #FF8A8A }
+
+  #tile .face { height: 100vh; padding: 8px 12px; overflow: hidden } #tile .big { font-size: 1.9em; line-height: 1.3 } #tile .task { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; min-height: 20px; margin-bottom: 6px } #tile .btn { min-height: 30px }
+</style>
+
+<main id="window" hidden>
+  <div class="face">
+    <p id="kind"></p>
+    <p id="time" role="timer"></p>
+    <div id="dots" role="img"></div>
+    <div class="row"><button class="btn" id="go"></button><button class="btn alt" id="skip"></button></div>
+    <p id="said" role="status"></p>
+  </div>
+  <div class="rest-of-it">
+    <p class="note" id="note" hidden></p>
+    <label>What are you working on? <input id="task" maxlength="120" autocomplete="off"></label>
+    <h2>Today</h2>
+    <div id="total"></div>
+    <ul id="tasks"></ul>
+    <details><summary>Settings</summary>
+      <div class="numbers" id="numbers"></div>
+      <label class="line"><input id="sound" type="checkbox"> Sound at the end of a round</label>
+    </details>
+  </div>
+</main>
+
+<div id="tile" hidden><div class="face"><p id="t-kind"></p><p id="t-time" class="big"></p><p id="t-task" class="task"></p><button class="btn" id="t-go"></button></div></div>
+
+<script>
+  // ==== Part 1: the timer, as plain data. Nothing in this part touches the page, so the check runs it by itself (desk/e2e/app-focus.mjs).
+  //
+  // Nothing here counts seconds. A round that runs is the moment it ends, and what is left is that moment less now. So it goes on correctly while the window is closed or the machine sleeps:
+  // whoever looks next, the window or the tile, sees that the moment is over and settles the round, as of the time it really ended.
+  //   kind   work, rest or long (the long break)          left  milliseconds left while it stands
+  //   end    when it ends; null while it stands            from  since when it runs
+  //   round  rounds of work done since the last long break  over  the last one that ended: { kind, at }
+  //   log    the work that was done: [from, to, task, whether the round was finished]
+  const MINUTE = 60000, SETTINGS = { work: 25, rest: 5, long: 15, rounds: 4, sound: false };
+  const fresh = () => ({ kind: 'work', end: null, from: null, left: 25 * MINUTE, round: 0, over: null, task: '', log: [], set: { ...SETTINGS } });
+  const fullOf = (s, kind = s.kind) => s.set[kind] * MINUTE;
+  // Work that ran from s.from until `to` goes into the log. What is older than 60 days goes out of it.
+  const logged = (s, to, done) => (s.kind !== 'work' || to <= s.from ? s.log : [...s.log.filter((l) => l[1] > to - 60 * 1440 * MINUTE), [s.from, to, s.task, done]]);
+  // What comes next: a break after work, a long one after so many rounds, and work after a break. It waits for you to start it.
+  function next(s) {
+    const round = s.kind === 'work' ? s.round + 1 : s.kind === 'long' ? 0 : s.round, kind = s.kind !== 'work' ? 'work' : round >= s.set.rounds ? 'long' : 'rest';
+    return { ...s, kind, round, end: null, from: null, left: fullOf(s, kind) };
+  }
+  // A round whose end is over is done. Twice does no harm: the second time there is nothing to do, and the same object comes back.
+  const settle = (s, now) => (s.end === null || now < s.end ? s : { ...next(s), log: logged(s, s.end, true), over: { kind: s.kind, at: s.end } });
+  function start(s, now) { s = settle(s, now); return s.end !== null ? s : { ...s, from: now, end: now + s.left, over: null }; }
+  function pause(s, now) { s = settle(s, now); return s.end === null ? s : { ...s, log: logged(s, now, false), left: Math.min(s.end - now, fullOf(s)), end: null, from: null }; }
+  // Work that is skipped keeps its minutes, but is no finished round.
+  function skip(s, now) { const p = pause(s, now); return p.kind === 'work' ? { ...p, kind: 'rest', left: fullOf(p, 'rest'), over: null } : { ...next(p), over: null }; }
+  // Another task in the middle of a round: the minutes until now are the old one's.
+  function retask(s, now, task) { s = settle(s, now); return s.end === null || s.kind !== 'work' ? { ...s, task } : { ...s, task, log: logged(s, now, false), from: Math.max(now, s.from) }; }
+  function reset(s, set) { const untouched = s.end === null && s.left === fullOf(s), t = { ...s, set: { ...s.set, ...set } }; return untouched ? { ...t, left: fullOf(t) } : t; }
+  const leftOf = (s, now) => (s.end === null ? s.left : Math.max(0, Math.min(s.end - now, fullOf(s))));   // never more than a whole round, also when the clock was turned back
+  // The work between two moments, by task. A round over midnight is shared out between its two days.
+  function between(s, from, to, now) {
+    const tasks = new Map(); let rounds = 0, all = 0;
+    const running = s.end !== null && s.kind === 'work' ? [[s.from, Math.min(now, s.end), s.task, false]] : [];
+    for (const [a, b, task, done] of [...s.log, ...running]) { const ms = Math.min(b, to) - Math.max(a, from); if (ms > 0) { tasks.set(task, (tasks.get(task) ?? 0) + ms); all += ms; } if (done && b > from && b <= to) rounds++; }
+    return { all, rounds, tasks: [...tasks].sort((a, b) => b[1] - a[1]) };
+  }
+  const minutes = (ms) => { const m = Math.floor(ms / MINUTE); return m < 60 ? `${m} min` : `${Math.floor(m / 60)} h ${m % 60} min`; };
+  const clock = (ms) => { const s = Math.ceil(ms / 1000); return `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`; };
+  // ==== end of part 1
+
+  // ==== Part 2: what is kept
+  const $ = (id) => document.getElementById(id), KINDS = { work: 'Work', rest: 'Break', long: 'Long break' };
+  let s = fresh(), loose = false, trouble = '';   // loose: something was changed that the desk does not have. trouble: why not
+  // The window and the tile change the same timer. A write names the state it was made from, and is made again when that one is not there any more.
+  async function change(how) {
+    for (let i = 0; i < 5; i++) try {
+      const was = await bakery.get('timer'), base = !loose ? was ?? fresh() : { ...s, log: [...(was?.log ?? []).filter((l) => !s.log.some((m) => m[0] === l[0])), ...s.log] }, now = how(base);
+      if (now !== base || loose) await bakery.set('timer', now, was ?? ''); s = now; loose = false; trouble = ''; draw(); return;
+    } catch (e) { if (/changed since/.test(e.message)) continue; trouble = /^Not granted/.test(e.message) ? 'right' : 'desk'; break; }
+    const now = how(s); if (now !== s) loose = true; s = now; draw();   // it still works until the window is closed, and says so
+  }
+
+  // ==== Part 3: the page
+  function draw() {
+    const now = Date.now(), runs = s.end !== null, left = leftOf(s, now), rest = s.kind !== 'work', again = !runs && s.left < fullOf(s); document.body.classList.toggle('rest', rest);
+    const put = (id, words) => { if ($(id).textContent !== words) $(id).textContent = words; }, press = runs ? 'Pause' : again ? 'Go on' : rest ? 'Start break' : 'Start';
+    if (bakery.window === 'tile') {
+      put('t-kind', runs || again ? KINDS[s.kind] : rest ? 'Time for a break' : 'Ready'); put('t-time', left < MINUTE ? 'Under 1 min' : `${Math.ceil(left / MINUTE)} min`); put('t-task', rest ? '' : s.task); put('t-go', press); return;
+    }
+    put('kind', runs || !again ? KINDS[s.kind] : `${KINDS[s.kind]}, paused`); put('time', clock(left)); put('go', press); put('skip', rest ? 'Skip break' : 'Skip to break');
+    put('said', s.over && !runs ? `${KINDS[s.over.kind]} ended at ${new Date(s.over.at).toTimeString().slice(0, 5)}` : '');
+    const done = s.kind === 'long' ? s.set.rounds : s.round, words = `${done} of ${s.set.rounds} rounds until the long break`; if ($('dots').ariaLabel !== words) { $('dots').ariaLabel = $('dots').title = words; $('dots').replaceChildren(...Array.from({ length: s.set.rounds }, (_, i) => Object.assign(document.createElement('i'), { className: i < done ? 'full' : '' }))); }
+    const day = new Date(now).setHours(0, 0, 0, 0), sum = between(s, day, new Date(day).setDate(new Date(day).getDate() + 1), now); put('total', sum.all || sum.rounds ? `${minutes(sum.all)}, ${sum.rounds} ${sum.rounds === 1 ? 'round' : 'rounds'}` : 'Nothing yet. Press Start');
+    const list = sum.tasks.length > 1 || sum.tasks[0]?.[0] ? sum.tasks : [], key = JSON.stringify(list.map(([t, ms]) => [t, minutes(ms)]));
+    if ($('tasks').dataset.key !== key) { $('tasks').dataset.key = key; $('tasks').replaceChildren(...list.map(([t, ms]) => { const li = document.createElement('li'), a = document.createElement('span'), b = document.createElement('span'); a.textContent = t || 'No task'; b.textContent = minutes(ms); li.append(a, b); return li; })); }
+    if (document.activeElement !== $('task')) $('task').value = s.task; $('sound').checked = s.set.sound; for (const i of $('numbers').querySelectorAll('input')) if (document.activeElement !== i) i.value = s.set[i.id];
+    $('note').hidden = !trouble; put('note', trouble === 'right' ? 'This is gone when the window closes. Switch on its data in Mods' : trouble ? 'Not kept: the desk does not answer' : '');
+  }
+
+  // Three short tones, made here: no sound file. The browser lets a page make them only after a press in it.
+  let audio = null; const wake = () => { if (s.set.sound) { audio ??= new AudioContext(); void audio.resume(); } };
+  function ring() { if (!s.set.sound || audio?.state !== 'running') return; for (const [i, hz] of [523, 659, 784].entries()) { const o = audio.createOscillator(), g = audio.createGain(), at = audio.currentTime + i * .25; o.frequency.value = hz; g.gain.setValueAtTime(.15, at); g.gain.linearRampToValueAtTime(0, at + .22); o.connect(g).connect(audio.destination); o.start(at); o.stop(at + .22); } }
+
+  // ==== Part 4: the start
+  const toggle = () => { wake(); void change((t) => (t.end === null ? start(t, Date.now()) : pause(t, Date.now()))); };
+  $('go').onclick = $('t-go').onclick = toggle; $('skip').onclick = () => void change((t) => skip(t, Date.now()));
+  $('task').onchange = () => { const task = $('task').value.trim(); void change((t) => retask(t, Date.now(), task)); }; $('task').onkeydown = (e) => { if (e.key === 'Enter') $('task').blur(); };
+  for (const [id, words, max] of [['work', 'Work, minutes', 180], ['rest', 'Break, minutes', 60], ['long', 'Long break, minutes', 120], ['rounds', 'Rounds until it', 12]]) {
+    const l = document.createElement('label'), i = Object.assign(document.createElement('input'), { id, inputMode: 'numeric', maxLength: 3, autocomplete: 'off' }); l.append(`${words} `, i); $('numbers').append(l);
+    i.onchange = () => { const n = Number(i.value); if (Number.isInteger(n) && n >= 1 && n <= max) void change((t) => reset(t, { [id]: n })); else i.value = s.set[id]; };
+  }
+  $('sound').onchange = async () => { const sound = $('sound').checked; await change((t) => reset(t, { sound })); wake(); ring(); };   // you hear at once what it is
+  let settling = false; async function look() {
+    if (s.end !== null && Date.now() >= s.end && !settling) { settling = true; const now = Date.now(), live = now - s.end < 5000; await change((t) => settle(t, now)); settling = false; if (live && bakery.window === 'main') ring(); } else draw();
+  }
+  async function begin() {
+    await change((t) => settle(t, Date.now()));   // an answer has come, so bakery.window now says which page this is: the window or the tile
+    const tile = bakery.window === 'tile'; $(tile ? 'tile' : 'window').hidden = false; draw();
+    bakery.onChange((key, value) => { if (key !== 'timer' || !value || loose) return; const ended = value.over && s.end !== null && value.over.at === s.end && Date.now() - s.end < 5000; s = value; trouble = ''; draw(); if (ended && !tile) ring(); });   // the tile may have been first to see the end
+    setInterval(look, tile ? 2000 : 250);
+    addEventListener('focus', () => { if (trouble) setTimeout(() => void change((t) => t), 400); });   // you may come from Mods
+  }
+  void begin();
+</script>

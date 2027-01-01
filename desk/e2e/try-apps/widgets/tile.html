@@ -1,0 +1,7 @@
+<style>p { margin: 8px; } input { margin: 0 8px; width: 120px; }</style>
+<p id="p">A tile</p><input id="i" aria-label="Words">
+<script>
+// The right "widgets", tried in the smallest way: a tile that keeps a count, and that wants the keyboard all the time. What it hears it writes down where the check can read it.
+let s = ''; addEventListener('keydown', (e) => { s += e.key; bakery.set('heard', s); }); setInterval(() => i.focus(), 100);
+bakery.get('n').then((n) => { p.textContent = `Shown ${(n ?? 0) + 1} times`; return bakery.set('n', (n ?? 0) + 1); }).catch((e) => { p.textContent = e.message; });
+</script>

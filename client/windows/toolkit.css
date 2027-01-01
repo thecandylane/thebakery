@@ -1,0 +1,37 @@
+/* Toolkit: the machines and their projects on the left (a pill when narrow), what the agent programs have there on the right. Letters, colours and ground are the agent pane's (agent-pane.css). */
+body { padding: 0; height: 100vh; overflow: hidden }
+#app { height: 100% }
+#app button { border-radius: 0 }
+.tk-bar { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; padding: 6px 8px; border-bottom: .5px solid var(--k-hair); background: var(--k-navy) }
+.tk-bar .k-sel { max-width: 180px }
+.tk-bar > .cb-i { margin-left: auto }
+.tk-two { flex: 1; min-height: 0; display: flex }
+.tk-rail { flex: none; width: 178px; overflow: auto; padding: 6px 0; border-right: .5px solid var(--k-hair) }
+.tk-rail button { display: block; width: 100%; padding: 3px 10px 3px 24px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: inherit; color: var(--ink); text-align: left; background: none; border: 0; cursor: pointer }
+.tk-rail button.mc { padding-left: 10px; font-weight: 600; color: var(--ink2) }
+.tk-rail * + button.mc { margin-top: 8px }
+.tk-rail button:hover, .tk-row > button:hover { background: rgba(85, 255, 255, .10) }
+.tk-rail button[aria-current="true"] { color: var(--white); background: var(--blue) }
+.tk-rail button.off { color: var(--mute) }
+.tk-list { flex: 1; min-width: 0; overflow: auto; padding: 4px 0 10px }
+.tk-list .cap { margin: 0; padding: 8px 12px 2px; color: var(--mute) }
+.tk-row > button { display: flex; align-items: center; gap: 8px; width: 100%; padding: 4px 12px; font: inherit; color: var(--ink2); text-align: left; background: none; border: 0; cursor: pointer }
+.tk-row .nm { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+.tk-row .ms { flex: none; display: flex; gap: 4px }
+html[data-win="paper"] .tk-list svg { padding: 1px; background: var(--k-navy) }   /* some marks are white */
+.tk-row .own { flex: none; color: var(--ac) }
+.tk-row .st { flex: none; min-width: 76px; text-align: right; color: var(--mute) }
+.tk-row .st.good, .tk-in .good { color: var(--gd) }
+.tk-row .st.bad, .tk-in .bad { color: var(--bd) }
+.tk-row[data-open] > button { background: rgba(85, 255, 255, .10) }
+.tk-in { display: grid; gap: 2px; padding: 2px 12px 8px 28px; color: var(--ink) }
+.tk-in p { margin: 0; overflow-wrap: anywhere; color: var(--mute) }
+.tk-in div { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px }
+.tk-in .v { color: var(--mute) }
+.tk-say { margin: 0; padding: 8px 12px; color: var(--mute) }
+.tk-say.bad { color: var(--bd) }
+.tk-gaps { margin-top: 10px; border-top: .5px solid var(--k-hair) }
+.tk-gaps .tk-say { padding: 6px 12px 0 }
+#app :is(.tk-rail, .tk-row) > button:focus-visible { outline: 2px solid var(--yellow); outline-offset: -2px }
+@media (min-width: 560px) { .tk-bar .k-sel { display: none } }
+@media (max-width: 559px) { .tk-rail { display: none } .tk-row .own { display: none } .tk-row .st { min-width: 0 } }

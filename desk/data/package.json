@@ -1,0 +1,10 @@
+{
+  "name": "desk-data",
+  "private": true,
+  "dependencies": {
+    "@duckdb/duckdb-wasm": "1.33.1-dev57.0",
+    "apache-arrow": "17.0.0",
+    "hyparquet": "1.35.3",
+    "hyparquet-compressors": "1.1.5"
+  }
+}

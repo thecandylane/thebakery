@@ -1,0 +1,77 @@
+[
+  {
+    "case": "B01",
+    "slug": "classified-listing",
+    "version": "3.1.7"
+  },
+  {
+    "case": "B02",
+    "slug": "miniorange-saml-20-single-sign-on",
+    "version": "5.0.4"
+  },
+  {
+    "case": "B03",
+    "slug": "website-file-changes-monitor",
+    "version": "2.2.0"
+  },
+  {
+    "case": "B04",
+    "slug": "alttext-ai",
+    "version": "1.9.94"
+  },
+  {
+    "case": "B05",
+    "slug": "popup-builder",
+    "version": "4.3.0"
+  },
+  {
+    "case": "B06",
+    "slug": "lwscache",
+    "version": "2.8.5"
+  },
+  {
+    "case": "B07",
+    "slug": "download-plugin",
+    "version": "2.2.0"
+  },
+  {
+    "case": "B08",
+    "slug": "advanced-custom-fields",
+    "version": "5.10.2"
+  },
+  {
+    "case": "B09",
+    "slug": "ql-cost-calculator",
+    "version": "7.4"
+  },
+  {
+    "case": "B10",
+    "slug": "ultimate-social-media-icons",
+    "version": "2.8.7"
+  },
+  {
+    "case": "B11",
+    "slug": "yourchannel",
+    "version": "1.2.3"
+  },
+  {
+    "case": "B12",
+    "slug": "wp-recall",
+    "version": "16.26.6"
+  },
+  {
+    "case": "B13",
+    "slug": "wppizza",
+    "version": "3.19.8"
+  },
+  {
+    "case": "B14",
+    "slug": "hr-management-lite",
+    "version": "3.8"
+  },
+  {
+    "case": "B15",
+    "slug": "proxy-vpn-blocker",
+    "version": "3.5.4"
+  }
+]

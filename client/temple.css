@@ -1,0 +1,113 @@
+@font-face {
+  font-family: 'VT323';
+  src: url(fonts/VT323-latin.woff2) format('woff2');
+  font-display: swap;
+}
+/* the terminal panel's own faces: labels in Pixelify Sans, tab captions in Silkscreen; VT323 stays the text */
+@font-face {
+  font-family: 'Pixelify Sans';
+  src: url(fonts/PixelifySans-latin.woff2) format('woff2');
+  font-weight: 400 700;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Silkscreen';
+  src: url(fonts/Silkscreen-latin.woff2) format('woff2');
+  font-weight: 400;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Silkscreen';
+  src: url(fonts/Silkscreen-Bold-latin.woff2) format('woff2');
+  font-weight: 700;
+  font-display: swap;
+}
+
+/* The letters (Settings.text). Every page loads this sheet, so they are said here as well as in kit.css; every other place names only the variables.
+   --k-cap, --k-bar and --k-term exist for Pixel alone: Silkscreen's captions, and the terminal panel's bar and text, whose signs come from another font. Plain has the two faces. */
+:root {
+  --k-ui: 'Pixelify Sans', 'VT323', sans-serif; --k-mono: 'VT323', 'Courier New', monospace;
+  --k-cap: 'Silkscreen', 'VT323', monospace; --k-bar: 'Pixelify Sans', 'VT323', monospace; --k-term: 'VT323', monospace;
+}
+html[data-text="plain"] { --k-ui: system-ui, -apple-system, 'Segoe UI', sans-serif; --k-mono: ui-monospace, 'SF Mono', Menlo, monospace }
+html[data-text="plain"] { -webkit-font-smoothing: antialiased }
+html[data-text="plain"] { --k-cap: var(--k-ui); --k-bar: var(--k-ui); --k-term: var(--k-mono) }
+
+:root {
+  --black: #000000; --blue: #0000AA; --green: #00AA00; --cyan: #00AAAA;
+  --red: #AA0000; --magenta: #AA00AA; --brown: #AA5500; --gray: #AAAAAA;
+  --dgray: #555555; --lblue: #5555FF; --lgreen: #55FF55; --lcyan: #55FFFF;
+  --lred: #FF5555; --lmagenta: #FF55FF; --yellow: #FFFF55; --white: #FFFFFF;
+
+  /* what pages paint through: paper is today's look; glass (below) swaps these and nothing else */
+  --paper: var(--white);      /* page surface */
+  --panel: var(--white);      /* an opaque surface that sits over a page, or over a map */
+  --ink: var(--blue);         /* page text */
+  --ink2: var(--black);       /* strong text, on paper or on a panel */
+  --mute: var(--dgray);       /* quiet text */
+  --head: var(--magenta);     /* headings and labels */
+  --warn: var(--red);         /* text that wants you */
+  --field: var(--white);      /* an input */
+  --track: var(--white);      /* the empty part of a meter */
+  --focus: var(--black);
+}
+/* glass: the page is clear, the shell paints the dark blue glass (about rgba(0, 0, 40, .62)) behind it */
+html[data-win="glass"] {
+  --paper: transparent; --panel: #0A1234; --ink: #D4EEFF; --ink2: #FFFFFF; --mute: #B8C9E0;
+  --head: #FFA8FF; --warn: #FF8A8A; --field: rgba(0, 0, 40, .55); --track: rgba(255, 255, 255, .18); --focus: var(--white);
+}
+
+* { box-sizing: border-box }
+body { margin: 0 }
+html {
+  font-family: var(--k-mono);
+  font-size: 20px;
+  line-height: 20px;
+  -webkit-font-smoothing: none;
+  color: var(--ink);
+  background: var(--paper);
+}
+html[data-text="plain"]:not(.ph) { font-family: var(--k-ui); font-size: 14px }   /* a pixel letter of 20 px looks as large; the phone has sizes of its own */
+html[data-text="plain"]:not(.ph) :is(b, strong, th) { font-weight: 600 }
+button, input, textarea { font: inherit; border-radius: 0 }
+
+.bg-blue { background: var(--blue); color: var(--white) }
+.bg-red { background: var(--red); color: var(--white) }
+.bg-magenta { background: var(--magenta); color: var(--white) }
+.bg-brown { background: var(--brown); color: var(--white) }
+.bg-black { background: var(--black); color: var(--white) }
+.bg-dgray { background: var(--dgray); color: var(--white) }
+.bg-lblue { background: var(--lblue); color: var(--white) }
+.bg-white { background: var(--white); color: var(--black) }
+.bg-gray { background: var(--gray); color: var(--black) }
+.bg-green { background: var(--green); color: var(--black) }
+.bg-cyan { background: var(--cyan); color: var(--black) }
+.bg-yellow { background: var(--yellow); color: var(--black) }
+.bg-lgreen { background: var(--lgreen); color: var(--black) }
+.bg-lcyan { background: var(--lcyan); color: var(--black) }
+.bg-lred { background: var(--lred); color: var(--black) }
+.bg-lmagenta { background: var(--lmagenta); color: var(--black) }
+
+.btn {
+  background: var(--blue);
+  color: var(--white);
+  border: 2px solid var(--blue);
+  padding: 0 10px;
+  box-shadow: 2px 2px 0 var(--black);
+  cursor: pointer;
+}
+.btn.alt { background: var(--white); color: var(--blue) }
+html[data-win="glass"] .btn { border-color: var(--ink2) }
+.link { background: none; border: 0; padding: 0 2px; color: inherit; cursor: pointer }
+.chip { padding: 0 6px; white-space: nowrap }
+
+@keyframes blink { 50% { opacity: 0 } }
+.blink { animation: blink 1s steps(1) infinite }
+
+:focus-visible { outline: 2px solid var(--focus); outline-offset: 0; box-shadow: 0 0 0 4px var(--yellow) }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important }
+}
+/* the desk's still state: Reduce motion, or low power (still.ts); its window pages read the desk's */
+html.still *, html.still *::before, html.still *::after { animation: none !important; transition: none !important }

@@ -1,0 +1,10 @@
+{
+  "id": "bakery.solitaire",
+  "version": "1.0.0",
+  "title": "Solitaire",
+  "publisher": "bakery",
+  "bakery": ">=1.0.0",
+  "platforms": ["darwin", "linux", "win32"],
+  "windows": [{ "id": "main", "page": "index.html", "icon": "threads", "color": "green", "w": 620, "h": 600 }],
+  "rights": { "storage": true }
+}

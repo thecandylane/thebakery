@@ -1,0 +1,4 @@
+# What a server gets, beside the code. Node by its own checksums (nodejs.org/dist/<version>/SHASUMS256.txt); Paseo and Bun by tools/package-lock.json.
+NODE=v26.13.0
+NODE_SHA_arm64=406fe3fbde1c054adff8b297c16fdb5af6659db327c1ac8acd46b56ef1af9a92
+NODE_SHA_x64=d28a96af6c38596f6d9d97c0ee531c13d238d757742387d1928de822d959e997

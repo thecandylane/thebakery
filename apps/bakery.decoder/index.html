@@ -1,0 +1,382 @@
+<style>
+  html { color-scheme: dark; background: #0A1234; color: #D4EEFF; font-variant-numeric: tabular-nums }
+  body { overflow: auto; padding: 10px 14px 14px }
+  [hidden] { display: none !important }
+  p { margin: 4px 0 } h2 { margin: 16px 0 4px; font: inherit; color: var(--white) }
+  .sub { color: #B8C9E0 } .warn { color: #FF8A8A } .line { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center } .grow { flex: 1; min-width: 0; overflow-wrap: anywhere }
+  .link { padding: 4px 0; color: #B8C9E0; background: none; border: 0; text-decoration: underline; cursor: pointer }
+  .btn:disabled { opacity: .5; cursor: default }
+  textarea, select, input:not([type]) { color: var(--white); background: #050A20; border: 1px solid #B8C9E0 }
+  textarea { display: block; width: 100%; height: 100px; padding: 6px 8px; resize: vertical; font-family: var(--k-mono); overflow-wrap: anywhere } #result { height: 150px }
+  select, input:not([type]) { min-height: 34px; padding: 2px 8px; min-width: 0 } select { flex: 1; max-width: 300px }
+  ::placeholder { color: #9DB0D0; opacity: 1 }
+  ol { list-style: none; margin: 0; padding: 0 } li { padding: 6px 0; border-bottom: 1px solid rgba(184, 201, 224, .25) }
+  .tiny { min-width: 32px; min-height: 32px; padding: 0 6px; color: #D4EEFF; background: none; border: 1px solid #56648C; cursor: pointer } .tiny:disabled { opacity: .35; cursor: default }
+  li input { width: 100%; margin-top: 4px } #guess { margin: 10px 0; padding: 8px 12px; background: #16204A }
+</style>
+<main>
+  <div class="line"><label class="grow" for="input">Text to decode</label><button class="link" id="open">Open a file</button><input type="file" id="file" hidden></div>
+  <textarea id="input" spellcheck="false" autocapitalize="off"></textarea>
+  <p id="about" class="sub" role="status"></p>
+  <h2>Steps</h2>
+  <ol id="steps"></ol>
+  <div id="guess" class="line" role="status"></div>
+  <div class="line"><select id="which" aria-label="Step"></select><button class="btn" id="add">Add step</button></div>
+  <div class="line" style="margin-top:16px"><h2 class="grow" style="margin:0"><label for="result">Result</label></h2><button class="link" id="copy">Copy</button></div>
+  <textarea id="result" readonly spellcheck="false"></textarea>
+  <p id="kind" role="status"></p>
+  <h2>Kept steps</h2>
+  <div id="kept"></div>
+  <p class="line"><input id="name" class="grow" maxlength="60" placeholder="A name for these steps" aria-label="A name for these steps" autocomplete="off"><button class="btn" id="keep">Keep steps</button></p>
+  <p id="note" class="warn" role="status"></p>
+  <p class="sub">All of it stays in this window. Only kept steps are stored, without their keys.</p>
+</main>
+<script>
+  // The idea of steps that follow each other is CyberChef's (github.com/gchq/CyberChef). Nothing here is copied from it.
+
+  // ==== Part 1: the steps, as plain data. Nothing in this part touches the page, so the check runs it by itself (desk/e2e/app-decoder.mjs).
+  //
+  // A value is a text (a string) or bytes (a Uint8Array), never something between. A step says which it needs:
+  // a text becomes bytes as UTF-8, and bytes become a text only if they are UTF-8. If not, that is an error with its place, and no letters are made up.
+  const fail = (why) => { throw new Error(why); };
+  const isText = (v) => typeof v === 'string';
+  const hexOf = (b, gap = '') => Array.from(b, (x) => x.toString(16).padStart(2, '0')).join(gap);
+  const readable = (b) => { try { return new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(b); } catch { return null; } };
+  // The first byte that is no UTF-8: the longest beginning that can be read ends there
+  function badByte(b) {
+    let good = 0, bad = b.length;
+    const fine = (n) => { try { new TextDecoder('utf-8', { fatal: true }).decode(b.subarray(0, n), { stream: true }); return true; } catch { return false; } };
+    if (fine(bad)) { let i = b.length - 1; while (i > 0 && (b[i] & 0xC0) === 0x80) i--; return i; }   // it only stops too early
+    while (good + 1 < bad) { const m = (good + bad) >> 1; if (fine(m)) good = m; else bad = m; }
+    return bad - 1;
+  }
+  const textOf = (v) => (isText(v) ? v : readable(v) ?? fail(`This step needs text, and byte ${badByte(v) + 1} is not UTF-8 text`));
+  function bytesOf(v) {
+    if (!isText(v)) return v;
+    const half = /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/.exec(v);
+    if (half) fail(`${place(v, half.index)} is half of a character and has no bytes`);
+    return new TextEncoder().encode(v);
+  }
+  // "Character 7, “*”,": where in the text something is wrong. In a longer text with its line.
+  function place(s, i) {
+    const lines = s.slice(0, i).split('\n'), c = String.fromCodePoint(s.codePointAt(i) ?? 32), seen = i >= s.length ? 'the end' : c === '\n' ? 'a line break' : c === ' ' ? 'a space' : c < ' ' ? `code ${c.charCodeAt(0)}` : `“${c}”`;
+    return `${lines.length > 1 ? `Line ${lines.length}, character` : 'Character'} ${lines.at(-1).length + 1}, ${seen},`;
+  }
+
+  const B64 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/', B64URL = `${B64.slice(0, 62)}-_`;
+  function fromBase64(s, letters, name) {
+    const value = new Map([...letters].map((c, i) => [c, i])), out = [];
+    let bits = 0, n = 0, count = 0, end = -1;
+    for (let i = 0; i < s.length; i++) {
+      const c = s[i];
+      if (/\s/.test(c)) continue;
+      if (c === '=') { if (end < 0) end = i; count++; if (count % 4 === 1 || count % 4 === 2) fail(`${place(s, i)} is too early for the end`); continue; }
+      if (end >= 0) fail(`${place(s, end)} is the end, but more follows`);
+      if (!value.has(c)) fail(`${place(s, i)} is not ${name}`);
+      count++; bits = (bits << 6 | value.get(c)) & 0xFFFFFF; n += 6;
+      if (n >= 8) { n -= 8; out.push(bits >> n & 255); }
+    }
+    if (end < 0 ? count % 4 === 1 : count % 4 !== 0) fail(`The end is missing: ${count} characters do not come out even`);
+    return Uint8Array.from(out);
+  }
+  function toBase64(b, letters, pad) {
+    let out = '';
+    for (let i = 0; i < b.length; i += 3) { const x = b[i] << 16 | (b[i + 1] ?? 0) << 8 | (b[i + 2] ?? 0), n = Math.min(3, b.length - i) + 1; for (let k = 0; k < 4; k++) out += k < n ? letters[x >> 18 - 6 * k & 63] : pad; }
+    return out;
+  }
+  function fromHex(s) {
+    const out = []; let half = -1, at = 0;
+    for (let i = 0; i < s.length; i++) {
+      if (/[\s:,;]/.test(s[i])) continue;
+      if (half < 0 && /^(0x|\\x)/i.test(s.slice(i, i + 2))) { i++; continue; }
+      const v = '0123456789abcdef'.indexOf(s[i].toLowerCase());
+      if (v < 0) fail(`${place(s, i)} is not hex`);
+      if (half < 0) { half = v; at = i; } else { out.push(half * 16 + v); half = -1; }
+    }
+    if (half >= 0) fail(`${place(s, at)} stands alone: a byte has two hex digits`);
+    return Uint8Array.from(out);
+  }
+  function fromUrl(s) {
+    const out = [];
+    let i = 0;
+    while (i < s.length) {
+      if (s[i] === '%') { const h = s.slice(i + 1, i + 3); if (!/^[0-9a-f]{2}$/i.test(h)) fail(`${place(s, i)} needs two hex digits after it`); out.push(parseInt(h, 16)); i += 3; continue; }
+      let end = s.indexOf('%', i); if (end < 0) end = s.length;
+      for (const b of bytesOf(s.slice(i, end))) out.push(b);
+      i = end;
+    }
+    return Uint8Array.from(out);
+  }
+  const toUrl = (b) => Array.from(b, (x) => (/[A-Za-z0-9\-_.~]/.test(String.fromCharCode(x)) ? String.fromCharCode(x) : `%${x.toString(16).toUpperCase().padStart(2, '0')}`)).join('');
+  const SIGNS = { n: '\n', r: '\r', t: '\t', b: '\b', f: '\f', v: '\v', 0: '\0', '"': '"', "'": "'", '\\': '\\', '/': '/' };
+  const fromUnicode = (s) => s.replace(/\\(?:u\{([0-9a-fA-F]{1,6})\}|u([0-9a-fA-F]{4})|x([0-9a-fA-F]{2})|([^]?))/g, (all, wide, four, two, sign, i) => {
+    if (wide) { const n = parseInt(wide, 16); return n > 0x10FFFF ? fail(`${place(s, i)} begins a number that is no character`) : String.fromCodePoint(n); }
+    if (four || two) return String.fromCharCode(parseInt(four ?? two, 16));
+    return Object.hasOwn(SIGNS, sign) ? SIGNS[sign] : fail(`${place(s, i)} begins no escape that is known`);
+  });
+  const toUnicode = (s) => s.replace(/[^\x20-\x7e]|\\/g, (c) => (c === '\\' ? '\\\\' : `\\u${c.charCodeAt(0).toString(16).padStart(4, '0')}`));
+
+  // An entity such as &eacute; has more than 2,000 names. The browser knows them: `entity` in part 2 asks it.
+  let entity = (e) => ({ '&amp;': '&', '&lt;': '<', '&gt;': '>', '&quot;': '"', '&#39;': "'" })[e] ?? e;
+  const fromHtml = (s) => s.replace(/&(?:#\d{1,7}|#x[0-9a-f]{1,6}|[a-z][a-z0-9]{1,31});/gi, (e, i) => { const t = entity(e); return t === e ? fail(`${place(s, i)} begins “${e}”, which is no HTML sign`) : t; });
+  const toHtml = (s) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+
+  // The browser packs and unpacks. A small packed text can hold a huge one, so it stops at a limit.
+  const BIG = 8_000_000;
+  async function through(b, stream) {
+    const parts = []; let n = 0;
+    const from = new Blob([b]).stream().pipeThrough(stream).getReader();
+    for (;;) { const { done, value } = await from.read(); if (done) break; parts.push(value); if ((n += value.length) > BIG) { void from.cancel().catch(() => {}); throw new Error('Unpacked it is bigger than 8 MB'); } }
+    const out = new Uint8Array(n); let at = 0; for (const p of parts) { out.set(p, at); at += p.length; }
+    return out;
+  }
+  const isZlib = (b) => b.length > 2 && (b[0] & 15) === 8 && b[0] >> 4 < 8 && (b[0] * 256 + b[1]) % 31 === 0;
+  async function unpack(b, kind) {
+    if (!b.length) fail('There is nothing to unpack');
+    if (kind === 'gzip') { const bad = [0x1f, 0x8b, 8].findIndex((x, i) => b[i] !== x); if (bad >= 0) fail(`Byte ${bad + 1} is ${b[bad] === undefined ? 'missing' : hexOf([b[bad]])}: gzip begins with 1f 8b 08`); }
+    try { return await through(b, new DecompressionStream(kind === 'gzip' ? 'gzip' : isZlib(b) ? 'deflate' : 'deflate-raw')); } catch (e) { return fail(/8 MB/.test(e.message) ? e.message : `It is damaged, cut off or not ${kind}: ${b.length} bytes were read`); }
+  }
+
+  // ---- MD5 (RFC 1321). The browser has the SHA ones, but not this one.
+  function md5(b) {
+    const TURNS = [[7, 12, 17, 22], [5, 9, 14, 20], [4, 11, 16, 23], [6, 10, 15, 21]], size = (b.length + 72 >> 6) << 6, m = new DataView(new ArrayBuffer(size));
+    new Uint8Array(m.buffer).set(b); m.setUint8(b.length, 0x80); m.setUint32(size - 8, b.length * 8, true); m.setUint32(size - 4, Math.floor(b.length / 2 ** 29), true);
+    let s = [0x67452301, 0xefcdab89, 0x98badcfe, 0x10325476];
+    for (let at = 0; at < size; at += 64) {
+      let [A, B, C, D] = s;
+      for (let i = 0; i < 64; i++) {
+        const r = i >> 4, f = [B & C | ~B & D, D & B | ~D & C, B ^ C ^ D, C ^ (B | ~D)][r], g = [i, 5 * i + 1, 3 * i + 5, 7 * i][r] % 16, n = TURNS[r][i % 4];
+        const x = A + f + Math.floor(2 ** 32 * Math.abs(Math.sin(i + 1))) + m.getUint32(at + 4 * g, true) | 0;
+        [A, D, C, B] = [D, C, B, B + (x << n | x >>> 32 - n) | 0];
+      }
+      s = [s[0] + A | 0, s[1] + B | 0, s[2] + C | 0, s[3] + D | 0];
+    }
+    const out = new DataView(new ArrayBuffer(16)); s.forEach((x, i) => out.setUint32(4 * i, x, true));
+    return new Uint8Array(out.buffer);
+  }
+  const subtle = () => globalThis.crypto?.subtle ?? fail('This browser gives a page no SHA here');
+  const sha = async (b, kind) => hexOf(new Uint8Array(await subtle().digest(kind, b)));
+  async function hmac(b, key, kind) {
+    const k = await subtle().importKey('raw', keyOf(key), { name: 'HMAC', hash: kind }, false, ['sign']);
+    return hexOf(new Uint8Array(await subtle().sign('HMAC', k, b)));
+  }
+  // A key is typed as text, or as bytes: 0x00ff
+  const keyOf = (key) => { if (!key) fail('Type a key'); if (!/^0x/i.test(key)) return bytesOf(key); try { const b = fromHex(key.slice(2)); return b.length ? b : fail('Type a key'); } catch (e) { return fail(`The key: ${e.message}`); } };
+  const xor = (b, key) => { const k = keyOf(key); return b.map((x, i) => x ^ k[i % k.length]); };
+  const rot13 = (s) => s.replace(/[a-z]/gi, (c) => String.fromCharCode(c.charCodeAt(0) + (c.toLowerCase() < 'n' ? 13 : -13)));
+
+  // JSON.parse says if it is right, and where not. What is written again is the text itself with other spaces, so no digit of a long number is lost.
+  function pretty(s) {
+    try { JSON.parse(s); } catch (e) {
+      const at = /position (\d+)/.exec(e.message), i = at ? Number(at[1]) : /end of JSON/.test(e.message) ? s.length : -1;
+      fail(i < 0 ? `Not JSON: ${e.message.slice(0, 120)}` : i >= s.length ? 'Not JSON: it ends too early' : `Not JSON: ${place(s, i).replace(/,$/, '')} is not right there`);
+    }
+    let out = '', pad = '\n';
+    const t = s.match(/"(?:[^"\\]+|\\.)*"|[[\]{},:]|[^\s[\]{},:"]+/g);
+    for (let i = 0; i < t.length; i++) {
+      const x = t[i];
+      if (x === '{' || x === '[') { if (t[i + 1] === (x === '{' ? '}' : ']')) { out += x + t[++i]; continue; } pad += '  '; out += x + pad; }
+      else if (x === '}' || x === ']') { pad = pad.slice(0, -2); out += pad + x; }
+      else out += x === ',' ? x + pad : x === ':' ? ': ' : x;
+    }
+    return out;
+  }
+  const UNITS = [[1e11, 's', 1000], [1e14, 'milliseconds', 1], [1e17, 'microseconds', 1e-3], [Infinity, 'nanoseconds', 1e-6]];
+  const dateOf = (n) => { const [, unit, by] = UNITS.find(([most]) => Math.abs(n) < most), d = new Date(n * by); return Number.isNaN(d.getTime()) ? null : { d, unit: unit === 's' ? 'seconds' : unit }; };
+  function unixTime(s) {
+    const t = s.trim();
+    if (!/^-?\d+(\.\d+)?$/.test(t)) { const i = s.search(/[^\d\s.-]/); fail(i < 0 ? 'Not one number' : `${place(s, i)} is not a digit`); }
+    const got = dateOf(Number(t)) ?? fail('This number is too big for a time');
+    return `${got.d.toISOString()}\n${got.d.toLocaleString('en-GB', { dateStyle: 'full', timeStyle: 'long' })}\nread as ${got.unit} since 1970`;
+  }
+
+  // A JWT is three parts of Base64url. This opens it, and nothing more: anyone can write one, and only the signature with its key says if it is true.
+  function jwt(s) {
+    const t = s.trim().replace(/^Bearer\s+/i, ''), parts = t.split('.');
+    if (parts.length !== 3) fail(`A JWT has three parts with a dot between them, this has ${parts.length}`);
+    const open = (i, name) => { try { return pretty(textOf(fromBase64(parts[i], B64URL, 'Base64url'))); } catch (e) { return fail(`${name}: ${e.message}`); } };
+    const head = open(0, 'Header'), body = open(1, 'Content'), sign = (() => { try { return fromBase64(parts[2], B64URL, 'Base64url'); } catch (e) { return fail(`Signature: ${e.message}`); } })();
+    const says = JSON.parse(body), times = [['iat', 'Issued'], ['nbf', 'Not before'], ['exp', 'Ends']].filter(([k]) => typeof says?.[k] === 'number' && dateOf(says[k])).map(([k, w]) => `${w}: ${new Date(says[k] * 1000).toISOString()}${k === 'exp' && says[k] * 1000 < Date.now() ? ' (over)' : ''}`);
+    return `Read, not verified: nobody checked who wrote this.\n\nHeader\n${head}\n\nContent\n${body}\n${times.length ? `\n${times.join('\n')}\n` : ''}\nSignature: ${sign.length ? `${sign.length} bytes, not checked` : 'none'}`;
+  }
+
+  // ---- the list of steps. key: what the field for its key is called
+  const STEPS = {
+    base64: { group: 'Decode', title: 'From Base64', run: (v) => fromBase64(textOf(v), B64, 'Base64') },
+    base64url: { group: 'Decode', title: 'From Base64url', run: (v) => fromBase64(textOf(v), B64URL, 'Base64url') },
+    hex: { group: 'Decode', title: 'From hex', run: (v) => fromHex(textOf(v)) },
+    url: { group: 'Decode', title: 'From URL', run: (v) => fromUrl(textOf(v)) },
+    html: { group: 'Decode', title: 'From HTML', run: (v) => fromHtml(textOf(v)) },
+    unicode: { group: 'Decode', title: 'From Unicode escapes', run: (v) => fromUnicode(textOf(v)) },
+    gunzip: { group: 'Decode', title: 'Unpack gzip', run: (v) => unpack(bytesOf(v), 'gzip') },
+    inflate: { group: 'Decode', title: 'Unpack deflate', run: (v) => unpack(bytesOf(v), 'deflate') },
+    jwt: { group: 'Read', title: 'Open a JWT', run: (v) => jwt(textOf(v)) },
+    json: { group: 'Read', title: 'JSON in lines', run: (v) => pretty(textOf(v)) },
+    time: { group: 'Read', title: 'Unix time', run: (v) => unixTime(textOf(v)) },
+    rot13: { group: 'Both ways', title: 'ROT13', run: (v) => rot13(textOf(v)) },
+    xor: { group: 'Both ways', title: 'XOR with a key', key: 'Key: text, or bytes as 0x00ff', run: (v, key) => xor(bytesOf(v), key) },
+    toBase64: { group: 'Encode', title: 'To Base64', run: (v) => toBase64(bytesOf(v), B64, '=') },
+    toBase64url: { group: 'Encode', title: 'To Base64url', run: (v) => toBase64(bytesOf(v), B64URL, '') },
+    toHex: { group: 'Encode', title: 'To hex', run: (v) => hexOf(bytesOf(v), ' ') },
+    toUrl: { group: 'Encode', title: 'To URL', run: (v) => toUrl(bytesOf(v)) },
+    toHtml: { group: 'Encode', title: 'To HTML', run: (v) => toHtml(textOf(v)) },
+    toUnicode: { group: 'Encode', title: 'To Unicode escapes', run: (v) => toUnicode(textOf(v)) },
+    gzip: { group: 'Encode', title: 'Pack as gzip', run: (v) => through(bytesOf(v), new CompressionStream('gzip')) },
+    deflate: { group: 'Encode', title: 'Pack as deflate', run: (v) => through(bytesOf(v), new CompressionStream('deflate')) },
+    sha256: { group: 'Hash', title: 'SHA-256', run: (v) => sha(bytesOf(v), 'SHA-256') },
+    sha512: { group: 'Hash', title: 'SHA-512', run: (v) => sha(bytesOf(v), 'SHA-512') },
+    sha1: { group: 'Hash', title: 'SHA-1 (old, not safe)', run: (v) => sha(bytesOf(v), 'SHA-1') },
+    md5: { group: 'Hash', title: 'MD5 (old, not safe)', run: (v) => hexOf(md5(bytesOf(v))) },
+    hmac256: { group: 'Hash', title: 'HMAC with SHA-256', key: 'Key: text, or bytes as 0x00ff', run: (v, key) => hmac(bytesOf(v), key, 'SHA-256') },
+    hmac512: { group: 'Hash', title: 'HMAC with SHA-512', key: 'Key: text, or bytes as 0x00ff', run: (v, key) => hmac(bytesOf(v), key, 'SHA-512') },
+    hmac1: { group: 'Hash', title: 'HMAC with SHA-1', key: 'Key: text, or bytes as 0x00ff', run: (v, key) => hmac(bytesOf(v), key, 'SHA-1') },
+  };
+  // One after the other. The first that fails ends it: { at: which, error }.
+  async function chain(value, steps) {
+    for (let i = 0; i < steps.length; i++) try { value = await STEPS[steps[i].id].run(value, steps[i].key); } catch (e) { return { value: null, at: i, error: e instanceof RangeError ? 'It is too big or nested too deeply' : e.message }; }
+    return { value, at: -1 };
+  }
+
+  // ---- a guess at the next step: [its id, why], [null, why there is none], or null. It only says so when the step really works and gives something better.
+  const WORDS = /\b(the|and|of|to|is|in|that|you|for|with|this|not|are|it|from|have)\b/gi;
+  const plainText = (s) => s !== null && s.length > 0 && !/[\x00-\x08\x0e-\x1f\x7f]/.test(s);
+  function guess(v) {
+    if (!isText(v)) {
+      if (v[0] === 0x1f && v[1] === 0x8b) return ['gunzip', 'It begins with 1f 8b, as gzip does.'];
+      const s = v.length ? readable(v) : null;
+      if (plainText(s)) return guess(s);
+      if (isZlib(v)) return ['inflate', `It begins with ${hexOf(v.subarray(0, 2), ' ')}, as packed deflate does.`];
+      return null;
+    }
+    const s = v.trim(), works = (f) => { try { return f(); } catch { return null; } };
+    if (!s || s.length > 2_000_000) return null;
+    if (/^(Bearer\s+)?eyJ[\w-]+\.[\w-]+\.[\w-]*$/.test(s) && works(() => jwt(s))) return ['jwt', 'Three parts with dots, and the first is a JWT header.'];
+    if (/^[[{]/.test(s)) { const p = works(() => pretty(s)); if (p !== null) return p === s ? null : ['json', 'It is JSON, all of it right.']; }
+    if (/^\d{10}$|^\d{13}$|^\d{16}$|^\d{19}$/.test(s)) { const d = dateOf(Number(s)); if (d && d.d.getUTCFullYear() >= 2001 && d.d.getUTCFullYear() <= 2100) return ['time', `${s.length} digits: ${d.unit} since 1970 would be in the year ${d.d.getUTCFullYear()}.`]; }
+    const of = (re) => (s.match(re) ?? []).length;
+    if (/%[0-9a-f]{2}/i.test(s) && works(() => textOf(fromUrl(s))) !== null) return ['url', `It has ${of(/%[0-9a-f]{2}/gi)} × % with two hex digits.`];
+    if (/&(#\d+|#x[0-9a-f]+|[a-z][a-z0-9]+);/i.test(s) && works(() => fromHtml(s)) !== null) return ['html', `It has HTML signs, such as ${/&[#\w]+;/.exec(s)[0]}`];
+    if (/\\(u[0-9a-f]{4}|u\{|x[0-9a-f]{2})/i.test(s) && works(() => fromUnicode(s)) !== null) return ['unicode', `It has escapes, such as ${/\\(u\{[^}]*\}|u.{4}|x..)/i.exec(s)[0]}`];
+    const better = (b) => { if (!b?.length) return ''; if (b[0] === 0x1f && b[1] === 0x8b) return 'and gives gzip'; return plainText(readable(b)) ? 'and gives text' : isZlib(b) ? 'and may give packed deflate' : ''; };
+    const bare = s.replace(/(0x|\\x)(?=[0-9a-f]{2})|[\s:,]/gi, '');
+    if (bare.length >= 4 && /^([0-9a-f]{2})+$/i.test(bare)) {
+      const said = better(works(() => fromHex(s)));
+      if (said) return ['hex', `Only hex digits, two for each byte, ${said}.`];
+      const hash = { 32: 'MD5', 40: 'SHA-1', 64: 'SHA-256', 128: 'SHA-512' }[bare.length];
+      if (hash) return [null, `${bare.length} hex digits: perhaps a ${hash} hash. There is no way back from one.`];
+    }
+    const packed = s.replace(/\s/g, '');
+    if (packed.length >= 8) for (const [id, like, letters] of [['base64', /^[A-Za-z0-9+/]+={0,2}$/, B64], ['base64url', /^[A-Za-z0-9_-]+={0,2}$/, B64URL]]) {
+      if (!like.test(packed) || (/\s/.test(s) && !/^\S{16,}(\s+\S+)*$/.test(s))) continue;   // words with spaces between them are words
+      const said = better(works(() => fromBase64(s, letters, '')));
+      if (said) return [id, `Only letters of ${id === 'base64' ? 'Base64' : 'Base64url'}, ${said}.`];
+    }
+    const now = of(WORDS), turned = (rot13(s).match(WORDS) ?? []).length;
+    if (turned >= 2 && turned > now * 2) return ['rot13', `Turned by 13 letters it has ${turned} common English words.`];
+    return null;
+  }
+  // ==== end of part 1
+
+  // ==== Part 2: the page
+  const $ = (id) => document.getElementById(id);
+  const make = (tag, cls, ...inside) => { const n = document.createElement(tag); if (cls) n.className = cls; n.append(...inside); return n; };
+  const asker = document.createElement('textarea');
+  entity = (e) => { asker.innerHTML = e; return asker.value; };   // e is one entity and nothing else (fromHtml), and a textarea holds only text
+  const SHOWN = 200_000, FILE = 2_000_000;
+  let input = '', steps = [], last = { value: '', at: -1 }, turn = 0;   // input: a text, or the bytes of a file
+
+  for (const g of [...new Set(Object.values(STEPS).map((s) => s.group))]) { const o = make('optgroup'); o.label = g; for (const [id, s] of Object.entries(STEPS)) if (s.group === g) { const x = make('option', '', s.title); x.value = id; o.append(x); } $('which').append(o); }
+
+  const bytesWord = (n) => `${n.toLocaleString('en-GB')} ${n === 1 ? 'byte' : 'bytes'}`;
+  // 16 bytes on a line: their place, their hex, and the letters among them
+  function dump(b) {
+    const out = [];
+    for (let i = 0; i < Math.min(b.length, 4096); i += 16) { const l = b.subarray(i, i + 16); out.push(`${i.toString(16).padStart(6, '0')}  ${hexOf(l, ' ').padEnd(47)}  ${Array.from(l, (x) => (x > 31 && x < 127 ? String.fromCharCode(x) : '.')).join('')}`); }
+    return out.join('\n') + (b.length > 4096 ? `\n… the first 4,096 of ${bytesWord(b.length)}` : '');
+  }
+
+  async function go() {
+    const mine = ++turn, got = input.length ? await chain(input, steps) : { value: '', at: -1 };
+    if (mine !== turn) return;
+    last = got;
+    for (const li of $('steps').children) { const p = li.querySelector('.warn'), bad = Number(li.dataset.i) === got.at; p.hidden = !bad; p.textContent = bad ? got.error : ''; }
+    const v = got.value, kind = $('kind');
+    kind.className = got.at >= 0 ? 'warn' : 'sub';
+    if (!input.length) { $('result').value = ''; kind.textContent = ''; }
+    else if (got.at >= 0) { $('result').value = ''; kind.textContent = `Stopped at step ${got.at + 1}.`; }
+    else {
+      const s = isText(v) ? v : readable(v), seen = s !== null && (isText(v) || !/[\x00-\x08\x0e-\x1f]/.test(s)), words = seen ? s : dump(v);
+      $('result').value = words.slice(0, SHOWN);
+      const chars = seen ? [...s].length : 0;
+      kind.textContent = (isText(v) ? `Text, ${chars.toLocaleString('en-GB')} ${chars === 1 ? 'character' : 'characters'}` : seen ? `${bytesWord(v.length)}, shown as UTF-8 text` : `${bytesWord(v.length)}, not text: shown as hex`) + (words.length > SHOWN ? '. Only the beginning is shown' : '');
+    }
+    $('copy').hidden = !input.length || got.at >= 0;
+    // the guess
+    const g = input.length && got.at < 0 ? guess(v) : null, box = $('guess'), held = box.contains(document.activeElement);
+    box.replaceChildren();
+    if (!input.length) box.append('Paste a text above, or open a file. Then add steps.');
+    else if (g?.[0]) { const b = make('button', 'btn', `Add “${STEPS[g[0]].title}”`); b.onclick = () => add(g[0]); box.append(make('span', 'grow', `Guess: ${g[1]}`), b); if (held) b.focus(); }
+    else if (got.at < 0) box.append(g ? `Guess: ${g[1]}` : 'No guess for the next step.');
+    box.hidden = got.at >= 0;
+    if (held && !box.contains(document.activeElement)) $('which').focus();
+  }
+
+  function add(id) { steps.push({ id, key: '' }); list(); if (STEPS[id].key) $('steps').lastChild.querySelector('input').focus(); void go(); }
+  function list() {
+    const button = (sign, words, off, act) => { const b = make('button', 'tiny', sign); b.setAttribute('aria-label', words); b.title = words; b.disabled = off; b.onclick = act; return b; };
+    const move = (i, to, which) => { const [s] = steps.splice(i, 1); steps.splice(to, 0, s); list(); const l = $('steps').children[to].querySelectorAll('.tiny'); (l[which].disabled ? l[1 - which] : l[which]).focus(); void go(); };
+    $('steps').replaceChildren(...steps.map((s, i) => {
+      const t = STEPS[s.id], n = `${i + 1}, ${t.title}`;
+      const li = make('li', '', make('div', 'line', make('span', 'grow', `${i + 1}. ${t.title}`), button('↑', `Step ${n}: up`, i === 0, () => move(i, i - 1, 0)), button('↓', `Step ${n}: down`, i === steps.length - 1, () => move(i, i + 1, 1)),
+        button('×', `Step ${n}: remove`, false, () => { steps.splice(i, 1); list(); ($('steps').children[Math.min(i, steps.length - 1)]?.querySelector('.tiny:last-child') ?? $('which')).focus(); void go(); })));
+      li.dataset.i = i;
+      if (t.key) { const k = make('input'); k.value = s.key; k.placeholder = t.key; k.setAttribute('aria-label', t.key); k.autocomplete = 'off'; k.spellcheck = false; k.oninput = () => { s.key = k.value; void go(); }; li.append(k); }
+      const p = make('p', 'warn'); p.setAttribute('role', 'status'); p.hidden = true; li.append(p);
+      return li;
+    }));
+    $('keep').disabled = !steps.length;
+  }
+  $('add').onclick = () => add($('which').value);
+
+  $('input').oninput = () => { input = $('input').value; $('input').readOnly = false; $('about').textContent = ''; void go(); };
+  $('open').onclick = () => {
+    if (!isText(input)) { input = ''; $('input').value = ''; $('input').readOnly = false; $('open').textContent = 'Open a file'; $('about').textContent = ''; void go(); $('input').focus(); return; }
+    $('file').click();
+  };
+  // The file goes in as its bytes. A field cannot hold those, so it shows them and is not typed in.
+  $('file').onchange = async () => {
+    const f = $('file').files[0]; $('file').value = '';
+    if (!f) return;
+    if (f.size > FILE) { $('about').textContent = 'This file is too big. 2 MB at most.'; return; }
+    try { input = new Uint8Array(await f.arrayBuffer()); } catch { $('about').textContent = 'The file could not be read.'; return; }
+    const s = readable(input); $('input').value = (plainText(s) ? s : dump(input)).slice(0, SHOWN); $('input').readOnly = true;
+    $('about').textContent = `${f.name}, ${bytesWord(f.size)}`; $('open').textContent = 'Close the file'; void go();
+  };
+  $('copy').onclick = () => { const r = $('result'), all = isText(last.value) ? last.value : readable(last.value) ?? hexOf(last.value, ' '), shown = r.value; r.value = all; r.focus(); r.select(); const ok = document.execCommand('copy'); r.value = shown; $('copy').focus(); $('kind').className = 'sub'; $('kind').textContent = ok ? 'Copied.' : 'Select the result and copy it with the keyboard.'; };
+
+  // ---- steps that are kept: their names and order. A key may be a secret, so it is left out.
+  let kept = [];
+  const tell = (e) => { $('note').textContent = /^Not granted/.test(e.message) ? 'It may not keep anything: this list is gone when the window closes. Switch that on in Mods, under Decoder.' : 'Not kept: the desk does not answer.'; };
+  const clean = (l) => (Array.isArray(l) ? l : []).filter((k) => typeof k?.name === 'string' && Array.isArray(k.steps) && k.steps.every((s) => Object.hasOwn(STEPS, s)));
+  let loose = false;   // something is only here, since the desk did not take it: it is joined with what the desk has at the next write
+  async function change(how) {
+    kept = how(kept); drawKept();
+    for (let i = 0; i < 4; i++) try { const was = await bakery.get('kept') ?? '', has = clean(was), now = how(loose ? [...kept.filter((k) => !has.some((x) => x.name === k.name)), ...has] : has); await bakery.set('kept', now, was); kept = now; loose = false; $('note').textContent = ''; break; } catch (e) { if (/changed since/.test(e.message) && i < 3) continue; loose = true; tell(e); break; }
+    drawKept();
+  }
+  function drawKept() {
+    const held = document.activeElement?.dataset.k;
+    $('kept').replaceChildren(...(kept.length ? kept.map((k) => {
+      const use = make('button', 'link grow', k.name); use.style.textAlign = 'left'; use.dataset.k = k.name; use.title = k.steps.map((s) => STEPS[s].title).join(', ');
+      use.onclick = () => { steps = k.steps.map((id) => ({ id, key: '' })); list(); void go(); };
+      const drop = make('button', 'link', 'Remove'); drop.setAttribute('aria-label', `Remove ${k.name}`); drop.onclick = () => { void change((l) => l.filter((x) => x.name !== k.name)); $('name').focus(); };
+      return make('div', 'line', use, drop);
+    }) : [make('p', 'sub', 'None yet.')]));
+    if (held) [...$('kept').querySelectorAll('button')].find((b) => b.dataset.k === held)?.focus();
+  }
+  $('keep').onclick = () => { const ids = steps.map((s) => s.id), name = $('name').value.trim() || ids.map((s) => STEPS[s].title).join(', ').slice(0, 60); void change((l) => [{ name, steps: ids }, ...l.filter((x) => x.name !== name)].slice(0, 50)); $('name').value = ''; };
+  $('name').onkeydown = (e) => { if (e.key === 'Enter' && !e.isComposing && steps.length) $('keep').click(); };
+  bakery.onChange((key, value) => { if (key === 'kept') { kept = clean(value); drawKept(); } });
+  bakery.get('kept').then((l) => { kept = clean(l); drawKept(); }, (e) => { if (!/^Not granted/.test(e.message)) tell(e); });
+  list(); drawKept(); void go();
+</script>

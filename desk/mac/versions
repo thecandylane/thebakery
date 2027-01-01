@@ -1,0 +1,15 @@
+# What the Mac app is made of. Each file by the checksum its maker publishes: nodejs.org/dist/<version>/SHASUMS256.txt, and SHASUMS256.txt beside the release of electron/electron and oven-sh/bun on GitHub.
+NAME='The Bakery'
+VERSION=0.1.0
+# The app's own id. It never changes after the first release: macOS keeps permissions and keys by it.
+ID=space.lookit.bakery
+NODE=v26.13.0
+NODE_SHA_arm64=6f5b3187d9df9fc007e881167905bc7d69ad26450ddc377c83d63256a2495b6e
+NODE_SHA_x64=8bd636bc981a92e1ab930c02340eece2076eb1aaf94d14e421cdeeddc1292298
+BUN=1.4.5
+BUN_SHA_arm64=b5d6bc2e13caf14e57c89661e89efd073ff16165b41bfe43882616410609cd10
+BUN_SHA_x64=a4972e778cce4b6a194d7d289f326aa61576d71d80b7a53e9da2f3739566e5fd
+BUN_LICENSE_SHA=362fe32c954ec829240bd7429c53d705eef08c6bfa45ffc2d02005f857cba4dd
+ELECTRON=45.4.1
+ELECTRON_SHA_arm64=d080c3b05a01bd16137f2c12ab9ebf083c577757fe846844ba325bafa8e8bdf4
+ELECTRON_SHA_x64=1c80d2ccf71b02c8fd9940fd09cafe88090a48c1bab0193c79b597b08d890e79

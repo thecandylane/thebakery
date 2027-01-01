@@ -1,0 +1,138 @@
+<style>
+  html { background: #0A1234; color: #D4EEFF; color-scheme: dark }   /* dark, as the desk's own windows */
+  [hidden] { display: none !important }
+  body { display: flex; flex-direction: column; gap: 8px; padding: 10px }
+  .row { display: flex; flex-wrap: wrap; gap: 6px 8px; align-items: center }
+  .btn { min-height: 34px } .btn[aria-pressed="false"] { background: #26325C; border-color: #26325C; color: var(--white) } .btn[aria-pressed="true"] { border-color: #B8C9E0 }
+  select { min-height: 34px; border: 1px solid #B8C9E0; background: #050A20; color: var(--white) }
+  .count { color: var(--white); font-size: 1.4em; font-variant-numeric: tabular-nums; margin-right: 10px }
+  p { margin: 0; min-height: 20px; color: #B8C9E0 }
+
+  /* The field: whole squares, as big as the room allows (see fit). A big field on a small screen can be moved. */
+  #stage { flex: 1; min-height: 0; overflow: auto; display: grid; place-items: safe center }
+  #field { display: grid; grid-template-columns: repeat(var(--w), var(--cell)); grid-auto-rows: var(--cell); gap: 1px; padding: 4px; touch-action: pan-x pan-y; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none }
+  #field button { position: relative; padding: 0; border: 0; border-top: 2px solid #7C8FCB; border-left: 2px solid #7C8FCB; background: #4A5C9C; color: var(--white); font-size: calc(var(--cell) * .6); line-height: 1; font-weight: bold; cursor: pointer }
+  #field .open { border: 0; background: #131E47; cursor: default }
+  #field button:focus-visible { z-index: 1 }
+  /* A colour for each number helps; the number itself says it. */
+  .n1 { color: #9DB2FF !important } .n2 { color: var(--lgreen) !important } .n3 { color: #FF9C9C !important } .n4 { color: var(--yellow) !important } .n5 { color: #FF9CFF !important } .n6 { color: var(--lcyan) !important }
+  /* A flag on its pole, and a mine with its spikes. */
+  .flag::before { content: ''; position: absolute; inset: 20% 25% 18% 30%; background: var(--yellow); clip-path: polygon(0 0, 100% 28%, 22% 56%, 22% 100%, 0 100%) }
+  .mine::before { content: ''; position: absolute; inset: 14%; background: var(--white); clip-path: polygon(50% 0, 60% 24%, 85% 15%, 76% 40%, 100% 50%, 76% 60%, 85% 85%, 60% 76%, 50% 100%, 40% 76%, 15% 85%, 24% 60%, 0 50%, 24% 40%, 15% 15%, 40% 24%) }
+  #field .hit { background: #AA0000 } .wrong::after { content: ''; position: absolute; inset: 0; background: linear-gradient(45deg, transparent 45%, #FF8A8A 45% 55%, transparent 55%) }
+</style>
+
+<div class="row"><button class="btn" id="new">New game</button><select id="size" aria-label="Size"></select><button class="btn" id="mode" aria-pressed="false">Flag</button></div>
+<div class="row"><span>Mines left</span><span class="count" id="left"></span><span>Time</span><span class="count" id="time"></span><span id="best"></span></div>
+<div id="stage"><div id="field" role="group" aria-label="Field" data-wide></div></div>
+<p id="news" role="status"></p>
+
+<script>
+  // ==== Part 1: the rules. Nothing in this part touches the page, so the check runs it by itself (desk/e2e/app-minesweeper.mjs).
+  // They are those of Urchins, the small tile on the desk (client/world/core.ts), and one more: opening round a number.
+  const SIZES = { small: { name: 'Small', w: 9, h: 9, n: 10 }, medium: { name: 'Medium', w: 16, h: 16, n: 40 }, large: { name: 'Large', w: 30, h: 16, n: 99 } };
+  // A field is a list of squares, row by row. mine, open and flag are 0 or 1; near is how many mines are round a square.
+  const fresh = (w, h, n) => ({ w, h, n, mine: Array(w * h).fill(0), open: Array(w * h).fill(0), flag: Array(w * h).fill(0), near: Array(w * h).fill(0), state: 'new', hit: -1 });
+  function around(g, i) {
+    const x = i % g.w, y = Math.floor(i / g.w), out = [];
+    for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const nx = x + dx, ny = y + dy; if ((dx || dy) && nx >= 0 && ny >= 0 && nx < g.w && ny < g.h) out.push(ny * g.w + nx); }
+    return out;
+  }
+  // The mines are laid after the first square is chosen, so it and those round it are always clear.
+  function lay(g, i, rnd) {
+    const safe = new Set([i, ...around(g, i)]);
+    for (let left = g.n; left > 0;) { const j = Math.floor(rnd() * g.w * g.h); if (!g.mine[j] && !safe.has(j)) { g.mine[j] = 1; left--; } }
+    count(g); g.state = 'play';
+  }
+  const count = (g) => { g.near = g.mine.map((_, j) => around(g, j).filter((k) => g.mine[k]).length); };
+  function open(g, i, rnd) {
+    if (g.state === 'won' || g.state === 'lost' || g.flag[i] || g.open[i]) return;
+    if (g.state === 'new') lay(g, i, rnd);
+    if (g.mine[i]) { g.state = 'lost'; g.hit = i; return; }
+    // A square with no mine round it opens those round it, and so on.
+    const todo = [i]; while (todo.length) { const j = todo.pop(); if (g.open[j] || g.flag[j]) continue; g.open[j] = 1; if (!g.near[j]) todo.push(...around(g, j)); }
+    if (g.open.reduce((a, b) => a + b, 0) === g.w * g.h - g.n) { g.state = 'won'; g.flag = [...g.mine]; }   // what is still closed are the mines: they get their flags
+  }
+  function flag(g, i) { if ((g.state === 'new' || g.state === 'play') && !g.open[i]) g.flag[i] ^= 1; }
+  // A number with as many flags round it opens the rest round it. A wrong flag costs the game.
+  function openRound(g, i, rnd) {
+    if (g.state !== 'play' || !g.open[i] || !g.near[i]) return; const all = around(g, i); if (all.filter((k) => g.flag[k]).length !== g.near[i]) return;
+    for (const k of all) open(g, k, rnd);
+  }
+  const clock = (ms) => { const s = Math.floor(ms / 1000); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
+  // A game as it is kept, and back. What does not look like one is null.
+  const packed = (g, size, ms) => ({ size, w: g.w, h: g.h, n: g.n, state: g.state, hit: g.hit, ms, mine: g.mine.join(''), open: g.open.join(''), flag: g.flag.join('') });
+  function unpacked(v) {
+    const bits = (s) => (typeof s === 'string' && s.length === v.w * v.h && /^[01]+$/.test(s) ? [...s].map(Number) : null); if (!SIZES[v?.size]) return null;
+    const g = { w: v.w, h: v.h, n: v.n, mine: bits(v.mine), open: bits(v.open), flag: bits(v.flag), state: v.state, hit: v.hit }; if (!g.mine || !g.open || !g.flag) return null; count(g); return g;
+  }
+  // ==== end of part 1
+
+  // ==== Part 2: the game that is on, and what is kept
+  const $ = (id) => document.getElementById(id), field = $('field');
+  let size = 'small', g = fresh(9, 9, 10), ms = 0, since = 0, at = 0, best = {}, words = '', moved = false;   // ms: the time that counts, up to `since`, when the clock was last started. at: the square the arrow keys are on. moved: something was pressed since the page came
+  const spent = () => ms + (since ? Date.now() - since : 0);
+  const run = (on) => { ms = spent(); since = on && g.state === 'play' && !document.hidden ? Date.now() : 0; };   // the clock stands while the window is not to be seen
+  // Two things are kept: the game that is on, and the best time of each size. Without the right for it the game goes on just the same.
+  let writing = Promise.resolve(); const write = (what) => (writing = writing.then(what).catch((e) => { note(/^Not granted/.test(e.message) ? 'Best times are not kept. Switch on its data in Mods' : `Not kept: ${e.message}`); }));
+  const keepGame = () => write(() => bakery.set('game', packed(g, size, spent())));
+  // The better of the two stays, also when another window wrote one meanwhile.
+  const keepBest = () => write(async () => { for (let i = 0; i < 5; i++) { const was = await bakery.get('best'); best = better(was, best); try { return await bakery.set('best', best, was ?? ''); } catch (e) { if (!/changed since/.test(e.message)) throw e; } } });
+  const better = (a, b) => { const out = {}; for (const k of Object.keys(SIZES)) { const l = [a?.[k], b?.[k]].filter((n) => Number.isFinite(n)); if (l.length) out[k] = Math.min(...l); } return out; };
+
+  function begin(which) {
+    const s = SIZES[size = which], tall = $('stage').clientHeight > $('stage').clientWidth * 1.2;   // on a phone the large field stands upright
+    g = tall ? fresh(s.h, s.w, s.n) : fresh(s.w, s.h, s.n); ms = since = 0; at = 0; words = ''; extra = ''; build(); keepGame();
+  }
+  function act(how, i) {
+    if (g.state === 'won' || g.state === 'lost') return; const before = g.state; at = i; how(g, i, Math.random); moved = true; extra = '';
+    if (before === 'new' && g.state !== 'new') run(true);
+    if (g.state === 'won' || g.state === 'lost') {
+      run(false); if (g.state === 'won') { const old = best[size]; words = old === undefined || ms < old ? `Clear in ${clock(ms)}. Your best time` : `Clear in ${clock(ms)}`; if (old === undefined || ms < old) { best = { ...best, [size]: ms }; keepBest(); } } else words = 'That was a mine. Press New game';
+    }
+    draw(); keepGame();
+  }
+  const press = (i) => act(g.open[i] ? openRound : $('mode').ariaPressed === 'true' ? flag : open, i);
+
+  // ==== Part 3: the page
+  let extra = ''; const note = (text) => { extra = text; tell(); };
+  const tell = () => { $('news').textContent = [words || (g.state === 'new' ? 'Press a square to begin. The first is always clear' : ''), extra].filter(Boolean).join('. '); };
+  function fit() { const s = $('stage'), touch = matchMedia('(pointer: coarse)').matches, most = Math.floor(Math.min((s.clientWidth - 8) / g.w, (s.clientHeight - 8) / g.h)) - 1; field.style.setProperty('--w', g.w); field.style.setProperty('--cell', `${Math.max(touch ? 32 : 24, Math.min(40, most))}px`); }
+  function build() { field.replaceChildren(...g.mine.map((_, i) => { const b = document.createElement('button'); b.dataset.i = i; return b; })); fit(); draw(); }
+  function draw() {
+    const over = g.state === 'lost' || g.state === 'won', squares = field.children;
+    for (let i = 0; i < squares.length; i++) {
+      const b = squares[i], mine = g.mine[i] && over && !g.flag[i], wrong = g.state === 'lost' && g.flag[i] && !g.mine[i], n = g.near[i];
+      const cls = [g.open[i] || mine ? 'open' : '', g.open[i] && n ? `n${n}` : '', mine ? 'mine' : '', g.flag[i] ? 'flag' : '', wrong ? 'wrong' : '', i === g.hit ? 'hit' : ''].filter(Boolean).join(' ');
+      if (b.className !== cls) b.className = cls; const text = g.open[i] && n ? String(n) : ''; if (b.textContent !== text) b.textContent = text; b.tabIndex = i === at ? 0 : -1;
+      b.ariaLabel = `Row ${Math.floor(i / g.w) + 1}, column ${i % g.w + 1}: ${mine ? 'a mine' : wrong ? 'a flag, but no mine' : g.flag[i] ? 'a flag' : g.open[i] ? n || 'clear' : 'closed'}`;
+    }
+    $('left').textContent = g.n - g.flag.reduce((a, b) => a + b, 0); $('best').textContent = best[size] === undefined ? '' : `Best ${clock(best[size])}`; $('size').value = size; tick(); tell();
+  }
+  const tick = () => { const t = clock(spent()); if ($('time').textContent !== t) $('time').textContent = t; };
+
+  // ---- the hand. A press opens; the other button of the mouse, or a long press, sets a flag.
+  let held = 0, done = false; const squareOf = (e) => { const b = e.target.closest('button'); return b ? Number(b.dataset.i) : -1; };
+  field.onclick = (e) => { const i = squareOf(e); if (i < 0) return; if (done && e.detail) { done = false; return; } press(i); };
+  field.oncontextmenu = (e) => { e.preventDefault(); const i = squareOf(e); if (i >= 0 && !done) act(flag, i); };   // a long press on some phones comes as this one too
+  field.onpointerdown = (e) => { done = false; clearTimeout(held); const i = squareOf(e); if (e.pointerType === 'mouse' || i < 0) return; held = setTimeout(() => { done = true; act(flag, i); navigator.vibrate?.(20); }, 400); };
+  field.onpointerup = field.onpointercancel = field.onpointerleave = () => clearTimeout(held); $('stage').onscroll = () => clearTimeout(held);
+  // ---- the keys: arrows, Enter or Space, F for a flag
+  field.onkeydown = (e) => {
+    if (e.metaKey || e.ctrlKey || e.altKey) return; const x = at % g.w, y = Math.floor(at / g.w), to = { ArrowLeft: [x - 1, y], ArrowRight: [x + 1, y], ArrowUp: [x, y - 1], ArrowDown: [x, y + 1], Home: [0, y], End: [g.w - 1, y] }[e.key];
+    if (to) { e.preventDefault(); if (to[0] < 0 || to[1] < 0 || to[0] >= g.w || to[1] >= g.h) return; field.children[at].tabIndex = -1; at = to[1] * g.w + to[0]; field.children[at].tabIndex = 0; field.children[at].focus(); }
+    else if (e.key === 'f' || e.key === 'F') { e.preventDefault(); act(flag, at); }
+  };
+  field.onfocusin = (e) => { const i = squareOf(e); if (i >= 0 && i !== at) { field.children[at].tabIndex = -1; at = i; field.children[at].tabIndex = 0; } };
+
+  // ==== Part 4: the start
+  for (const [k, s] of Object.entries(SIZES)) $('size').append(new Option(`${s.name}, ${s.n} mines`, k));
+  $('new').onclick = () => { moved = true; begin(size); }; $('size').onchange = () => { moved = true; begin($('size').value); }; $('mode').onclick = () => { $('mode').ariaPressed = String($('mode').ariaPressed !== 'true'); };
+  setInterval(tick, 250); new ResizeObserver(fit).observe($('stage'));
+  document.addEventListener('visibilitychange', () => { run(!document.hidden); if (document.hidden && g.state === 'play') keepGame(); });
+  bakery.onChange((key, v) => { if (key === 'best') { best = better(v, best); draw(); } });
+  build();
+  (async () => {
+    best = better(await bakery.get('best'), best); const v = await bakery.get('game'), old = v && unpacked(v); if (old && !moved) { g = old; size = v.size; ms = v.ms || 0; if (g.state === 'won') words = `Clear in ${clock(ms)}`; if (g.state === 'lost') words = 'That was a mine. Press New game'; run(true); build(); } else draw();
+  })().catch(() => note('Best times are not kept. Switch on its data in Mods'));
+</script>

@@ -1,0 +1,302 @@
+<style>
+  html { color-scheme: dark; background: #0A1234; color: #D4EEFF; font-variant-numeric: tabular-nums }
+  body { overflow: auto; padding: 10px 14px 14px }
+  [hidden] { display: none !important }
+  p { margin: 4px 0 } h2 { margin: 0; font: inherit; color: var(--white) }
+  .sub { color: #B8C9E0 } .warn { color: #FF8A8A } .line { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center } .grow { flex: 1; min-width: 0; overflow-wrap: anywhere }
+  .link { padding: 4px 0; color: #B8C9E0; background: none; border: 0; text-decoration: underline; cursor: pointer }
+  textarea { display: block; width: 100%; height: 110px; padding: 6px 8px; resize: vertical; color: var(--white); background: #050A20; border: 1px solid #B8C9E0; font-family: var(--k-mono); white-space: pre; overflow: auto; tab-size: 4 }
+  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 14px } .two > div { min-width: 0 }
+  .opts { margin: 10px 0 } .opts label { display: flex; gap: 6px; align-items: center } input { width: 18px; height: 18px; margin: 0; accent-color: var(--lcyan) }
+
+  /* The lines. A change is a sign and a colour, never a colour alone. */
+  #out { margin-top: 8px; background: #050A20; border: 1px solid #56648C; font-family: var(--k-mono); line-height: 22px }
+  .r { display: grid; grid-template-columns: 5ch 5ch minmax(0, 1fr) } #out.side .r { grid-template-columns: 5ch minmax(0, 1fr) 5ch minmax(0, 1fr) }
+  .r i { padding-right: 1ch; text-align: right; font-style: normal; color: #B8C9E0; user-select: none } .r span { padding-left: 2.5ch; text-indent: -2ch; white-space: pre-wrap; overflow-wrap: anywhere; min-height: 22px; tab-size: 4 }
+  .r .del { background: #4A1420 } .r .add { background: #0F3D24 } .r .none { background: #111A3C } .del b { background: #A3283C } .add b { background: #1B7A43 } .r b { font-weight: normal; color: var(--white) }
+  #out .r[data-now]:focus { outline: 2px solid var(--yellow); outline-offset: 0 }
+  .gap { display: block; width: 100%; padding: 2px 8px; text-align: left; color: #B8C9E0; background: #16204A; border: 0; font: inherit; cursor: pointer }
+  @media (max-width: 560px) { .two { grid-template-columns: 1fr; gap: 6px } textarea { height: 80px } .r { grid-template-columns: 4ch 4ch minmax(0, 1fr) } #out.side .r { grid-template-columns: 4ch minmax(0, 1fr) 4ch minmax(0, 1fr) } }
+</style>
+<main>
+  <div class="two">
+    <div><div class="line"><label class="grow" for="before">Before</label><button class="link" id="read-before">Read file before</button></div><textarea id="before" spellcheck="false" autocapitalize="off"></textarea><p id="about-before" class="sub" role="status"></p></div>
+    <div><div class="line"><label class="grow" for="after">After</label><button class="link" id="read-after">Read file after</button></div><textarea id="after" spellcheck="false" autocapitalize="off"></textarea><p id="about-after" class="sub" role="status"></p></div>
+  </div>
+  <div class="line opts">
+    <label><input type="checkbox" id="side"> Side by side</label>
+    <label><input type="checkbox" id="spaces"> Ignore spaces</label>
+    <label><input type="checkbox" id="json"> As JSON: the order of keys does not count</label>
+  </div>
+  <div class="line"><p id="sum" class="grow" role="status"></p><button class="btn" id="next" hidden>Next change</button><button class="btn" id="patch" hidden>Copy as patch</button></div>
+  <textarea id="patched" readonly hidden aria-label="Patch"></textarea>
+  <div id="out" hidden></div>
+</main>
+<script>
+  // ==== Part 1: the comparison, as plain data. Nothing in this part touches the page, so the check runs it by itself (desk/e2e/app-compare.mjs).
+
+  // ---- what two lists have in common
+  // The way of Eugene W. Myers, "An O(ND) Difference Algorithm and Its Variations" (1986): the shortest way from one list to the other, looked for from both ends at once until the two meet; then the same again for each half.
+  // a, b: lists of numbers. Gives, for each place in a, its place in b, or -1.
+  function common(a, b) {
+    const to = new Int32Array(a.length).fill(-1), F = new Int32Array(a.length + b.length + 3), B = new Int32Array(a.length + b.length + 3), PATIENCE = 4000;
+    const todo = [[0, a.length, 0, b.length]];
+    while (todo.length) {
+      let [a0, a1, b0, b1] = todo.pop();
+      while (a0 < a1 && b0 < b1 && a[a0] === b[b0]) to[a0++] = b0++;
+      while (a0 < a1 && b0 < b1 && a[a1 - 1] === b[b1 - 1]) to[--a1] = --b1;
+      if (a0 === a1 || b0 === b1) continue;
+      const [x, y] = middle(a, b, a0, a1, b0, b1, F, B, PATIENCE);
+      todo.push([a0, x, b0, y], [x, a1, y, b1]);
+    }
+    return to;
+  }
+  // A point on a shortest way through the box a0..a1, b0..b1. F and B hold for each diagonal k = x - y how far one gets on it, from the front and from the back; -1: nowhere yet.
+  function middle(a, b, a0, a1, b0, b1, F, B, patience) {
+    const n = a1 - a0, m = b1 - b0, delta = n - m, odd = delta & 1, off = m + 1;   // k goes from -m to n
+    for (const V of [F, B]) { V[0] = V[off + n + 1] = -1; V[off + 1] = 0; }
+    // One step further on diagonal k: down from the one above, or right from the one below, whichever is further and still in the box
+    const step = (V, d, k) => {
+      const right = k > -d && V[off + k - 1] >= 0 && V[off + k - 1] < n ? V[off + k - 1] + 1 : -1, down = k < d || d === 0 ? V[off + k + 1] : -1;
+      return Math.max(right, down >= 0 && down - k <= m ? down : -1);
+    };
+    for (let d = 0; ; d++) {
+      const low = -d + 2 * Math.max(0, d - m), high = d - 2 * Math.max(0, d - n);
+      let best = -1, at = null;
+      for (let k = low; k <= high; k += 2) {
+        let x = step(F, d, k);
+        if (x >= 0) while (x < n && x - k < m && a[a0 + x] === b[b0 + x - k]) x++;
+        F[off + k] = x;
+        if (x < 0) continue;
+        const other = delta - k;
+        if (odd && Math.abs(other) < d && B[off + other] >= 0 && x + B[off + other] >= n) return [a0 + x, b0 + x - k];
+        if (2 * x - k > best) { best = 2 * x - k; at = [a0 + x, b0 + x - k]; }
+      }
+      for (let k = low; k <= high; k += 2) {
+        let x = step(B, d, k);
+        if (x >= 0) while (x < n && x - k < m && a[a1 - x - 1] === b[b1 - (x - k) - 1]) x++;
+        B[off + k] = x;
+        const other = delta - k;
+        if (x >= 0 && !odd && Math.abs(other) <= d && F[off + other] >= 0 && x + F[off + other] >= n) return [a1 - x, b1 - (x - k)];
+      }
+      if (d >= patience && at) return at;   // two very long texts with nothing in its place: near enough, and the window lives
+    }
+  }
+
+  // ---- lines
+  // A line keeps its own ending, so a missing last line break or a Windows one (\r\n) is a difference like any other.
+  const linesOf = (text) => text.match(/[^\n]*\n|[^\n]+$/g) ?? [];
+  // Gives the rows in order: { a, b } for a line on both sides, { a } for one that went, { b } for one that came. The numbers count from 0.
+  function compare(A, B, spaces) {
+    const numbers = new Map(), sidesOf = [], key = (l) => (spaces ? l.replace(/\s+/g, '') : l);
+    const number = (l, side) => { const k = key(l); let n = numbers.get(k); if (n === undefined) numbers.set(k, n = numbers.size); sidesOf[n] = (sidesOf[n] ?? 0) | side; return n; };
+    const a = A.map((l) => number(l, 1)), b = B.map((l) => number(l, 2));
+    // A line that is on one side only is a change for sure. Without those the search is short.
+    const ia = [...a.keys()].filter((i) => sidesOf[a[i]] === 3), ib = [...b.keys()].filter((i) => sidesOf[b[i]] === 3), to = new Int32Array(a.length).fill(-1);
+    common(ia.map((i) => a[i]), ib.map((i) => b[i])).forEach((j, i) => { if (j >= 0) to[ia[i]] = ib[j]; });
+    const rows = [];
+    let j = 0;
+    for (let i = 0; i <= a.length; i++) {
+      if (i < a.length && to[i] < 0) { rows.push({ a: i }); continue; }
+      for (const end = i < a.length ? to[i] : b.length; j < end; j++) rows.push({ b: j });
+      if (i < a.length) { rows.push({ a: i, b: j }); j++; }
+    }
+    return rows;
+  }
+
+  // ---- words
+  const wordsOf = (l) => l.match(/[\p{L}\p{N}_]+|\s+|[^\p{L}\p{N}_\s]/gu) ?? [];
+  // Two lines as pieces: [text, is it changed], for each side
+  function words(x, y, spaces) {
+    const a = wordsOf(x), b = wordsOf(y);
+    if (a.length + b.length > 4000) return [[[x, true]], [[y, true]]];
+    const numbers = new Map(), number = (w) => { const k = spaces && !w.trim() ? ' ' : w; if (!numbers.has(k)) numbers.set(k, numbers.size); return numbers.get(k); };
+    const to = common(a.map(number), b.map(number)), there = new Set(to), pieces = (l, same) => { const out = []; l.forEach((w, i) => { const c = !(same(i) || spaces && !w.trim()); if (out.length && out.at(-1)[1] === c) out.at(-1)[0] += w; else out.push([w, c]); }); return out; };
+    return [pieces(a, (i) => to[i] >= 0), pieces(b, (i) => there.has(i))];
+  }
+  // How much two lines have in common, 0 to 1: the words they share, wherever they stand
+  function alike(x, y) {
+    const a = x.match(/[\p{L}\p{N}_]+|[^\p{L}\p{N}_\s]/gu) ?? [], b = y.match(/[\p{L}\p{N}_]+|[^\p{L}\p{N}_\s]/gu) ?? [], have = new Map();
+    let n = 0;
+    for (const w of a) have.set(w, (have.get(w) ?? 0) + 1);
+    for (const w of b) if (have.get(w) > 0) { have.set(w, have.get(w) - 1); n++; }
+    return a.length + b.length ? 2 * n / (a.length + b.length) : 1;
+  }
+  // Which line that went belongs to which that came: the pairs, in order, that are most alike together. In a long block simply the first to the first.
+  const NEAR = .4;
+  function pairs(dels, adds, A, B) {
+    if (dels.length * adds.length > 2500) return dels.slice(0, adds.length).map((a, i) => [a, adds[i]]).filter(([a, b]) => alike(A[a], B[b]) >= NEAR);
+    const n = dels.length, m = adds.length, near = dels.map((a) => adds.map((b) => alike(A[a], B[b]))), sum = Array.from({ length: n + 1 }, () => new Float64Array(m + 1)), out = [];
+    for (let i = n - 1; i >= 0; i--) for (let j = m - 1; j >= 0; j--) sum[i][j] = Math.max(sum[i + 1][j], sum[i][j + 1], near[i][j] >= NEAR ? near[i][j] + sum[i + 1][j + 1] : 0);
+    for (let i = 0, j = 0; i < n && j < m;) if (near[i][j] >= NEAR && sum[i][j] === near[i][j] + sum[i + 1][j + 1]) out.push([dels[i++], adds[j++]]); else if (sum[i][j] === sum[i + 1][j]) i++; else j++;
+    return out;
+  }
+
+  // ---- the difference as a patch, as `patch` and `git apply` read it: three same lines around each change
+  function patchOf(rows, A, B) {
+    const out = [], AROUND = 3, near = new Uint8Array(rows.length);
+    rows.forEach((r, i) => { if (r.a === undefined || r.b === undefined) for (let k = Math.max(0, i - AROUND); k <= Math.min(rows.length - 1, i + AROUND); k++) near[k] = 1; });
+    for (let i = 0, a = 0, b = 0; i < rows.length;) {
+      if (!near[i]) { a++; b++; i++; continue; }
+      const body = [], a0 = a, b0 = b;
+      for (; i < rows.length && near[i]; i++) {
+        const r = rows[i], put = (sign, l) => body.push(sign + (l.endsWith('\n') ? l : `${l}\n\\ No newline at end of file\n`));
+        if (r.a !== undefined && r.b !== undefined) {
+          put(' ', A[r.a]); a++; b++;   // with "ignore spaces" the two may differ: the patch goes onto the first text, so its line it is
+        } else if (r.a !== undefined) { put('-', A[r.a]); a++; } else { put('+', B[r.b]); b++; }
+      }
+      const at = (from, n) => `${n ? from + 1 : from}${n === 1 ? '' : `,${n}`}`;
+      out.push(`@@ -${at(a0, a - a0)} +${at(b0, b - b0)} @@\n`, ...body);
+    }
+    return out.length ? `--- before\n+++ after\n${out.join('')}` : '';
+  }
+
+  // ---- JSON by its content
+  // The browser's JSON.parse makes 12345678901234567891 and ...890 the same number, and drops a key that is there twice. So this one reads for itself. An error has `at`, the place in the text.
+  function readJson(s) {
+    let i = 0;
+    const no = (why) => { throw Object.assign(new Error(why), { at: i }); };
+    const take = (re) => { re.lastIndex = i; const m = re.exec(s); if (m) i = re.lastIndex; return m?.[0]; };
+    const blank = () => take(/[ \t\r\n]*/y);
+    const string = () => { const t = take(/"(?:[^"\\\u0000-\u001f]|\\(?:["\\/bfnrt]|u[0-9a-fA-F]{4}))*"/y); return t === undefined ? no(s[i] === '"' ? 'a text in quotes that is not right, or has no end' : 'a key in quotes is missing') : JSON.stringify(JSON.parse(t)); };
+    // 1, 1.0 and 10e-1 are one number, written here as its digits and its power of ten
+    const number = (t) => { let [, sign, whole, part = '', e = '0'] = /^(-?)(\d+)(?:\.(\d+))?(?:[eE]([+-]?\d+))?$/.exec(t), digits = (whole + part).replace(/^0+/, ''), power = BigInt(e) - BigInt(part.length); const cut = digits.replace(/0+$/, ''); if (!cut) return '0'; power += BigInt(digits.length - cut.length); return power >= 0n && power < 25n ? sign + cut + '0'.repeat(Number(power)) : power < 0n && -power < 25n ? sign + (cut.length > -power ? `${cut.slice(0, Number(power))}.${cut.slice(Number(power))}` : `0.${cut.padStart(Number(-power), '0')}`) : `${sign}${cut}e${power}`; };
+    const value = () => {
+      blank();
+      const c = s[i];
+      if (c === '{') {
+        const of = []; i++; blank();
+        if (s[i] === '}') { i++; return { of, keys: true }; }
+        for (;;) { blank(); const key = string(); blank(); if (s[i] !== ':') no('a : is missing'); i++; of.push([key, value()]); blank(); if (s[i] === ',') { i++; continue; } if (s[i] === '}') { i++; return { of, keys: true }; } no('a , or a } is missing'); }
+      }
+      if (c === '[') {
+        const of = []; i++; blank();
+        if (s[i] === ']') { i++; return { of }; }
+        for (;;) { of.push(value()); blank(); if (s[i] === ',') { i++; continue; } if (s[i] === ']') { i++; return { of }; } no('a , or a ] is missing'); }
+      }
+      if (c === '"') return string();
+      const word = take(/(?:true|false|null)(?![\w])/y); if (word) return word;
+      const n = take(/-?(?:0|[1-9]\d*)(?:\.\d+)?(?:[eE][+-]?\d+)?(?![\w.])/y); if (n) return number(n);
+      return no(i >= s.length ? 'it ends too early' : 'no value can begin here');
+    };
+    const v = value(); blank();
+    if (i < s.length) no('there is more after the end');
+    return v;
+  }
+  // With its keys in the order of the alphabet, one thing on a line. An empty text stays empty.
+  function sorted(text) {
+    if (!text.trim()) return '';
+    const by = (x, y) => (x[0] < y[0] ? -1 : x[0] > y[0] ? 1 : 0);
+    const write = (v, pad) => {
+      if (typeof v === 'string') return v;
+      if (!v.of.length) return v.keys ? '{}' : '[]';
+      const more = `${pad}  `, l = v.keys ? [...v.of].sort(by).map(([k, x]) => `${more}${k}: ${write(x, more)}`) : v.of.map((x) => more + write(x, more));
+      return `${v.keys ? '{' : '['}\n${l.join(',\n')}\n${pad}${v.keys ? '}' : ']'}`;
+    };
+    try { return `${write(readJson(text), '')}\n`; } catch (e) {
+      if (e instanceof RangeError) throw new Error('it is nested too deeply');
+      const before = text.slice(0, e.at).split('\n');
+      throw new Error(`line ${before.length}, character ${before.at(-1).length + 1}: ${e.message}`);
+    }
+  }
+  // ==== end of part 1
+
+  // ==== Part 2: the page
+  const $ = (id) => document.getElementById(id), SIDES = ['before', 'after'];
+  const make = (tag, cls, ...inside) => { const n = document.createElement(tag); if (cls) n.className = cls; n.append(...inside); return n; };
+  // The texts themselves. A field turns each \r\n into \n, so the text of a file is kept here, and what the field has counts only once someone typed in it.
+  const texts = { before: '', after: '' }, AROUND = 3, MOST = 5_000_000;
+  let now = null;   // what is compared now: { A, B, rows }
+
+  function go() {
+    $('patched').hidden = true;
+    const json = $('json').checked, spaces = $('spaces').checked, two = {};
+    now = null;
+    $('out').hidden = $('next').hidden = $('patch').hidden = true;
+    $('sum').className = 'grow';
+    if (!texts.before && !texts.after) { $('sum').textContent = 'Paste a text on each side, or read two files.'; return; }
+    for (const side of SIDES) try { two[side] = json ? sorted(texts[side]) : texts[side]; } catch (e) { $('sum').className = 'grow warn'; $('sum').textContent = `“${side === 'before' ? 'Before' : 'After'}” is not JSON: ${e.message}.`; return; }
+    const A = linesOf(two.before), B = linesOf(two.after), rows = compare(A, B, spaces);
+    now = { A, B, rows, spaces };
+    const went = rows.filter((r) => r.b === undefined).length, came = rows.filter((r) => r.a === undefined).length, n = (x, word) => `${x} ${x === 1 ? 'line' : 'lines'} ${word}`;
+    $('sum').textContent = went || came ? `${n(went, 'removed')}, ${n(came, 'added')}.${json ? ' Keys are in the order of the alphabet.' : ''}` : two.before === two.after ? json && texts.before !== texts.after ? 'The same content.' : 'The same.' : 'The same but for spaces.';
+    if (went || came) draw();
+  }
+
+  // Changed blocks, and three lines around them. What is the same for longer is folded: a press opens it.
+  function draw() {
+    const { A, B, rows, spaces } = now, side = $('side').checked, out = document.createDocumentFragment(), changed = (r) => r.a === undefined || r.b === undefined;
+    const cell = (cls, sign, pieces) => { const s = make('span', cls, `${sign} `); for (const [t, c] of pieces) s.append(c ? make('b', '', seen(t)) : seen(t)); return s; };
+    const seen = (t) => t.replace(/\n$/, '').replace(/\r/g, '␍'), num = (n) => make('i', '', n === undefined ? '' : String(n + 1));
+    const same = (r) => { const l = seen(A[r.a].replace(/\r\n$/, '\n')), right = seen(B[r.b].replace(/\r\n$/, '\n')); return side ? make('div', 'r', num(r.a), make('span', '', `  ${l}`), num(r.b), make('span', '', `  ${right}`)) : make('div', 'r', num(r.a), num(r.b), make('span', '', `  ${l}`)); };
+    const noEnd = (l) => (l !== undefined && !l.endsWith('\n') ? [[' (no line break at the end)', false]] : []);
+    for (let i = 0; i < rows.length;) {
+      if (!changed(rows[i])) {
+        let end = i; while (end < rows.length && !changed(rows[end])) end++;
+        const from = i === 0 ? i : i + AROUND, to = end === rows.length ? end : end - AROUND;
+        if (to - from > 1) {
+          rows.slice(i, from).forEach((r) => out.append(same(r)));
+          const fold = make('button', 'gap', `${to - from} same lines`); fold.onclick = () => { const l = rows.slice(from, to).map(same); l[0].tabIndex = -1; fold.replaceWith(...l); l[0].focus({ preventScroll: true }); };
+          out.append(fold);
+          rows.slice(to, end).forEach((r) => out.append(same(r)));
+        } else rows.slice(i, end).forEach((r) => out.append(same(r)));
+        i = end; continue;
+      }
+      const dels = [], adds = [];
+      for (; i < rows.length && changed(rows[i]); i++) if (rows[i].b === undefined) dels.push(rows[i].a); else adds.push(rows[i].b);
+      const L = new Map(), R = new Map(), of = pairs(dels, adds, A, B);
+      for (const [a, b] of of) { const [x, y] = words(A[a], B[b], spaces); L.set(a, x); R.set(b, y); }
+      const left = (a) => cell('del', '-', [...(L.get(a) ?? [[A[a], false]]), ...noEnd(A[a])]), right = (b) => cell('add', '+', [...(R.get(b) ?? [[B[b], false]]), ...noEnd(B[b])]), first = out.childNodes.length;
+      if (side) {
+        // A pair stands on one row; what has no partner fills up the rows between.
+        let x = 0, y = 0;
+        for (const [a, b] of [...of, [Infinity, Infinity]]) {
+          const l = [], r = []; while (x < dels.length && dels[x] < a) l.push(dels[x++]); while (y < adds.length && adds[y] < b) r.push(adds[y++]);
+          for (let k = 0; k < Math.max(l.length, r.length); k++) out.append(make('div', 'r', num(l[k]), l[k] === undefined ? make('span', 'none') : left(l[k]), num(r[k]), r[k] === undefined ? make('span', 'none') : right(r[k])));
+          if (a !== Infinity) { out.append(make('div', 'r', num(a), left(a), num(b), right(b))); x++; y++; }
+        }
+      } else out.append(...dels.map((a) => make('div', 'r', num(a), num(), left(a))), ...adds.map((b) => make('div', 'r', num(), num(b), right(b))));
+      out.childNodes[first].dataset.change = ''; out.childNodes[first].tabIndex = -1;
+    }
+    $('out').className = side ? 'side' : '';
+    $('out').replaceChildren(out);
+    $('out').hidden = $('next').hidden = $('patch').hidden = false;
+  }
+
+  // ---- presses
+  $('next').onclick = () => {
+    const l = [...$('out').querySelectorAll('[data-change]')], here = l.indexOf($('out').querySelector('[data-now]')), to = l[(here + 1) % l.length];
+    l[here]?.removeAttribute('data-now'); to.dataset.now = '';
+    to.scrollIntoView({ block: 'center' }); to.focus({ preventScroll: true });
+    $('sum').textContent = `Change ${l.indexOf(to) + 1} of ${l.length}.`;
+  };
+  // n goes to the next change from anywhere but a field
+  addEventListener('keydown', (e) => { if (e.key === 'n' && !e.metaKey && !e.ctrlKey && !e.altKey && !$('next').hidden && !e.target.closest('textarea, input')) $('next').click(); });
+  $('patch').onclick = () => {
+    const field = $('patched');
+    field.value = patchOf(now.rows, now.A, now.B); field.hidden = false; field.focus(); field.select();
+    $('sum').textContent = document.execCommand('copy') ? 'The patch is copied.' : 'Copy the patch with the keyboard.';
+  };
+  let wait = 0;
+  for (const side of SIDES) {
+    $(side).oninput = () => { texts[side] = $(side).value; $(`about-${side}`).textContent = ''; clearTimeout(wait); wait = setTimeout(go, texts.before.length + texts.after.length > 200_000 ? 400 : 60); };
+    $(`read-${side}`).onclick = async () => {
+      const about = $(`about-${side}`), say = (words, bad) => { about.className = bad ? 'warn' : 'sub'; about.textContent = words; };
+      say('Reading');
+      try {
+        const f = await bakery.files.read(side, undefined, { bytes: true });
+        if (f.size > MOST) return say('This file is bigger than 5 MB: too big to compare here.', true);
+        let text; try { text = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(f.body); } catch { return say('This file is not UTF-8 text.', true); }
+        if (text.includes('\0')) return say('This file is not text.', true);
+        texts[side] = text; $(side).value = text; go();
+        say(`File ${side}, changed ${new Date(f.changed).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })}`);
+      } catch (e) {
+        say(/^Not granted/.test(e.message) ? `It may not see a file. Switch on “File ${side}” in Mods, under Compare, and choose one.` : /macOS/.test(e.message) ? 'Files need macOS for now. Paste the text.' : /yet|choose|pick/i.test(e.message) ? `Choose “File ${side}” in Mods, under Compare.` : `Not read: ${e.message}.`, true);
+      }
+    };
+  }
+  for (const id of ['spaces', 'json']) $(id).onchange = go;
+  $('side').onchange = () => { if (now && !$('out').hidden) draw(); };
+  $('side').checked = innerWidth > 620;
+  go();
+</script>

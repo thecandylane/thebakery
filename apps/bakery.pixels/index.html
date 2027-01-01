@@ -1,0 +1,159 @@
+<style>
+  html { background: #0A1234; color: #D4EEFF; color-scheme: dark }   /* dark, as the desk's own windows; paper is white */
+  [hidden] { display: none !important }
+  body { display: flex; flex-direction: column; gap: 8px; padding: 10px; overflow: auto }
+  .row { display: flex; flex-wrap: wrap; gap: 6px 8px; align-items: center }
+  .btn { min-height: 34px } .btn:disabled { opacity: .45; cursor: default }
+  .btn.alt, .btn[aria-pressed="false"] { background: #26325C; border-color: #26325C; color: var(--white) } .btn[aria-pressed="true"] { border-color: #B8C9E0 }
+  select { min-height: 34px; border: 1px solid #B8C9E0; background: #050A20; color: var(--white) }
+  .gap { flex: 1 }
+
+  /* The sheet takes the room that is left, as a square of whole squares (see fit). */
+  #stage { flex: 1; min-height: 200px; display: grid; place-items: center; overflow: hidden; background: #1B2756 }
+  #sheet { display: block; cursor: crosshair; touch-action: none }   /* a finger draws here and does not scroll */
+  #colours { display: grid; grid-template-columns: repeat(17, minmax(0, 1fr)); gap: 4px }
+  #colours button, #colours input { width: 100%; height: 30px; padding: 0; border: 2px solid #0A1234; outline: 1px solid #B8C9E0; cursor: pointer; background: none }
+  #colours .on { outline: 3px solid var(--white) } #colours :focus-visible { outline: 3px solid var(--yellow); outline-offset: 1px }
+  #frames button { padding: 0; border: 2px solid #56648C; background: var(--white); line-height: 0; cursor: pointer } #frames .on { border-color: #0A1234; box-shadow: 0 0 0 3px var(--white) } #frames canvas { width: 40px; height: 40px; image-rendering: pixelated }
+  #news { margin: 0; min-height: 20px; color: #B8C9E0 }
+  .unseen { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%) }
+  @media (max-width: 480px) { #colours { grid-template-columns: repeat(9, minmax(0, 1fr)) } #colours button, #colours input { height: 34px } .gap { display: none } }
+</style>
+
+<div class="row" id="tools">
+  <button class="btn" data-tool="draw" title="B">Draw</button><button class="btn" data-tool="erase" title="E">Erase</button><button class="btn" data-tool="fill" title="F">Fill</button><button class="btn" data-tool="pick" title="I">Pick</button>
+  <span class="gap"></span><button class="btn alt" id="undo">Undo</button><button class="btn alt" id="redo">Redo</button>
+</div>
+<div id="colours" role="group" aria-label="Colours"></div>
+<div id="stage"><canvas id="sheet" tabindex="0" role="application" aria-label="Drawing. Arrow keys move, Space draws" aria-describedby="where"></canvas></div>
+<span class="unseen" id="where" aria-live="polite"></span>
+<div class="row"><span class="row" id="frames" role="group" aria-label="Frames"></span><button class="btn alt" id="add">Add frame</button><button class="btn alt" id="remove">Remove frame</button><button class="btn alt" id="play">Play</button><select id="speed" aria-label="Speed"></select></div>
+<div class="row"><button class="btn" id="save">Save as PNG</button><button class="btn" id="strip">Save all frames</button><span class="gap"></span><select id="size" aria-label="Size of a new drawing"></select><button class="btn alt" id="new">New drawing</button></div>
+<p id="news" role="status"></p>
+
+<script>
+  // ==== Part 1: the drawing, as plain data. Nothing in this part touches the page, so the check runs it by itself (desk/e2e/app-pixels.mjs).
+  //
+  // A drawing is { size, frames, at }: so many squares a side, its frames, and the one you see. A frame is a list of numbers, one for each square, row by row: 0 is empty, any other is a colour (see numberOf).
+  // A frame is never changed once it is in a drawing: whatever draws makes a new one. So Undo is only a list of the drawings before.
+  const MOST = 12, SIZES = [16, 32, 64];
+  const numberOf = (hex) => 0x1000000 + parseInt(hex.slice(1), 16), hexOf = (n) => `#${(n - 0x1000000).toString(16).padStart(6, '0')}`;
+  const blank = (size) => ({ size, frames: [new Int32Array(size * size)], at: 0 });
+  const withFrame = (d, frame) => ({ ...d, frames: d.frames.map((f, i) => (i === d.at ? frame : f)) });
+  // The squares from one to another in a straight line (Bresenham): a fast hand leaves no gaps.
+  function line(x, y, toX, toY) {
+    const out = [], dx = Math.abs(toX - x), dy = -Math.abs(toY - y), sx = x < toX ? 1 : -1, sy = y < toY ? 1 : -1; let err = dx + dy;
+    for (;;) { out.push([x, y]); if (x === toX && y === toY) return out; const e = 2 * err; if (e >= dy) { err += dy; x += sx; } if (e <= dx) { err += dx; y += sy; } }
+  }
+  // The square and all of its colour that touch it by a side.
+  function filled(frame, size, x, y, colour) {
+    const was = frame[y * size + x]; if (was === colour) return frame; const out = frame.slice(), todo = [[x, y]];
+    while (todo.length) { const [a, b] = todo.pop(); if (a < 0 || b < 0 || a >= size || b >= size || out[b * size + a] !== was) continue; out[b * size + a] = colour; todo.push([a + 1, b], [a - 1, b], [a, b + 1], [a, b - 1]); }
+    return out;
+  }
+  // As it is kept: "so many squares of this colour", again and again. [250, 0, 6, 16711680] is 250 empty ones and 6 red ones.
+  function packed(d) { return { size: d.size, frames: d.frames.map((f) => { const out = []; for (let i = 0, n = 1; i < f.length; i += n, n = 1) { while (f[i + n] === f[i]) n++; out.push(n, f[i]); } return out; }) }; }
+  function unpacked(v) {
+    if (!SIZES.includes(v?.size) || !Array.isArray(v.frames) || !v.frames.length) return null;
+    return { size: v.size, at: 0, frames: v.frames.slice(0, MOST).map((l) => { const f = new Int32Array(v.size * v.size); let at = 0; for (let i = 0; i + 1 < l.length; i += 2) { f.fill(l[i + 1], at, at + l[i]); at += l[i]; } return f; }) };
+  }
+  // ==== end of part 1
+
+  // ==== Part 2: what is drawn, what came before, and what is kept
+  const $ = (id) => document.getElementById(id), sheet = $('sheet'), pen = sheet.getContext('2d');
+  const COLOURS = { Black: '#000000', Blue: '#0000AA', Green: '#00AA00', Cyan: '#00AAAA', Red: '#AA0000', Magenta: '#AA00AA', Brown: '#AA5500', 'Light grey': '#AAAAAA', 'Dark grey': '#555555', 'Light blue': '#5555FF', 'Light green': '#55FF55', 'Light cyan': '#55FFFF', 'Light red': '#FF5555', Pink: '#FF55FF', Yellow: '#FFFF55', White: '#FFFFFF' };
+  let now = blank(32), before = [], after = [], tool = 'draw', colour = COLOURS.Black, stroke = null, spot = null, playing = 0, shown = 0;   // stroke: { frame, x, y, erase }, what the hand is drawing. spot: where the arrow keys are
+  let base = '', saving = false, open = false;   // base: the drawing as the desk has it, as text. open: the desk said what it has
+
+  function put(d, words = '') { before.push(now); if (before.length > 200) before.shift(); after = []; now = d; tell(words); draw(); void keep(); }
+  function back(from, to) { if (stroke || !from.length) return; to.push(now); now = from.pop(); tell(''); draw(); void keep(); }
+  const theirs = (v) => { const d = unpacked(v); if (!d) return; base = JSON.stringify(v); stroke = null; if (JSON.stringify(packed(now)) === base) return; before.push(now); after = []; now = d; draw(); };
+  // One write at a time, and always of the newest. A write names the drawing it was made from: one that came from another window meanwhile is shown, and Undo brings yours back.
+  async function keep() {
+    if (saving) return; saving = true;
+    try { for (;;) { const v = packed(now), text = JSON.stringify(v); if (text === base) break; if (!open) await load(); await bakery.set('drawing', v, base ? JSON.parse(base) : ''); base = text; } } catch (e) {
+      if (/changed since/.test(e.message)) { theirs(await bakery.get('drawing').catch(() => null)); tell('It was changed in another window. Undo brings yours back'); }
+      else tell(/^Not granted/.test(e.message) ? 'It is gone when this window closes. Switch on its data in Mods' : `Not kept: ${e.message}`);
+    }
+    saving = false;
+  }
+  async function load() { const v = await bakery.get('drawing'); open = true; const d = v && unpacked(v); if (!d) return; if (before.length) { base = JSON.stringify(v); before.unshift(d); } else { base = JSON.stringify(v); now = d; draw(); } }
+
+  // ==== Part 3: the page
+  const tell = (words) => { $('news').textContent = words || (now.frames.every((f) => f.every((n) => !n)) ? 'Press or drag on the squares to draw' : ''); };
+  // One frame on a canvas, each square `cell` pixels wide.
+  const paint = (c, frame, size, cell, left = 0) => { for (let i = 0; i < frame.length; i++) if (frame[i]) { c.fillStyle = hexOf(frame[i]); c.fillRect(left + (i % size) * cell, Math.floor(i / size) * cell, cell, cell); } };
+  function drawSheet() {
+    const { size } = now, box = $('stage'), sharp = devicePixelRatio || 1, cell = Math.max(3, Math.floor(Math.min(box.clientWidth, box.clientHeight) / size)), side = cell * size, px = Math.round(side * sharp);
+    if (sheet.width !== px) { sheet.width = sheet.height = px; sheet.style.width = sheet.style.height = `${side}px`; } pen.setTransform(sharp, 0, 0, sharp, 0, 0);
+    pen.fillStyle = '#FFFFFF'; pen.fillRect(0, 0, side, side); const frame = stroke?.frame ?? now.frames[playing ? shown : now.at]; paint(pen, frame, size, cell);
+    if (!playing) { pen.fillStyle = 'rgba(0, 0, 80, .16)'; for (let i = 1; i < size; i++) { const wide = i % 8 ? 1 : 2; pen.fillRect(i * cell, 0, wide / 2, side); pen.fillRect(0, i * cell, side, wide / 2); } }
+    if (spot && !playing && document.activeElement === sheet) { pen.lineWidth = 2; pen.strokeStyle = '#FFFFFF'; pen.strokeRect(spot[0] * cell + 2, spot[1] * cell + 2, cell - 4, cell - 4); pen.strokeStyle = '#000000'; pen.strokeRect(spot[0] * cell, spot[1] * cell, cell, cell); }
+  }
+  function draw() {
+    if (now.at >= now.frames.length) now = { ...now, at: now.frames.length - 1 }; drawSheet();
+    for (const b of document.querySelectorAll('[data-tool]')) b.ariaPressed = String(b.dataset.tool === tool);
+    for (const b of $('colours').children) { const on = (b.dataset.colour ?? '') === (Object.values(COLOURS).includes(colour) ? colour : ''); b.classList.toggle('on', on); if (b.dataset.colour) b.ariaPressed = String(on); } $('own').value = colour.toLowerCase();
+    $('undo').disabled = !before.length; $('redo').disabled = !after.length; $('add').disabled = now.frames.length >= MOST; const many = now.frames.length > 1; for (const id of ['remove', 'play', 'speed', 'strip']) $(id).hidden = !many; $('play').textContent = playing ? 'Stop' : 'Play';
+    const held = document.activeElement?.closest('#frames button') ? now.at : -1; $('frames').hidden = !many;
+    $('frames').replaceChildren(...(many ? now.frames : []).map((f, i) => { const b = document.createElement('button'), c = document.createElement('canvas'); c.width = c.height = now.size; c.ariaHidden = 'true'; paint(c.getContext('2d'), f, now.size, 1); b.append(c); b.ariaLabel = `Frame ${i + 1}`; b.ariaPressed = String(i === now.at); b.className = i === now.at ? 'on' : ''; b.onclick = () => { stop(); now = { ...now, at: i }; draw(); }; return b; })); $('frames').children[held]?.focus();
+  }
+
+  // ---- the hand: a mouse, a pen or a finger, all by the same events
+  const colourNow = (erase) => (erase || tool === 'erase' ? 0 : numberOf(colour));
+  const squareAt = (e) => { const r = sheet.getBoundingClientRect(); return [Math.floor((e.clientX - r.left) * now.size / r.width), Math.floor((e.clientY - r.top) * now.size / r.height)]; }, isIn = (x, y) => x >= 0 && y >= 0 && x < now.size && y < now.size;
+  function use(x, y) {   // the two tools that are one press
+    const n = now.frames[now.at][y * now.size + x]; if (tool === 'pick') { if (n) { colour = hexOf(n).toUpperCase(); tool = 'draw'; draw(); } return; }
+    const f = filled(now.frames[now.at], now.size, x, y, colourNow()); if (f !== now.frames[now.at]) put(withFrame(now, f));
+  }
+  const dab = (x, y, erase) => { for (const [a, b] of line(stroke.x, stroke.y, x, y)) if (isIn(a, b)) stroke.frame[b * now.size + a] = colourNow(erase); stroke.x = x; stroke.y = y; };
+  sheet.onpointerdown = (e) => {
+    const rubber = e.pointerType === 'pen' && e.button === 5; if (!e.isPrimary || stroke || (e.button !== 0 && !rubber)) return;   // 5: the other end of a pen. A second finger does nothing
+    stop(); sheet.focus({ preventScroll: true }); spot = null; const [x, y] = squareAt(e); if (!isIn(x, y)) return; if ((tool === 'fill' || tool === 'pick') && !rubber) return use(x, y);
+    sheet.setPointerCapture(e.pointerId); stroke = { frame: now.frames[now.at].slice(), x, y, rubber, by: e.pointerId }; dab(x, y, rubber); drawSheet();
+  };
+  sheet.onpointermove = (e) => { if (stroke?.by !== e.pointerId) return; const all = e.getCoalescedEvents?.() ?? []; for (const p of all.length ? all : [e]) dab(...squareAt(p), stroke.rubber); drawSheet(); };
+  sheet.onpointerup = (e) => { if (stroke?.by !== e.pointerId) return; const { frame } = stroke, was = now.frames[now.at]; stroke = null; if (frame.some((n, i) => n !== was[i])) put(withFrame(now, frame)); else draw(); };
+  sheet.onpointercancel = (e) => { if (stroke?.by === e.pointerId) { stroke = null; draw(); } };   // the system took the finger for something else: nothing was drawn
+
+  // ---- the keys
+  const nameOf = (n) => (n ? Object.entries(COLOURS).find(([, hex]) => numberOf(hex) === n)?.[0] ?? hexOf(n) : 'empty'), say = () => { $('where').textContent = `${spot[0] + 1} across, ${spot[1] + 1} down: ${nameOf(now.frames[now.at][spot[1] * now.size + spot[0]])}`; };
+  sheet.onkeydown = (e) => {
+    if (e.metaKey || e.ctrlKey || e.altKey) return; const by = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key], press = e.key === ' ' || e.key === 'Enter'; if (!by && !press) return;
+    e.preventDefault(); stop(); const last = now.size - 1; spot ??= [now.size / 2, now.size / 2]; if (by) spot = [Math.max(0, Math.min(last, spot[0] + by[0])), Math.max(0, Math.min(last, spot[1] + by[1]))];
+    if (press) { const [x, y] = spot; if (tool === 'fill' || tool === 'pick') use(x, y); else { const f = now.frames[now.at].slice(); f[y * now.size + x] = colourNow(); if (f[y * now.size + x] !== now.frames[now.at][y * now.size + x]) put(withFrame(now, f)); } } drawSheet(); say();
+  };
+  sheet.onfocus = () => { if (sheet.matches(':focus-visible')) spot ??= [now.size / 2, now.size / 2]; drawSheet(); }; sheet.onblur = drawSheet;
+  addEventListener('keydown', (e) => {
+    const key = e.key.toLowerCase(), t = { b: 'draw', e: 'erase', f: 'fill', i: 'pick' }[key];
+    if (e.metaKey || e.ctrlKey) { if (key === 'z' || key === 'y') { e.preventDefault(); if (key === 'y' || e.shiftKey) back(after, before); else back(before, after); } } else if (t && !e.altKey && e.target.tagName !== 'SELECT' && e.target.tagName !== 'INPUT') { tool = t; draw(); }
+  });
+
+  // ---- frames
+  // Playing begins only by a press. Under Reduce motion it goes through once and stands still again.
+  function stop() { if (playing) { clearTimeout(playing); playing = 0; draw(); } }
+  function play() { const once = matchMedia('(prefers-reduced-motion: reduce)').matches; shown = 0; const step = () => { playing = setTimeout(() => { if (shown + 1 >= now.frames.length && once) return stop(); shown = (shown + 1) % now.frames.length; drawSheet(); step(); }, 1000 / Number($('speed').value)); }; step(); draw(); }
+  $('play').onclick = () => { if (playing) stop(); else play(); };
+  $('add').onclick = () => { stop(); put({ ...now, frames: now.frames.toSpliced(now.at + 1, 0, now.frames[now.at]), at: now.at + 1 }, 'A copy of the frame before. Change it a little, then press Play'); };
+  $('remove').onclick = () => { stop(); put({ ...now, frames: now.frames.toSpliced(now.at, 1), at: Math.max(0, now.at - 1) }); if ($('remove').hidden) $('add').focus(); };
+  $('new').onclick = () => { stop(); put(blank(Number($('size').value))); }; $('undo').onclick = () => { stop(); back(before, after); }; $('redo').onclick = () => { stop(); back(after, before); };
+
+  // ---- a PNG, about 512 pixels high, in the folder you picked. Its name has the time in it, so it is a new file and never goes over another one.
+  async function save(frames) {
+    const cell = 512 / now.size, c = document.createElement('canvas'); c.width = 512 * frames.length; c.height = 512; frames.forEach((f, i) => paint(c.getContext('2d'), f, now.size, cell, i * 512));
+    const two = (n) => String(n).padStart(2, '0'), d = new Date(), name = `Drawing ${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())} ${two(d.getHours())}.${two(d.getMinutes())}.${two(d.getSeconds())}${frames.length > 1 ? `, ${frames.length} frames` : ''}.png`;
+    try { const blob = await new Promise((yes) => { c.toBlob(yes, 'image/png'); }); await bakery.files.write('drawings', name, new Uint8Array(await blob.arrayBuffer())); tell(`Saved: ${name}`); }
+    catch (e) { tell(/^Not granted|^Nothing picked/.test(e.message) ? 'To save, pick a folder in Mods and let this app change it' : `Not saved: ${e.message}`); }
+  }
+  $('save').onclick = () => { stop(); void save([now.frames[now.at]]); }; $('strip').onclick = () => { stop(); void save(now.frames); };
+
+  // ==== Part 4: the start
+  for (const b of document.querySelectorAll('[data-tool]')) b.onclick = () => { tool = b.dataset.tool; draw(); };
+  for (const [name, hex] of Object.entries(COLOURS)) { const b = document.createElement('button'); b.ariaLabel = b.title = name; b.dataset.colour = hex; b.style.background = hex; b.onclick = () => { colour = hex; if (tool === 'erase' || tool === 'pick') tool = 'draw'; draw(); }; $('colours').append(b); }
+  const own = Object.assign(document.createElement('input'), { type: 'color', id: 'own', title: 'Your own colour', ariaLabel: 'Your own colour' }); own.oninput = () => { colour = own.value.toUpperCase(); if (tool === 'erase' || tool === 'pick') tool = 'draw'; draw(); }; $('colours').append(own);
+  for (const n of SIZES) $('size').append(new Option(`${n} by ${n}`, n, n === 32, n === 32)); for (const n of [2, 4, 8, 12]) $('speed').append(new Option(`${n} a second`, n, n === 4, n === 4));
+  new ResizeObserver(drawSheet).observe($('stage')); document.addEventListener('visibilitychange', () => { if (document.hidden) stop(); });
+  bakery.onChange((key, v) => { if (key === 'drawing' && JSON.stringify(v) !== base) theirs(v); });
+  addEventListener('focus', () => { if (JSON.stringify(packed(now)) !== base && before.length) setTimeout(keep, 400); });   // you may come from Mods
+  draw(); tell(''); load().then(() => tell(''), () => tell('It is gone when this window closes. Switch on its data in Mods'));
+</script>

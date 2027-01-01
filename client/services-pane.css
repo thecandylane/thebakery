@@ -1,0 +1,21 @@
+/* the Services pane: the list, and the log of the one that is chosen */
+.sv { flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column }
+.sv > .gv-err { flex: none; padding: 4px 8px }
+.sv-list { flex: 1 1 0; min-height: 0; overflow: auto; padding: 4px 6px }
+.sv-row { display: flex; align-items: center; gap: 3px; min-width: 0; min-height: 28px; padding-right: 2px }
+.sv-row:hover, .sv-row:focus-within, .sv-row.on { background: rgba(128, 128, 128, .25) }
+.sv-name { flex: 1 1 0; min-width: 0; display: flex; align-items: center; gap: 8px; height: 28px; padding: 0 4px; background: none; color: inherit; border: 0; font: inherit; text-align: left; cursor: pointer; overflow: hidden; white-space: nowrap }
+.sv-name .nm { flex: 0 1 auto; min-width: 3ch; overflow: hidden; text-overflow: ellipsis }
+.sv-what { flex: 0 1000 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--mute) }
+.sv-what.bad { color: var(--warn) }
+.sv-dot { flex: none; width: 8px; height: 8px; background: var(--gray); box-shadow: 0 0 0 .5px #000 }
+.sv-dot.up { background: var(--lgreen) } .sv-dot.wait { background: var(--yellow) } .sv-dot.bad { background: var(--lred) }
+.sv-none { padding: 0 4px 4px; color: var(--mute) }
+.sv-port { flex: none; color: inherit }
+.sv-port:disabled { opacity: 1; cursor: default; background: none; color: var(--mute) }
+.sv-log { flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; border-top: 1px solid var(--mute) }
+.sv-log[hidden] { display: none }
+.sv-log .code { white-space: pre-wrap; overflow-wrap: anywhere }
+@container pane (max-width: 260px) { .sv-name .sv-what, .phd [data-k="sv-all"], .phd [data-k="sv-none"] { display: none } }
+@container pane (max-width: 160px) { .sv-row .sv-port, .sv-row [data-k^="sv-again"], .sv-row [data-k^="sv-more"], .phd [data-k="sv-add"] { display: none } }
+.pf-form > .k-seg { align-self: flex-start }

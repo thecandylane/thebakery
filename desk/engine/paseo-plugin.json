@@ -1,0 +1,1 @@
+{ "id": "bakery-fence", "name": "Bakery fence", "requirements": { "paseo": ">=0.22.0" } }

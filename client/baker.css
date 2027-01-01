@@ -1,0 +1,107 @@
+/* The Baker board's look: the ⌘K bar (A) and the widget (B). Sizes, fonts and colours are the board's; the controls are the kit's (kit.css). */
+.bkp, .cb {
+  --ui: var(--k-ui); --mono: var(--k-mono); --capf: var(--k-cap);
+  --hair: var(--k-hair); --hair2: var(--k-hair2); --ease: cubic-bezier(.2, .8, .2, 1);
+  font: 400 15px/20px var(--ui); font-variant-ligatures: none; color: var(--white);
+}
+.bkp .mut { color: var(--gray) }
+.bkp .mono { font: 19px/20px var(--mono) }
+.bkp [hidden], .cb [hidden] { display: none !important }
+.bkp-sp { flex: 1 }
+.bkp .ki, .cb .ki { flex: none; width: 14px; height: 14px; fill: currentColor; shape-rendering: crispEdges }
+.bkp .need { display: inline-grid; place-items: center; width: 14px; height: 14px; color: var(--black); background: var(--yellow); font: 16px/14px var(--mono) }
+.bkp .mk { display: inline-grid; place-items: center; width: 14px; height: 14px; font: 17px/14px var(--mono) }
+.bkp .g-ok { color: var(--lgreen) } .bkp .g-bad { color: var(--lred) } .bkp .g-stop { color: var(--gray) }
+
+/* the window: a docked one is the right edge of the desk, a floating one a plain frame */
+.win.baker { color: var(--white); background: rgba(0, 0, 58, .9); border: .5px solid var(--k-hair); box-shadow: 0 0 0 1px #000, 4px 4px 0 rgba(0, 0, 0, .45) }
+html[data-win="glass"] .win.baker { -webkit-backdrop-filter: blur(12px) saturate(1.6); backdrop-filter: blur(12px) saturate(1.6) }
+.win.baker .body { display: flex; flex-direction: column; overflow: visible }
+.bkp-needs { flex: none; display: flex; flex-direction: column; gap: 8px; max-height: 50%; overflow: auto; padding: 8px 12px }
+.bkp-needs:empty { display: none }
+.bkp-needs .cmd { white-space: pre-wrap; overflow-wrap: anywhere }
+.bkp-live { flex: 1; min-height: 0; display: flex; flex-direction: column }
+.bkp-live > .apane { flex: 1; min-height: 0 }
+.bkp-live > .k-btn { align-self: center; margin: 8px }
+.bkp-live > .cerr { padding: 12px }
+.win.baker.docked { border-width: 0 0 0 .5px; box-shadow: none }
+.win.baker.docked .grip { display: none }
+#desk.phone .win.baker { border-width: 0 }
+
+.bkp { position: relative; flex: 1; min-height: 0; display: flex; flex-direction: column }
+.bkp-head { display: flex; align-items: center; gap: 10px; height: 40px; flex: none; padding: 0 8px 0 12px; border-bottom: .5px solid var(--hair); touch-action: none }
+.bkp[data-place="float"] .bkp-head { cursor: move }
+.bkp-head b { font-weight: 600 }
+.bkp-wait { flex: none; white-space: nowrap }
+.bkp-head > b { flex: none }
+.bkp-menu { z-index: 6000 }
+
+/* the log: newest at the bottom, cards in the strip style */
+.bkp-log { flex: 1; min-height: 0; display: flex; flex-direction: column; justify-content: flex-start; gap: 10px; overflow: auto; padding: 12px }
+.bkp-card { position: relative; flex: none; display: flex; flex-direction: column; gap: 8px; padding: 10px 10px 8px; background: var(--k-navy); border: .5px solid var(--hair2); box-shadow: 2px 2px 0 rgba(0, 0, 0, .55); transition: border-color 100ms linear }
+.bkp-card:hover { border-color: var(--k-cyan) }
+.bkp-card.bad { border-color: var(--lred) }
+.bkp-card.baker::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 2px; background: var(--yellow) }
+.bkp-hd { display: flex; align-items: center; gap: 8px; height: 24px }
+.bkp-hd b { font-weight: 600; white-space: nowrap }
+.bkp-tg { display: flex; flex-wrap: wrap; align-items: center; column-gap: 8px; min-height: 30px; padding: 4px 8px; background: #000; border: .5px solid var(--hair); font: 19px/20px var(--mono); overflow-wrap: anywhere }
+.bkp-tg .mut { color: var(--gray) }
+.bkp-ft { display: flex; align-items: center; gap: 8px; height: 26px }
+.bkp-by { font: 8px/12px var(--capf); letter-spacing: .5px; text-transform: uppercase; color: var(--yellow) }
+.bkp-resize { position: absolute; left: -3px; top: 0; bottom: 0; width: 6px; cursor: ew-resize; touch-action: none; z-index: 2 }
+.win.baker:not(.docked) .bkp-resize { display: none }
+.bkp-resize:hover { background: rgba(85, 255, 255, .25) }
+
+/* the ⌘K bar: centred over the desk, under the kit's menus (5000), so a pill's menu opens over it */
+.cb { position: fixed; inset: 0; z-index: 4000; display: flex; justify-content: center; align-items: flex-start; padding-top: 72px }
+.cb-box {
+  width: 420px; max-width: calc(100vw - 32px); max-height: calc(100vh - 120px); display: flex; flex-direction: column; overflow: hidden; background: rgba(0, 0, 70, .88);
+  -webkit-backdrop-filter: blur(12px) saturate(1.6); backdrop-filter: blur(12px) saturate(1.6); border: .5px solid var(--hair);
+  box-shadow: 0 0 0 1px #000, 4px 4px 0 rgba(0, 0, 0, .45), inset 0 .5px 0 rgba(255, 255, 255, .5);
+}
+.cb-in { display: flex; align-items: center; gap: 10px; height: 44px; flex: none; padding: 0 10px; border-bottom: .5px solid var(--hair) }
+.cb-input { flex: 1; min-width: 0; height: 28px; padding: 0; color: var(--white); background: none; border: 0; outline: 0; font: 19px/20px var(--mono) }
+.cb-title { flex: 1; font-weight: 600 }
+.cb-kbd { display: inline-block; padding: 0 4px; font: 16px/16px var(--mono); color: var(--gray); border: .5px solid var(--dgray); border-bottom-width: 1.5px }
+.cb-kbd:empty { visibility: hidden }
+.cb-rows { overflow: auto; padding: 0 }
+.cb-row { display: flex; align-items: center; gap: 10px; width: 100%; height: 30px; padding: 0 10px; color: var(--white); background: none; border: 0; border-radius: 0; text-align: left; font: 19px/20px var(--mono); cursor: pointer; transition: background-color 100ms linear }
+.cb-row:hover { background: rgba(85, 255, 255, .12) }
+.cb-row[aria-selected="true"] { background: rgba(85, 255, 255, .22); box-shadow: inset 2px 0 0 var(--k-cyan) }
+.cb-t { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+.cb-form { display: flex; flex-direction: column; gap: 8px; padding: 10px }
+.cb-f { display: flex; align-items: center; gap: 10px; min-height: 26px }
+.cb-l { flex: none; width: 76px; font: 8px/12px var(--capf); letter-spacing: .5px; text-transform: uppercase; color: var(--gray) }
+.cb-field { flex: 1; min-width: 0; height: 24px; padding: 0 8px; color: var(--white); background: rgba(0, 0, 0, .28); border: .5px solid var(--hair); border-radius: 0; outline: 0; font: 18px/20px var(--mono) }
+.cb-field:focus { border-color: var(--k-cyan) }
+.cb-ft { display: flex; justify-content: flex-end }
+
+/* the popped-out window: the pane fills it */
+.bakerwin { display: flex; flex-direction: column; height: 100%; background: rgba(0, 0, 58, .96) }
+html[data-window="baker"] body { background: #00003a }
+
+/* the Baker's own words and tool lines among the cards: the agent pane's items (agent-pane.css), on this pane's colours */
+.bkp { --ac: var(--lcyan); --gd: var(--lgreen); --bd: var(--lred); --mute: #B8C9E0; --ink2: #FFFFFF; --panel: #0A1234 }
+.bkp-log > .it { flex: none; position: relative; overflow-wrap: anywhere }
+.bkp-log > .you { align-self: flex-end; max-width: calc(100% - 32px); padding: 6px 10px; color: var(--white); background: #00003a; border: .5px solid var(--lcyan);
+  clip-path: polygon(2px 0, calc(100% - 2px) 0, 100% 2px, 100% calc(100% - 2px), calc(100% - 2px) 100%, 2px 100%, 0 calc(100% - 2px), 0 2px) }
+.bkp-log > .it.tool { display: block }
+.bkp-log > .md > :first-child { margin-top: 0 }
+.bkp-log > .md > :last-child { margin-bottom: 0 }
+.bkp-log > .errit { color: var(--bd) }
+.bkp-log > .acard { flex: none }
+.bkp-now { flex: none; display: flex; align-items: center; gap: 6px; overflow: hidden; white-space: nowrap }
+.bkp-now .spin { flex: none; display: inline-block; color: var(--ac); animation: aspin .8s steps(8) infinite }
+.bkp-now .shim { min-width: 0; overflow: hidden; text-overflow: ellipsis }
+.bkp-comp { margin: 0 12px 12px }
+.bkp-comp .grow { flex: 1 }
+.bkp-comp .cerr { margin-top: 4px; font: 19px/20px var(--mono); color: var(--lred); overflow-wrap: anywhere }
+.bkp-comp .stop[hidden] { display: none }
+html.still .bkp-now .spin { animation: none }
+
+/* plain letters (Settings.text) */
+html[data-text="plain"]:not(.ph) :is(.bkp, .cb) { font-size: 14px }
+html[data-text="plain"]:not(.ph) :is(.cb-input, .cb-row, .cb-field) { font-family: var(--k-ui); font-size: 14px }
+html[data-text="plain"]:not(.ph) :is(.bkp .mono, .bkp-tg, .bkp-comp .cerr) { font-size: 13px }
+html[data-text="plain"]:not(.ph) :is(.bkp .need, .bkp .mk, .cb-kbd, .bkp-by, .cb-l) { font-size: 12px }
+html[data-text="plain"]:not(.ph) :is(.bkp-by, .cb-l) { letter-spacing: 0 }

@@ -1,0 +1,28 @@
+/* The table and the chart of a look, on white, in the window, the pane and on the phone. Everything around them is the kit's. */
+div.dt { position: relative; height: 100%; overflow: auto; outline: 0; background: #fff; color: #191919; font: 400 13px/26px system-ui, -apple-system, 'Segoe UI', sans-serif; overscroll-behavior: contain }
+.dt:focus-visible { box-shadow: inset 0 0 0 2px #257de0 }
+.dt-space { position: relative; min-width: 100% }
+.dt-layer { position: sticky; top: 0; overflow: hidden }
+.dt-nums { position: sticky; left: 0; z-index: 3; height: 100%; background: #f3f3f3; border-right: 1px solid #c2c2c2; box-sizing: border-box }
+.dt-num { position: absolute; right: 8px; color: #666; font-size: 12px; font-variant-numeric: tabular-nums }
+.dt-corner { position: absolute; z-index: 1; top: 0; left: 0; right: 0; height: 42px; box-sizing: border-box; background: #e9e9e9; border-bottom: 1px solid #c2c2c2 }
+.dt-body { position: absolute; inset: 0 }
+.dt-row { position: absolute; left: 0; right: 0; height: 26px }
+.dt-cell { position: absolute; top: 0; height: 26px; box-sizing: border-box; padding: 0 9px; overflow: hidden; text-overflow: ellipsis; white-space: pre; border-right: 1px solid #ececec; border-bottom: 1px solid #ececec }
+.dt-cell.num { text-align: right; font-variant-numeric: tabular-nums }
+.dt-cell.none { background: #faf6ee }
+.dt-cell.sel { box-shadow: inset 0 0 0 2px #257de0 }
+.dt-heads { position: absolute; z-index: 2; top: 0; left: 0; right: 0; height: 42px; background: #e9e9e9; border-bottom: 1px solid #c2c2c2; box-sizing: border-box }
+.dt-hc { position: absolute; top: 0; height: 41px; box-sizing: border-box; border-right: 1px solid #c2c2c2 }
+.dt-head { display: flex; flex-direction: column; width: 100%; height: 100%; padding: 3px 9px; color: inherit; background: none; border: 0; border-radius: 0; font: inherit; line-height: 17px; text-align: left; cursor: pointer }
+.dt-head:hover { background: #dbe8f7 } .dt-head[aria-expanded="true"] { background: #c9def5 } .dt-head:focus-visible { outline: 2px solid #257de0; outline-offset: -2px }
+.dt-head.filtered { box-shadow: inset 0 -3px 0 #257de0 }
+.dt-name { display: flex; gap: 5px; min-width: 0 } .dt-name b { overflow: hidden; text-overflow: ellipsis; white-space: pre; font-weight: 600 } .dt-by { flex: none; font-size: 9px }
+.dt-kind { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #666; font-size: 11.5px }
+.dt-grip { position: absolute; z-index: 1; top: 0; bottom: 0; right: -4px; width: 8px; cursor: col-resize; touch-action: none }
+.dc { position: relative; height: 100%; box-sizing: border-box; display: flex; flex-direction: column; padding: 10px 8px 4px; overflow: auto; background: #fff; color: #191919; font: 400 13px/18px system-ui, -apple-system, 'Segoe UI', sans-serif }
+.dc-head { flex: none; display: flex; flex-wrap: wrap; gap: 2px 14px; padding: 0 8px 6px } .dc-name { display: inline-flex; align-items: center; gap: 6px; font-weight: 600 } .dc-head i, .dc-tip i { flex: none; width: 10px; height: 10px } .dc-head i.dot { border-radius: 50% }
+.dc-cut { margin-left: auto; color: #666 }
+.dc-room { flex: 1 0 auto; min-height: 180px; position: relative } .dc svg { display: block; touch-action: pan-y } .dc text { font-size: 12px; font-variant-numeric: tabular-nums } .dc-none { margin: 0; padding: 20px 8px; color: #666 }
+.k-tip.dc-tip { position: absolute; z-index: 4; pointer-events: none; display: flex; flex-direction: column; gap: 1px; max-width: 280px } .k-tip.dc-tip[hidden] { display: none }
+.dc-tip span { font-variant-numeric: tabular-nums; display: flex; align-items: center; gap: 6px } .dc-tip em { margin-right: auto; padding-right: 10px; opacity: .8; font-style: normal; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }

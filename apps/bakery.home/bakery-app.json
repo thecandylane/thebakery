@@ -1,0 +1,15 @@
+{
+  "id": "bakery.home",
+  "version": "1.0.0",
+  "title": "Smart home",
+  "publisher": "bakery",
+  "bakery": ">=1.0.0",
+  "platforms": ["darwin", "linux", "win32"],
+  "windows": [{ "id": "main", "page": "index.html", "icon": "machines", "color": "brown", "w": 420, "h": 520 }],
+  "widgets": [{ "id": "tile", "page": "index.html", "title": "Smart home", "icon": "machines", "color": "brown", "w": 240, "h": 220 }],
+  "rights": {
+    "storage": true,
+    "typed": [{ "name": "home", "label": "Your Home Assistant" }],
+    "secrets": [{ "name": "token", "label": "Home Assistant token", "to": "typed:home", "send": "bearer" }]
+  }
+}

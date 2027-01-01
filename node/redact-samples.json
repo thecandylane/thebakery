@@ -1,0 +1,274 @@
+{
+  "about": "Made-up samples for redact.check.ts. Every secret is built from pieces at run time ({{name}} is a named value, an array is joined, {rep,n,cut} repeats a string), so no token-shaped string sits in this file.",
+  "values": {
+    "t": { "rep": "Ab9x_Q2-Zk", "n": 5 },
+    "a48": { "rep": "Ab9xQ2Zk", "n": 6 },
+    "g36": { "rep": "Ab9xQ2", "n": 6 },
+    "v": "n0tAr3al-Va1ue_zz9",
+    "p22": { "rep": "Ab9xQ2", "n": 4, "cut": 22 },
+    "p59": { "rep": "Ab9xQ2", "n": 10, "cut": 59 },
+    "b58": { "rep": "QPZRY9X8GF2TVDW0S3JN54KHCE6MUA7L", "n": 2, "cut": 58 },
+    "g33": { "rep": "Ab9x_Q2-Zk", "n": 4, "cut": 33 },
+    "sha": { "rep": "a468ea50", "n": 5 },
+    "pemb0": "MIIEvQIBADANBgkqhkiG9w0BAQEFAASC",
+    "pemb1": "KoZIhvcNAQEBBQAEggSpMIIEpAIBAAKC",
+    "sig": "SflKxwRJSMeKKF2QT4fwpMeJf36POk6yJV_adQssw5c",
+    "jwt": ["ey", "JhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9", ".", "ey", "JzdWIiOiIxMjM0NTY3ODkwIiwibmFtZSI6IkpvaG4ifQ", ".", "{{sig}}"],
+    "pem_pk": ["-----BEGIN ", "PRIVATE KEY", "-----\n", "{{pemb0}}", "\n", "{{pemb1}}", "\n-----END ", "PRIVATE KEY", "-----"],
+    "pem_ssh": ["-----BEGIN ", "OPENSSH PRIVATE KEY", "-----\n", "{{pemb0}}", "\n", "{{pemb1}}", "\n-----END ", "OPENSSH PRIVATE KEY", "-----"],
+    "pem_rsa": ["-----BEGIN ", "RSA PRIVATE KEY", "-----\n", "{{pemb0}}", "\n", "{{pemb1}}", "\n-----END ", "RSA PRIVATE KEY", "-----"],
+    "ant1": ["sk", "-ant-", "api03-", "{{t}}"],
+    "ant2": ["sk", "-ant-", "oat01-", "{{t}}"],
+    "oa1": ["sk", "-proj-", "{{t}}"],
+    "oa2": ["sk-", "{{a48}}"],
+    "gh1": ["gh", "p_", "{{g36}}"],
+    "gh2": ["gh", "o_", "{{g36}}"],
+    "gh3": ["gh", "s_", "{{g36}}"],
+    "gh4": ["github", "_pat_", "{{p22}}", "_", "{{p59}}"],
+    "aws1": ["AK", "IA", "IOSFODNN7EXAMPLE"],
+    "aws2": ["AS", "IA", "IOSFODNN7EXAMPLE"],
+    "sl1": ["xo", "xb-", "123456789012-", "1234567890123-", "Ab9xQ2Ab9xQ2Ab9xQ2Ab9x"],
+    "sl2": ["xo", "xp-", "123456789012-", "123456789012-", "123456789012-", "Ab9xQ2Ab9xQ2Ab9xQ2Ab9xQ2Ab9xQ2Zk"],
+    "ggl": ["AI", "za", "Sy", "{{g33}}"],
+    "age": ["AGE-SECRET", "-KEY-1", "{{b58}}"],
+    "si43": { "rep": "Ab9x_Q2-Zk", "n": 5, "cut": 43 },
+    "si42": { "rep": "Ab9x_Q2-Zk", "n": 5, "cut": 42 },
+    "si": ["rr", "si_", "{{si43}}"],
+    "h40": { "rep": "0123456789abcdef", "n": 3, "cut": 40 }
+  },
+
+  "kinds": [
+    { "kind": "anthropic",
+      "pos": [
+        { "t": ["using key ", "{{ant1}}", " for the call"], "c": [{ "of": "{{ant1}}", "from": -16 }] },
+        { "t": ["using key ", "{{ant2}}", " for the call"], "c": [{ "of": "{{ant2}}", "from": -16 }] }
+      ],
+      "neg": ["the ant colony task is done and sk-ant is only a prefix"] },
+
+    { "kind": "openai",
+      "pos": [
+        { "t": ["OPENAI key: ", "{{oa1}}"], "c": [{ "of": "{{oa1}}", "from": -16 }] },
+        { "t": ["OPENAI key: ", "{{oa2}}"], "c": [{ "of": "{{oa2}}", "from": -16 }] }
+      ],
+      "neg": ["risk-assessment-for-the-whole-project"] },
+
+    { "kind": "github",
+      "pos": [
+        { "t": ["token ", "{{gh1}}", " end"], "c": [{ "of": "{{gh1}}", "from": -16 }] },
+        { "t": ["token ", "{{gh2}}", " end"], "c": [{ "of": "{{gh2}}", "from": -16 }] },
+        { "t": ["token ", "{{gh3}}", " end"], "c": [{ "of": "{{gh3}}", "from": -16 }] },
+        { "t": ["token ", "{{gh4}}", " end"], "c": [{ "of": "{{gh4}}", "from": -16 }] }
+      ],
+      "neg": ["ghp_ is the prefix GitHub uses; see the github_pat docs"] },
+
+    { "kind": "aws",
+      "pos": [
+        { "t": ["access key id ", "{{aws1}}", " here"], "c": [{ "of": "{{aws1}}", "from": 4 }] },
+        { "t": ["access key id ", "{{aws2}}", " here"], "c": [{ "of": "{{aws2}}", "from": 4 }] }
+      ],
+      "neg": ["AKIA and ASIA are prefixes; ASIAN markets are open"] },
+
+    { "kind": "slack",
+      "pos": [
+        { "t": ["slack ", "{{sl1}}", " done"], "c": [{ "of": "{{sl1}}", "from": -16 }] },
+        { "t": ["slack ", "{{sl2}}", " done"], "c": [{ "of": "{{sl2}}", "from": -16 }] }
+      ],
+      "neg": ["xox and xoxo are just hugs"] },
+
+    { "kind": "google",
+      "pos": [
+        { "t": ["key=", "{{ggl}}"], "c": [{ "of": "{{g33}}", "from": -16 }] }
+      ],
+      "neg": ["AIza is a prefix and Aizawa is a city"] },
+
+    { "kind": "age",
+      "pos": [
+        { "t": ["identity ", "{{age}}", " end"], "c": [{ "of": "{{b58}}", "from": -16 }] }
+      ],
+      "neg": ["AGE-SECRET-KEY-1 is the prefix of age secret keys"] },
+
+    { "kind": "stand-in",
+      "pos": [
+        { "t": ["sent ", "{{si}}", " to the proxy"], "c": [{ "of": "{{si}}", "from": -16 }] },
+        { "t": ["{{si}}"], "c": [{ "of": "{{si}}", "from": -16 }] }
+      ],
+      "neg": [["the rrsi_ prefix and ", "rr", "si_", "{{si42}}", " are not stand-ins"]] },
+
+    { "kind": "pem",
+      "pos": [
+        { "t": ["file:\n", "{{pem_pk}}", "\nafter"], "c": ["{{pemb0}}", "{{pemb1}}"] },
+        { "t": ["file:\n", "{{pem_ssh}}", "\nafter"], "c": ["{{pemb0}}", "{{pemb1}}"] },
+        { "t": ["{{pem_rsa}}"], "c": ["{{pemb0}}", "{{pemb1}}"] }
+      ],
+      "neg": [
+        "-----BEGIN CERTIFICATE-----\nMIIDdzCCAl+gAwIBAgIEAgAAuTANBgkq\n-----END CERTIFICATE-----",
+        "private key rotation is scheduled"
+      ] },
+
+    { "kind": "jwt",
+      "pos": [
+        { "t": ["token ", "{{jwt}}", " end"], "c": ["{{sig}}"] },
+        { "t": ["{\"id_token\":\"", "{{jwt}}", "\"}"], "c": ["{{sig}}"] }
+      ],
+      "neg": ["see file.name.ext and v1.2.3 and eyes.on.target"] },
+
+    { "kind": "bearer",
+      "pos": [
+        { "t": ["Author", "ization: Bea", "rer ", "{{v}}"], "c": ["{{v}}"] },
+        { "t": ["author", "ization: bea", "rer ", "{{v}}"], "c": ["{{v}}"] },
+        { "t": ["{\"Author", "ization\":\"Bea", "rer ", "{{v}}", "\"}"], "c": ["{{v}}"] }
+      ],
+      "neg": ["Authorization header is required; the bearer of this letter"] },
+
+    { "kind": "x-api-key",
+      "pos": [
+        { "t": ["x-api", "-key: ", "{{v}}"], "c": ["{{v}}"] },
+        { "t": ["\"X-Api-", "Key\": \"", "{{v}}", "\""], "c": ["{{v}}"] }
+      ],
+      "neg": ["set the x-api-key header before sending"] },
+
+    { "kind": "git-token",
+      "pos": [
+        { "t": ["curl -H \"Author", "ization: tok", "en ", "{{h40}}", "\" http://10.0.0.5:3000/api/v1/user"], "c": [{ "of": "{{h40}}", "from": -16 }] },
+        { "t": ["{\"Author", "ization\":\"tok", "en ", "{{h40}}", "\"}"], "c": [{ "of": "{{h40}}", "from": -16 }] },
+        { "t": ["author", "ization: To", "ken ", "{{h40}}"], "c": [{ "of": "{{h40}}", "from": -16 }] }
+      ],
+      "neg": ["Authorization: token <value> as the forge docs show"] },
+
+    { "kind": "env",
+      "pos": [
+        { "t": ["ANTHROPIC_API_KEY=", "{{v}}", "\nnext line"], "c": ["{{v}}"] },
+        { "t": ["GITHUB_TOKEN=", "{{v}}", "\nnext line"], "c": ["{{v}}"] },
+        { "t": ["CLIENT_SECRET=", "{{v}}", "\nnext line"], "c": ["{{v}}"] },
+        { "t": ["DB_PASSWORD=", "{{v}}", "\nnext line"], "c": ["{{v}}"] },
+        { "t": ["export STRIPE_KEY=", "{{v}}", "\nnext line"], "c": ["{{v}}"] },
+        { "t": ["A=1\nSESSION_SECRET=", "{{v}}", "\nnext line"], "c": ["{{v}}"] },
+        { "t": ["MY_SERVICE_TOKEN=\"", "{{v}}", "\" ok"], "c": ["{{v}}"] },
+        { "t": ["{\"apiKey\": \"", "{{v}}", "\"}"], "c": ["{{v}}"] },
+        { "t": ["{\"accessToken\": \"", "{{v}}", "\"}"], "c": ["{{v}}"] },
+        { "t": ["{\"clientSecret\": \"", "{{v}}", "\"}"], "c": ["{{v}}"] },
+        { "t": ["{\"authToken\": \"", "{{v}}", "\"}"], "c": ["{{v}}"] },
+        { "t": ["{\"privateKey\": \"", "{{v}}", "\"}"], "c": ["{{v}}"] },
+        { "t": ["{\"refreshToken\": \"", "{{v}}", "\"}"], "c": ["{{v}}"] },
+        { "t": ["token: ", "{{v}}", "\n"], "c": ["{{v}}"] },
+        { "t": ["secret=", "{{v}}", " ok"], "c": ["{{v}}"] },
+        { "t": ["apikey=", "{{v}}"], "c": ["{{v}}"] },
+        { "t": ["passwd: '", "{{v}}", "'"], "c": ["{{v}}"] }
+      ],
+      "neg": [
+        "MAX_TOKENS=4096 KEY_COUNT=5 PATH=/usr/bin",
+        "{\"max_tokens\": 4096, \"input_tokens\": 12, \"token_count\": 3}"
+      ] },
+
+    { "kind": "flag",
+      "pos": [
+        { "t": ["mytool --password ", "{{v}}", " --verbose"], "c": ["{{v}}"] },
+        { "t": ["mytool --token=", "{{v}}", " --verbose"], "c": ["{{v}}"] },
+        { "t": ["mytool --api-key ", "{{v}}", " --verbose"], "c": ["{{v}}"] },
+        { "t": ["mytool --client-secret=", "{{v}}", " --verbose"], "c": ["{{v}}"] },
+        { "t": ["mytool --token \"", "{{v}}", "\" next"], "c": ["{{v}}"] },
+        { "t": ["wget --http", "-password=", "{{v}}", " https://x.example/f"], "c": ["{{v}}"] },
+        { "t": ["wget --proxy", "-password ", "{{v}}", " https://x.example/f"], "c": ["{{v}}"] }
+      ],
+      "neg": ["docker login --password-stdin < file", "the --token-file option"] },
+
+    { "kind": "url-password",
+      "pos": [
+        { "t": ["conn ", "postgres", "://admin:", "{{v}}", "@db.internal:5432/app", " ok"], "c": ["{{v}}"] },
+        { "t": ["conn ", "mongodb+srv", "://svc:", "{{v}}", "@cluster0.example.net/db", " ok"], "c": ["{{v}}"] },
+        { "t": ["conn ", "redis", "://:", "{{v}}", "@cache:6379/0", " ok"], "c": ["{{v}}"] },
+        { "t": ["conn ", "DATABASE_URL=mysql", "://app:", "{{v}}", "@10.0.0.5/app", " ok"], "c": ["{{v}}"] }
+      ],
+      "neg": [
+        "see https://cdn.example.com/pkg@1.2.3/x and ssh://git@example.com:22/r.git",
+        "https://example.com/q?email=a:b@c.d and https://host:8443/@me and http://[::1]:8080/x@y",
+        "connect to db.internal:5432 as admin@db"
+      ] },
+
+    { "kind": "curl-user",
+      "pos": [
+        { "t": ["curl -u admin:", "{{v}}", " https://x.example"], "c": ["{{v}}"] },
+        { "t": ["curl --user 'admin:", "{{v}}", "' https://x.example"], "c": ["{{v}}"] },
+        { "t": ["curl -u \"admin:", "{{v}}", "\" https://x.example"], "c": ["{{v}}"] },
+        { "t": ["curl -s -U proxy:", "{{v}}", " https://x.example"], "c": ["{{v}}"] }
+      ],
+      "neg": ["curl -u admin https://x.example", "sort -u names.txt && git push -u origin main && ps -u root -o pid"] },
+
+    { "kind": "sshpass",
+      "pos": [
+        { "t": ["sshpass -p ", "{{v}}", " ssh host"], "c": ["{{v}}"] },
+        { "t": ["sshpass -p", "{{v}}", " ssh host"], "c": ["{{v}}"] },
+        { "t": ["sshpass -v -p '", "{{v}}", "' scp a b:"], "c": ["{{v}}"] }
+      ],
+      "neg": ["sshpass -e ssh host", "sshpass -f pwfile ssh -p 22 host", "ps -p 1234 -o pid && mkdir -p /tmp/x"] },
+
+    { "kind": "redis-cli",
+      "pos": [
+        { "t": ["redis-cli -h cache -p 6379 -a ", "{{v}}", " ping"], "c": ["{{v}}"] },
+        { "t": ["redis-cli --user app --pass ", "{{v}}", " ping"], "c": ["{{v}}"] },
+        { "t": ["redis-cli -a \"", "{{v}}", "\" info"], "c": ["{{v}}"] }
+      ],
+      "neg": ["redis-cli -h host -p 6379 ping", "redis-cli --askpass ping && grep -a pattern file"] },
+
+    { "kind": "mysql",
+      "pos": [
+        { "t": ["mysql -u root -p", "{{v}}", " appdb"], "c": ["{{v}}"] },
+        { "t": ["mysqldump -uroot -p'", "{{v}}", "' appdb"], "c": ["{{v}}"] },
+        { "t": ["mariadb -h db -p", "{{v}}"], "c": ["{{v}}"] }
+      ],
+      "neg": ["mysql -u root -p appdb", "mysqladmin -u root -p\nstatus", "mysql -h db -P 3306 --port 3306 appdb"] },
+
+    { "kind": "registry-login",
+      "pos": [
+        { "t": ["docker login -u me -p ", "{{v}}", " reg.example"], "c": ["{{v}}"] },
+        { "t": ["podman login reg.example -p", "{{v}}"], "c": ["{{v}}"] },
+        { "t": ["docker login -u me --pass", "word ", "{{v}}"], "c": ["{{v}}"] }
+      ],
+      "neg": ["docker login --password-stdin < file", "docker run -p 8080:80 img", "login -p root"] },
+
+    { "kind": "openssl",
+      "pos": [
+        { "t": ["openssl pkcs12 -in a.p12 -passin pass:", "{{v}}", " -nokeys"], "c": ["{{v}}"] },
+        { "t": ["openssl rsa -passout pass:", "{{v}}"], "c": ["{{v}}"] },
+        { "t": ["openssl enc -aes256 -pass 'pass:", "{{v}}", "'"], "c": ["{{v}}"] }
+      ],
+      "neg": ["bypass: true and compass:north", "openssl pkcs12 -passin env:P12_PASS -in a.p12", "status pass:3 fail:0"] },
+
+    { "kind": "env-pass",
+      "pos": [
+        { "t": ["MYSQL", "_PWD=", "{{v}}", " mysql"], "c": ["{{v}}"] },
+        { "t": ["PG", "PASSWORD=", "{{v}}", " psql"], "c": ["{{v}}"] },
+        { "t": ["SSH", "PASS=", "{{v}}", " sshpass -e ssh h"], "c": ["{{v}}"] },
+        { "t": ["REDISCLI", "_AUTH=", "{{v}}", " redis-cli"], "c": ["{{v}}"] },
+        { "t": ["DB_", "PASS: ", "{{v}}"], "c": ["{{v}}"] }
+      ],
+      "neg": ["PWD=/home/u OLDPWD=/tmp", "PASSPORT=yes bypass=1"] }
+  ],
+
+  "exact": [
+    { "in": ["x-api", "-key: ", "{{v}}"], "out": "x-api-key: [REDACTED:x-api-key]" },
+    { "in": ["DB_PASS", "WORD=", "{{v}}"], "out": "DB_PASSWORD=[REDACTED:env]" },
+    { "in": ["export OPENAI_API", "_KEY=\"", "{{v}}", "\" && run"], "out": "export OPENAI_API_KEY=[REDACTED:env] && run" },
+    { "in": ["Author", "ization: Bea", "rer ", "{{v}}"], "out": "Authorization: Bearer [REDACTED:bearer]" },
+    { "in": ["using key ", "{{ant1}}", " for"], "out": "using key [REDACTED:anthropic] for" },
+    { "in": ["mytool --pass", "word ", "{{v}}", " next"], "out": "mytool --password [REDACTED:flag] next" },
+    { "in": ["echo hi\n", "{{ant1}}"], "out": "echo hi\n[REDACTED:anthropic]", "wrap": "esc1" },
+    { "in": ["{\"api_key\": \"", "{{v}}", "\"}"], "out": "{\"api_key\": [REDACTED:env]}", "wrap": "json" },
+    { "in": ["postgres", "://admin:", "{{v}}", "@db.internal:5432/app"], "out": "postgres://admin:[REDACTED:url-password]@db.internal:5432/app" },
+    { "in": ["curl -u admin:", "{{v}}", " https://x.example"], "out": "curl -u admin:[REDACTED:flag] https://x.example" },
+    { "in": ["sshpass -p ", "{{v}}", " ssh host"], "out": "sshpass -p [REDACTED:flag] ssh host" },
+    { "in": ["redis-cli -h cache -a ", "{{v}}", " ping"], "out": "redis-cli -h cache -a [REDACTED:flag] ping" },
+    { "in": ["mysql -u root -p", "{{v}}", " appdb"], "out": "mysql -u root -p[REDACTED:flag] appdb" },
+    { "in": ["docker login -u me -p ", "{{v}}", " reg.example"], "out": "docker login -u me -p [REDACTED:flag] reg.example" },
+    { "in": ["openssl rsa -passin pass:", "{{v}}", " -in k"], "out": "openssl rsa -passin pass:[REDACTED:flag] -in k" },
+    { "in": ["MYSQL", "_PWD=", "{{v}}", " mysql -u root"], "out": "MYSQL_PWD=[REDACTED:env] mysql -u root" },
+    { "in": ["via ", "{{si}}", " end"], "out": "via [REDACTED:stand-in] end" },
+    { "in": ["curl -H \"Author", "ization: tok", "en ", "{{h40}}", "\" x"], "out": "curl -H \"Authorization: token [REDACTED:git-token]\" x" }
+  ],
+
+  "general": [
+    "cargo test: 12 passed in 3.2s at src/main.rs:40",
+    ["commit {{sha}} and id ", "123e4567-e89b-12d3", "-a456-426614174000"],
+    "GET https://example.com/a/b?x=1&y=2 returned 200 OK"
+  ]
+}

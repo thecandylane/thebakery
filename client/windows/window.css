@@ -1,0 +1,154 @@
+/* Styles shared by every window page. Colours come only from the temple.css variables. */
+body { padding: 8px 6px 10px; }
+h1, h2, h3 { margin: 0; font: inherit; }
+svg { flex: none; }
+
+.col { display: flex; flex-direction: column; gap: 14px; }
+.x { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.sub { color: var(--mute); }
+.none { margin: 0; padding: 0 6px; color: var(--mute); }
+
+/* groups with a magenta heading (This Mac, machines, mods) */
+.grp { display: flex; flex-direction: column; gap: 2px; margin-bottom: 14px; }
+.grp h2, .grp h3 { padding: 0 6px; color: var(--head); }
+.grp h3 { padding-left: 14px; color: var(--ink) }
+.item { padding: 0 6px; }
+
+/* a button row (threads, mods) */
+.row {
+  display: flex; align-items: flex-start; gap: 8px; width: 100%;
+  padding: 2px 6px; border: 0; background: var(--paper); color: var(--ink);
+  text-align: left; cursor: pointer;
+}
+.row.cur { background: var(--blue); color: var(--white); }
+.row.cur .sub { color: var(--gray); }
+.txt { display: flex; flex-direction: column; min-width: 0; }
+.mk { flex: none; padding: 0 3px; }
+.row.cur .mk.bg-red { background: var(--white); color: var(--red); }
+.row.mod { align-items: center; color: var(--head); cursor: default; }
+
+/* transcript rows and small controls */
+.you { color: var(--ink2); }
+.pill { padding: 0 5px; }
+.card { border: 6px double var(--red); background: var(--panel); }
+.card .hd { display: flex; align-items: center; gap: 8px; padding: 0 8px; }
+.card .bd { display: flex; flex-direction: column; gap: 8px; padding: 10px 12px 12px; }
+.q { color: var(--ink2); }
+.cmd { padding: 2px 8px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.acts { display: flex; flex-wrap: wrap; gap: 14px; padding-bottom: 2px; }
+.gate-acts { gap: 6px; max-width: 100% }
+.strip {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px;
+  border: 2px solid var(--green); padding: 4px 8px 6px; color: var(--ink2);
+}
+
+/* needs page */
+.blk { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; padding: 8px 0; border-top: 2px solid var(--red); }
+.blk:first-child { padding-top: 0; border-top: 0; }
+.blk .cmd { align-self: stretch; }
+.link.ttl { color: var(--warn); text-decoration: underline; text-align: left; }
+
+/* machines page */
+.mrow { display: flex; align-items: center; gap: 8px; padding: 2px 6px; color: var(--ink2); }
+button.mrow { width: 100%; border: 0; background: none; text-align: left; cursor: pointer; }
+.mrow[aria-current="true"] { background: var(--blue); color: var(--white); }
+.mrow[aria-current="true"] .cnt { color: var(--gray); }
+.sq { width: 8px; height: 8px; flex: none; }
+.load { flex: none; width: 70px; height: 10px; border: 2px solid var(--brown); background: var(--track); }
+.load i { display: block; height: 100%; background: var(--brown); }
+.cnt { min-width: 72px; text-align: right; color: var(--mute); }
+
+/* terminal fills the frame */
+body.term {
+  height: 100vh; padding: 10px 14px; display: flex; flex-direction: column; gap: 6px;
+  background: var(--black); color: var(--gray); overflow: hidden;
+}
+.term #log { flex: 1; min-height: 0; overflow-y: auto; white-space: pre-wrap; overflow-wrap: anywhere; }
+.term #log div { min-height: 20px; }
+.term .echo { color: var(--white); }
+.term .pr { display: flex; gap: 8px; margin: 0; }
+.term .pr span { color: var(--lgreen); }
+.term .pr input { flex: 1; min-width: 0; padding: 0; border: 0; background: var(--black); color: var(--gray); }
+
+/* mods page */
+.mblock { margin-bottom: 6px; }
+.mhead { display: flex; align-items: center; }
+.mhead .row { flex: 1; min-width: 0; }
+.rm { flex: none; padding: 0 6px; color: var(--warn); }
+.grants { display: flex; flex-wrap: wrap; gap: 6px 10px; padding: 0 6px 0 28px; }
+.tick { display: inline-flex; align-items: center; gap: 6px; color: var(--head); }
+.rights { display: flex; flex-direction: column; gap: 4px; padding: 2px 6px 0 28px; }
+.rights .tick { display: flex; align-items: flex-start; }
+.card .rights { padding: 0; }
+.appcard { margin: 6px; }
+.addr { gap: 6px; padding: 2px 6px 2px 28px; }
+.rights .addr { padding-left: 42px; }
+.addr input { flex: 1; min-width: 0; padding: 1px 6px 2px; border: 1px solid currentColor; background: var(--field); color: var(--ink); }
+.modh { margin: 0; padding: 0 6px; color: var(--head); }
+.addbar { display: flex; align-items: center; gap: 10px; padding: 6px; }
+/* the Mods window: its one field, the buttons of an app made here, and presets */
+.addbar { flex-wrap: wrap; }
+.addbar .chip, .presets > .chip { white-space: normal; height: auto; }
+.tabs { padding: 2px 6px 10px; }
+.ask { display: flex; align-items: center; gap: 10px; padding: 0 6px 8px; }
+.ask .k-find { flex: 1; min-width: 0; }
+.own, .asks { display: flex; flex-wrap: wrap; gap: 8px; padding: 2px 6px 6px 28px; }
+.asks { padding-left: 6px; }
+.presets > .card, .presets .k-picks { margin: 6px; }
+.card.now { border-color: var(--green); }
+.tells { max-height: 160px; overflow: auto; padding: 6px 8px; background: var(--field); }
+.tells p { margin: 0 0 8px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.will { margin: 0; padding: 0 0 0 18px; display: flex; flex-direction: column; gap: 4px; }
+
+/* what agents go by, in a preset's card and in the owner's own lists: a line for each, unfolded under it */
+.told { display: flex; flex-direction: column; gap: 6px; }
+.told > div > .row, .told > form { padding: 0; }
+.told .row { align-items: center; background: none; cursor: default; flex-wrap: wrap; }
+.told .sub { overflow-wrap: anywhere; }
+.told .tells { max-height: 260px; margin: 4px 0 2px; }
+.told .tells p { margin-bottom: 0; }
+.told .tells b { display: block; margin-top: 6px; }
+.mine { padding: 0 6px 6px; }
+.mine h3 { padding: 8px 0 2px; }
+.line { padding: 4px 8px; background: var(--field); font-family: var(--k-mono); overflow-wrap: anywhere; }
+.fields { display: flex; flex-direction: column; gap: 8px; padding: 4px 0 8px; }
+.fields textarea { width: 100%; min-height: 110px; }
+.drop.over { outline: 2px dashed var(--k-cyan); outline-offset: 2px; }
+.parts { display: flex; flex-direction: column; gap: 6px; padding: 4px 6px 10px; }
+.parts label { display: flex; align-items: flex-start; gap: 10px; }
+.parts .x { display: flex; flex-direction: column; min-width: 0; overflow-wrap: anywhere; }
+.parts .why { color: var(--yellow); }
+
+/* links to somewhere else in the Bakery (nav) */
+.lk { color: var(--ink); text-decoration: underline; text-align: left; }
+.sub .lk { color: inherit; }
+.hrow { display: flex; flex-wrap: wrap; align-items: center; gap: 0 8px; color: var(--mute); }
+
+/* this Mac */
+.mname { flex: none; width: 76px; }
+.meter .load { width: 90px; border-color: var(--green); }
+.meter .load i { background: var(--green); }
+.meter.l1 .load, .meter.l1 .load i { border-color: var(--brown); }
+.meter.l1 .load i { background: var(--brown); }
+.meter.l2 .load { border-color: var(--red); }
+.meter.l2 .load i { background: var(--red); }
+.meter.l2 .x, .mbad { color: var(--red); }
+.mact { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; margin: 4px 0 8px; padding: 0 6px; }
+.mrow .x.one { white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
+.mh { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.mnow { color: var(--ink2); font: inherit; }
+.mnum { width: 66px }
+.munit { color: var(--ink2); }
+.mslide { flex: 1; min-width: 120px; accent-color: var(--green); }
+.mfan .meter .x { font-variant-numeric: tabular-nums; }
+.mtemps { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 1px 14px; padding: 0 6px 6px; color: var(--ink2); }
+.mtemps span { display: flex; justify-content: space-between; }
+.mtemps b { font-weight: inherit; color: var(--white); }
+.item.one { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* a question another chat answered: nothing waits there */
+.blk.quiet { flex-direction: row; align-items: flex-start; border-top-color: var(--mute); color: var(--mute); overflow-wrap: anywhere }
+.blk.quiet > span { flex: 1; min-width: 0 }
+.blk.quiet .link { color: var(--warn); text-decoration: underline }
+
+/* plain letters (Settings.text): what a program wrote keeps even letters */
+html[data-text="plain"]:not(.ph) :is(body.term, .cmd) { font-family: var(--k-mono); font-size: 13px }

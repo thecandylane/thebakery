@@ -1,0 +1,11 @@
+{
+  "id": "bakery.calendar",
+  "version": "1.0.0",
+  "title": "Calendar",
+  "publisher": "bakery",
+  "bakery": ">=1.0.0",
+  "platforms": ["darwin", "linux", "win32"],
+  "windows": [{ "id": "main", "page": "index.html", "icon": "today", "color": "blue", "w": 780, "h": 600 }],
+  "widgets": [{ "id": "next", "page": "index.html", "title": "Next event", "w": 240, "h": 160 }],
+  "rights": { "storage": true, "typed": [{ "name": "calendar", "label": "Your calendar (.ics)" }] }
+}

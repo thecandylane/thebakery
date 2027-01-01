@@ -1,0 +1,9 @@
+node_modules/
+shots/
+.shots/
+.tmp/
+
+portal/dist/
+
+# The Mac app and its disk image (desk/mac/build.sh)
+/dist/

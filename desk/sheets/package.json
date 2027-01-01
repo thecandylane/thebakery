@@ -1,0 +1,26 @@
+{
+  "name": "desk-sheets",
+  "private": true,
+  "dependencies": {
+    "@univerjs/core": "1.7.0",
+    "@univerjs/design": "1.7.0",
+    "@univerjs/docs": "1.7.0",
+    "@univerjs/docs-ui": "1.7.0",
+    "@univerjs/engine-formula": "1.7.0",
+    "@univerjs/engine-render": "1.7.0",
+    "@univerjs/sheets": "1.7.0",
+    "@univerjs/sheets-filter": "1.7.0",
+    "@univerjs/sheets-filter-ui": "1.7.0",
+    "@univerjs/sheets-formula": "1.7.0",
+    "@univerjs/sheets-formula-ui": "1.7.0",
+    "@univerjs/sheets-numfmt": "1.7.0",
+    "@univerjs/sheets-numfmt-ui": "1.7.0",
+    "@univerjs/sheets-sort": "1.7.0",
+    "@univerjs/sheets-ui": "1.7.0",
+    "@univerjs/ui": "1.7.0",
+    "exceljs": "4.4.0",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "rxjs": "7.8.2"
+  }
+}

@@ -1,0 +1,10 @@
+# The one program that may make a user namespace for the Bakery's fence, by its own path. Ubuntu's rule for every other program stays (kernel.apparmor_restrict_unprivileged_userns).
+# Goes to /etc/apparmor.d/bakery-bwrap by desk/linux/bakery.sh.
+abi <abi/4.0>,
+include <tunables/global>
+
+profile bakery-bwrap /opt/bakery/bin/bwrap flags=(unconfined) {
+  userns,
+
+  include if exists <local/bakery-bwrap>
+}

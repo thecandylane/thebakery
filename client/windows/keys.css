@@ -1,0 +1,21 @@
+/* Keys: one slot with how it is, then the projects of this Mac on it. Letters, colours and ground are the agent pane's (agent-pane.css). */
+body { padding: 0; height: 100vh; overflow: hidden }
+#app { height: 100%; overflow: auto }
+.ky-slot { padding: 10px 12px; border-bottom: .5px solid var(--k-hair); background: var(--k-navy) }
+.ky-row { display: flex; align-items: center; gap: 8px }
+.ky-nm { font-weight: 600; color: var(--white) }
+.ky-st { color: var(--mute) }
+.ky-st.good { color: var(--gd) }
+.ky-st.bad { color: var(--bd) }
+.ky-bt { display: flex; gap: 6px; margin-left: auto }
+.ky-say { margin: 4px 0 0; color: var(--mute) }
+.ky-slot .ky-say { color: rgba(255, 255, 255, .78) }
+.ky-say.bad { color: var(--bd) }
+.ky-pr { padding: 10px 12px }
+.ky-pr h2 { margin: 0; font: inherit; font-weight: 600; color: var(--ink2) }
+.ky-pr ul { margin: 8px 0 0; padding: 0; list-style: none }
+.ky-pr li label { display: flex; align-items: center; gap: 8px; padding: 3px 0; color: var(--ink); cursor: pointer }
+.ky-pr input:focus-visible { outline: 2px solid var(--yellow); outline-offset: 1px }
+.ky-wrong { margin: 0; padding: 8px 12px }
+.ky-pr + .ky-slot { border-top: .5px solid var(--k-hair) }
+.ky-find { display: block; width: calc(100% - 24px); margin: 10px 12px; background: var(--k-navy) }

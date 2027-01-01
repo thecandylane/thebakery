@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en" data-text="plain">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' blob: data:; connect-src 'self' data:; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<title>Whiteboard</title>
+<link rel="stylesheet" href="../temple.css">
+<link rel="stylesheet" href="../kit.css">
+<link rel="stylesheet" href="window.css">
+<link rel="stylesheet" href="papers.css">
+<link rel="stylesheet" href="boards.css">
+</head>
+<body class="boards papers">
+<aside id="side" aria-label="Boards">
+  <div class="top"><button type="button" id="new" class="k-btn">New</button><button type="button" id="open" class="k-btn ghost">Open</button><button type="button" id="bin" class="k-btn ghost" aria-pressed="false">Bin</button></div>
+  <input id="q" class="k-find" type="search" placeholder="Search" aria-label="Search boards" spellcheck="false" autocomplete="off">
+  <div id="list" role="list"></div>
+</aside>
+<main id="main">
+  <header id="head">
+    <button type="button" id="fold" class="cb-i" aria-label="Boards" aria-expanded="true"></button>
+    <input id="title" aria-label="Title" spellcheck="false" autocomplete="off" maxlength="200">
+    <span id="saved" role="status"></span>
+    <button type="button" id="move" class="k-btn ghost" hidden></button>
+    <button type="button" id="more" class="cb-i" aria-label="Board" aria-haspopup="menu" aria-expanded="false"></button>
+  </header>
+  <div id="tools" role="toolbar" aria-label="Draw"></div>
+  <div id="say" role="status" hidden></div>
+  <div id="room">
+    <div id="paper"><div id="ed" role="application" aria-label="Board"></div><div id="foot"><span id="count"></span><span id="zoom"></span></div></div>
+    <p id="none" class="none" hidden>No board</p>
+    <aside id="old" aria-label="Versions" hidden></aside>
+  </div>
+</main>
+<input id="in" type="file" accept=".excalidraw" multiple hidden>
+<input id="pics" type="file" accept="image/png,image/jpeg,image/gif,image/webp,image/svg+xml" multiple hidden>
+<script type="module" src="boards.ts"></script>
+</body>
+</html>

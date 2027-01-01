@@ -1,0 +1,12 @@
+Vendored files of the website alone. Each is saved byte for byte as in the package; portal.check.ts looks at the sha256 of each.
+
+sqlite/sqlite3.js, sqlite/sqlite3.wasm, sqlite/LICENSE.txt
+  url:       https://registry.npmjs.org/@sqlite.org/sqlite-wasm/-/sqlite-wasm-3.55.0-build1.tgz
+  integrity: sha512-2ajHNbyUy2uYQRSRJzHOV/AofeV2Cf0EuXg/3oCvlvJa7QXurx2BEn5YiDsCpnUcilXbtc178Tf5um1ZpYZ5BA==
+  version:   @sqlite.org/sqlite-wasm 3.55.0-build1 (Apache-2.0; SQLite itself is in the public domain)
+  note:      they are dist/sqlite3-bundler-friendly-CKJF5XEn.mjs, dist/sqlite3.wasm and dist/LICENSE.md. build.ts joins the first into the worker of the Database app (sqlite.ts)
+
+sha256
+  0e477752267338eb6349017ec47b3caaad78323df6a31f165b46a95d20b9811e  sqlite/LICENSE.txt
+  95029f9310456109eb7bc51e62ff1321ec712b35cd992b5322d0f543e978edd9  sqlite/sqlite3.js
+  179b9ead9276152427a51ff88a9e670fb35a13ff432713f9fdf0a4788ecdb3b5  sqlite/sqlite3.wasm

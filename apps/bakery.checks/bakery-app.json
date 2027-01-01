@@ -1,0 +1,10 @@
+{
+  "id": "bakery.checks",
+  "version": "1.0.0",
+  "title": "Checks",
+  "publisher": "bakery",
+  "bakery": ">=1.0.0",
+  "platforms": ["darwin", "linux", "win32"],
+  "windows": [{ "id": "main", "page": "index.html", "icon": "sonar", "color": "lcyan", "w": 520, "h": 560 }],
+  "rights": { "read": ["checks", "check-lines"], "do": ["nav"] }
+}

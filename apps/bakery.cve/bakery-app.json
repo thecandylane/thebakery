@@ -1,0 +1,14 @@
+{
+  "id": "bakery.cve",
+  "version": "1.0.0",
+  "title": "CVE lookup",
+  "publisher": "bakery",
+  "bakery": ">=1.0.0",
+  "platforms": ["darwin", "linux", "win32"],
+  "windows": [{ "id": "main", "page": "index.html", "icon": "bomb", "color": "red", "w": 640, "h": 620 }],
+  "widgets": [{ "id": "tile", "page": "index.html", "title": "CVE watch list", "icon": "bomb", "color": "red", "w": 240, "h": 180 }],
+  "rights": {
+    "storage": true,
+    "net": ["cveawg.mitre.org", "services.nvd.nist.gov", "raw.githubusercontent.com", "api.first.org", "api.osv.dev"]
+  }
+}

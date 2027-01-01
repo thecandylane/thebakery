@@ -1,0 +1,22 @@
+# Paseo, which runs the agents. Goes to /etc/systemd/system by desk/linux/bakery.sh. The fence is tried from inside before each start: where it does not hold, nothing starts.
+[Unit]
+Description=The Bakery: Paseo, the agents' engine
+After=network-online.target apparmor.service
+Wants=network-online.target
+StartLimitIntervalSec=0
+
+[Service]
+Type=simple
+User=bakery
+Group=bakery
+WorkingDirectory=/home/bakery
+UMask=0077
+Environment=HOME=/home/bakery SHELL=/bin/bash LANG=C.UTF-8 NODE_NO_WARNINGS=1 BAKERY_SERVICE=1
+Environment=PATH=/home/bakery/.paseo/bakery-fence/outside:/home/bakery/.local/bin:/opt/bakery/current/tools/bin:/opt/bakery/current/node/bin:/usr/local/bin:/usr/bin:/bin
+ExecStartPre=/opt/bakery/current/node/bin/node /opt/bakery/current/code/desk/linux/prove.ts --quiet
+ExecStart=/opt/bakery/current/tools/bin/paseo daemon run
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

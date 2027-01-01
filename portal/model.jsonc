@@ -1,0 +1,25 @@
+// The free model: one Worker for POST /try/chat, on its workers.dev address, for the page at ORIGIN only. No files.
+// ONLY for the account on the Workers Free plan: there a call fails when the day's free amount is used up. On a paid plan the same call costs money.
+// How, with the account's own profile (wrangler auth create <profile>); a CLOUDFLARE_API_TOKEN in the environment would win over --profile, so take it out:
+// 1. The account's workers.dev name, before the first deploy. Set it yourself: a deploy with no terminal fails without one, or takes a name by itself when it sees an agent.
+//    PUT https://api.cloudflare.com/client/v4/accounts/<account>/workers/subdomain with {"subdomain":"<name>"}, a GET there says what it is now.
+//    https://developers.cloudflare.com/api/resources/workers/subresources/subdomains/methods/update/ ("Create a Workers Subdomain").
+//    By hand: Workers & Pages, Your subdomain, Change: https://developers.cloudflare.com/workers/configuration/routing/workers-dev/.
+//    Everyone can read it in the page: never a person's name or a mail address.
+// 2. wrangler deploy -c portal/model.jsonc --var ORIGIN:https://<the site's host name> --profile <profile> --secrets-file <a JSON file outside this repo with TURNSTILE_SECRET>
+//    Without --var it answers the page at example.com only, so nobody's. --var wins over the line in here.
+// Read 2026-12-26 and 27, under https://developers.cloudflare.com: /workers/wrangler/profiles/, /workers/configuration/secrets/, /workers/runtime-apis/bindings/rate-limit (10 or 60 seconds only, so not for an hour),
+// /durable-objects/platform/pricing/ (free plan), /workers-ai/platform/pricing/ and /errors/ (3036), /workers-ai/models/gemma-4-26b-a4b-it/, /turnstile/get-started/server-side-validation/.
+{
+  "name": "the-bakery-model",
+  "main": "worker.ts",
+  "compatibility_date": "2026-12-26",
+  "workers_dev": true,
+  "preview_urls": false,
+  "vars": { "ORIGIN": "https://bakery.example.com", "PROVIDER": "workers-ai", "MODEL": "@cf/google/gemma-4-26b-a4b-it" },
+  "secrets": { "required": ["TURNSTILE_SECRET"] },
+  "ai": { "binding": "AI" },
+  "durable_objects": { "bindings": [{ "name": "VISITS", "class_name": "Visits" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Visits"] }],
+  "observability": { "enabled": false } // no log of the calls
+}

@@ -1,0 +1,13 @@
+{
+  "id": "bakery.deps",
+  "version": "1.0.0",
+  "title": "Dependency check",
+  "publisher": "bakery",
+  "bakery": ">=1.0.0",
+  "platforms": ["darwin"],
+  "windows": [{ "id": "main", "page": "index.html", "icon": "crawler", "color": "yellow", "w": 620, "h": 580 }],
+  "rights": {
+    "files": [{ "name": "lock", "label": "Your lock file", "pick": "file" }],
+    "net": ["api.osv.dev"]
+  }
+}

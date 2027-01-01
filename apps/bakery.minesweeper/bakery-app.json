@@ -1,0 +1,10 @@
+{
+  "id": "bakery.minesweeper",
+  "version": "1.0.0",
+  "title": "Minesweeper",
+  "publisher": "bakery",
+  "bakery": ">=1.0.0",
+  "platforms": ["darwin", "linux", "win32"],
+  "windows": [{ "id": "main", "page": "index.html", "icon": "urchins", "color": "red", "w": 420, "h": 520 }],
+  "rights": { "storage": true }
+}

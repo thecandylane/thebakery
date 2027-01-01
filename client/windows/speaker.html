@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en" data-text="plain">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' blob: data:; connect-src 'self' data:; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<title>Speaker</title>
+<link rel="stylesheet" href="../temple.css">
+<link rel="stylesheet" href="../kit.css">
+<link rel="stylesheet" href="window.css">
+<link rel="stylesheet" href="speaker.css">
+</head>
+<body class="speaker">
+<header><span id="time" role="timer" aria-label="Time of the talk">0:00</span><button type="button" id="again" class="k-btn ghost sm">From zero</button><span id="count" role="status"></span><span id="clock"></span></header>
+<main>
+  <div id="now" aria-label="This slide"></div>
+  <aside><h2>Next</h2><div id="next"></div><h2>Notes</h2><div id="notes" tabindex="0"></div></aside>
+</main>
+<footer><button type="button" id="back" class="k-btn">Back</button><button type="button" id="on" class="k-btn go">Next</button><button type="button" id="black" class="k-btn" aria-pressed="false">Black</button><button type="button" id="end" class="k-btn stop">End</button></footer>
+<p id="none" hidden>No talk is on</p>
+<script type="module" src="speaker.ts"></script>
+</body>
+</html>

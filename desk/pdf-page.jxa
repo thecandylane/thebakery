@@ -1,0 +1,19 @@
+// One page of a pdf as a picture, by the system's own drawing (CoreGraphics): osascript -l JavaScript pdf-page.jxa <file> <page, from 1> <width> <out.png>. Says how many pages there are.
+// It draws and does nothing else: no script, link, form or attachment of the file is followed. media.ts runs it with no network and one folder to write in.
+ObjC.import('Foundation'); ObjC.import('CoreGraphics'); ObjC.import('ImageIO');
+function run([file, page, width, out]) {
+  const url = (p) => $.NSURL.fileURLWithPath(p), doc = $.CGPDFDocumentCreateWithURL(url(file)), pages = Number($.CGPDFDocumentGetNumberOfPages(doc)) || 0;
+  if (!pages || !$.CGPDFDocumentIsUnlocked(doc)) return '0';
+  if (!(Number(page) >= 1 && Number(page) <= pages)) return '0';
+  const p = $.CGPDFDocumentGetPage(doc, Number(page)), box = $.CGPDFPageGetBoxRect(p, $.kCGPDFCropBox), turned = Math.abs($.CGPDFPageGetRotationAngle(p) % 180) === 90;
+  const w = turned ? box.size.height : box.size.width, h = turned ? box.size.width : box.size.height;
+  if (!(w > 0) || !(h > 0)) return '0';
+  const by = Math.min(Number(width) / w, 8000 / h), W = Math.max(1, Math.round(w * by)), H = Math.max(1, Math.round(h * by)), rgb = $.CGColorSpaceCreateDeviceRGB(), c = $.CGBitmapContextCreate(null, W, H, 8, 0, rgb, $.kCGImageAlphaPremultipliedLast);
+  $.CGContextSetRGBFillColor(c, 1, 1, 1, 1); $.CGContextFillRect(c, $.CGRectMake(0, 0, W, H));
+  $.CGContextScaleCTM(c, by, by);   // CoreGraphics' own fit never makes a page larger
+  $.CGContextConcatCTM(c, $.CGPDFPageGetDrawingTransform(p, $.kCGPDFCropBox, $.CGRectMake(0, 0, w, h), 0, true));
+  $.CGContextDrawPDFPage(c, p);
+  const to = $.CGImageDestinationCreateWithURL(url(out), $('public.png'), 1, null);
+  $.CGImageDestinationAddImage(to, $.CGBitmapContextCreateImage(c), null);
+  return $.CGImageDestinationFinalize(to) ? String(pages) : '0';
+}

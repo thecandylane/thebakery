@@ -1,0 +1,20 @@
+/* Slides. Around the slide it is the desk's look (papers.css, kit.css); a slide has the look of its deck. */
+.slides #paper { flex: 1; min-width: 0; display: flex } .slides #desk { flex: 1; min-width: 0; display: flex; flex-direction: column }
+.slides #none { flex: 1; padding: 14px 12px }
+.slides #tools { row-gap: 6px } .slides #tools .k-seg svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round } .slides #tools .k-seg > button { padding: 0 6px } .slides #tools .two { display: flex; gap: inherit }
+.slides #play { flex: none }
+#strip { flex: none; width: 168px; overflow: auto; padding: 5px 8px 5px 4px; border-right: .5px solid var(--k-hair); outline: 0; user-select: none; -webkit-user-select: none } .thin #strip { width: 108px; padding-right: 8px }
+.sl { position: relative; display: flex; align-items: flex-start; gap: 4px; padding: 5px 2px 5px 0; content-visibility: auto; contain-intrinsic-size: auto 92px }
+.sl .nr { flex: none; width: 22px; color: var(--mute); font-size: 13px; line-height: 16px; text-align: right; font-variant-numeric: tabular-nums } .sl .nr.bad { color: var(--warn) } .sl .k-page { flex: 1; min-width: 0; touch-action: pan-y }
+.sl.before::before, .sl.after::after { content: ''; position: absolute; left: 26px; right: 0; height: 3px; background: var(--yellow) } .sl.before::before { top: 0 } .sl.after::after { bottom: 0 } .sl.goes .k-page { opacity: .5 }
+.slides #ed { flex: 1; min-height: 0; position: relative; overflow: hidden; outline: 0; touch-action: none; user-select: none; -webkit-user-select: none; cursor: crosshair }
+#ed:focus-visible { outline: 0; box-shadow: none } #ed[data-tool="select"] { cursor: default } #ed[data-tool="text"] { cursor: text } #ed[data-tool="hand"], #ed.grabs { cursor: grab } #ed.pans { cursor: grabbing } #ed [data-h] { cursor: move }
+.bd { display: block; width: 100%; height: 100% }
+.bd-words:focus-visible { box-shadow: none } .bd-words { position: absolute; margin: 0; padding: 0; border: 0; border-radius: 0; outline: 0; resize: none; overflow: hidden; user-select: text; -webkit-user-select: text; white-space: pre-wrap; overflow-wrap: break-word }
+.bd-points:focus-visible { box-shadow: none } .bd-points { position: absolute; margin: 0; padding: 0; outline: 0; user-select: text; -webkit-user-select: text; overflow-wrap: break-word; white-space: pre-wrap }
+.bd-points > div { position: relative; padding-left: 1.1em; margin-bottom: .45em } .bd-points > [data-l="1"] { padding-left: 2.2em } .bd-points > [data-l="2"] { padding-left: 3.3em } .bd-points > [data-l="3"] { padding-left: 4.4em }
+.bd-points > div::before { content: ''; position: absolute; left: .48em; top: .62em; width: .24em; height: .24em; margin: -.12em; border-radius: 50%; background: var(--dot) } .bd-points > div:not([data-l="0"])::before { width: .17em; height: .17em; margin: -.085em } .bd-points > [data-l="1"]::before { left: 1.58em } .bd-points > [data-l="2"]::before { left: 2.68em } .bd-points > [data-l="3"]::before { left: 3.78em }
+#notes { flex: none; width: auto; height: 58px; margin: 0 12px 4px; padding: 5px 8px; resize: vertical; min-height: 34px; max-height: 40vh }
+.slides #foot { display: flex; align-items: center; gap: 10px; min-height: 28px; white-space: nowrap } #over { display: flex; align-items: center; gap: 8px; color: var(--warn) } #zoom { margin-left: auto; display: flex; align-items: center; gap: 4px } #zoom .share { min-width: 44px; text-align: center; font-variant-numeric: tabular-nums }
+/* the talk */
+.play { position: fixed; inset: 0; z-index: 9000; background: #000; outline: 0 } .play.idle { cursor: none } .play .page, .play svg { display: block; width: 100%; height: 100% } .play > p { margin: 0; padding: 24px; color: #8a8f98; font-size: 18px } .play [hidden] { display: none !important }

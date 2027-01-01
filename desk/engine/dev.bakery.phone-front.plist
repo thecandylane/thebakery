@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- A Mac that runs agents without a screen: what the phone loads and talks to (desk/phone-front.ts), as the account _bakeryphone, which does nothing else. Code, page and node are root's: a copy, made and put in place by the steps in desk/phone-pack.ts.
+     Goes to /Library/LaunchDaemons, root:wheel, mode 644, with MINI_NAME replaced by this machine's full Tailscale name. Nothing in here may lie in a home folder.
+     launchd itself holds 127.0.0.1:47912 and hands the open socket over as file 0 (inetdCompatibility, Wait). So while the front is down or restarts a visitor waits, and no other program can take the port and be the page.
+     That ends when this service is unloaded: turn Tailscale off first, and on last. Umask 63 is 077. -->
+<plist version="1.0">
+<dict>
+  <key>Label</key><string>dev.bakery.phone-front</string>
+  <key>UserName</key><string>_bakeryphone</string>
+  <key>GroupName</key><string>_bakeryphone</string>
+  <key>WorkingDirectory</key><string>/private/var/db/bakery-phone</string>
+  <key>ProgramArguments</key>
+  <array><string>/Library/Bakery/phone/bin/node</string><string>/Library/Bakery/phone/front/desk/phone-front.ts</string></array>
+  <key>EnvironmentVariables</key>
+  <dict>
+    <key>HOME</key><string>/private/var/db/bakery-phone</string>
+    <key>PATH</key><string>/usr/bin:/bin</string>
+    <key>LANG</key><string>en_US.UTF-8</string>
+    <key>NODE_NO_WARNINGS</key><string>1</string>
+    <key>BAKERY_PHONE_NAME</key><string>MINI_NAME</string>
+  </dict>
+  <key>Sockets</key>
+  <dict>
+    <key>Door</key>
+    <dict>
+      <key>SockNodeName</key><string>127.0.0.1</string>
+      <key>SockServiceName</key><string>47912</string>
+      <key>SockFamily</key><string>IPv4</string>
+      <key>SockType</key><string>stream</string>
+    </dict>
+  </dict>
+  <key>inetdCompatibility</key><dict><key>Wait</key><true/></dict>
+  <key>Umask</key><integer>63</integer>
+  <key>RunAtLoad</key><true/>
+  <key>KeepAlive</key><true/>
+  <key>ProcessType</key><string>Interactive</string>
+  <key>ThrottleInterval</key><integer>30</integer>
+  <key>StandardOutPath</key><string>/private/var/db/bakery-phone/log</string>
+  <key>StandardErrorPath</key><string>/private/var/db/bakery-phone/log</string>
+</dict>
+</plist>

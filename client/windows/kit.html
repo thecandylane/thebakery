@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en" data-text="plain" data-win="glass">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Kit</title>
+<link rel="stylesheet" href="../temple.css"><link rel="stylesheet" href="../kit.css"><link rel="stylesheet" href="../kit.choice.css">
+<style>
+body { margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(540px, 100%), 1fr)); min-height: 100vh; font: 15px/20px system-ui }
+main { display: grid; grid-template-columns: 100px minmax(0, 1fr); gap: 16px 14px; align-content: start; align-items: center; padding: 22px 26px; color: #EAF4FF; background: linear-gradient(160deg, #14507C, #0A2C5E 55%, #0B1E46) }
+main[data-win="paper"] { color: #1b1b1b; background: #fff }
+main > b { font-weight: 600 } .r { display: flex; flex-wrap: wrap; gap: 8px; align-items: center }
+.k-menu { position: static !important; width: 200px } .k-tip { position: static !important }
+</style>
+</head>
+<body><main>
+<b>Toggle bar</b><div class="r"><span class="k-seg" role="radiogroup"><button role="radio" aria-checked="false">Machine</button><button role="radio" aria-checked="true">Project</button></span><span class="k-seg" role="radiogroup"><button role="radio" aria-checked="true">Due</button><button role="radio" aria-checked="false">Board</button><button role="radio" aria-checked="false">List</button></span></div>
+<b>Filter bar</b><div class="k-fb" style="width:250px"></div>
+<b>Chip</b><div class="r"><button class="k-chip">:5173</button><button class="k-chip" aria-pressed="true">main</button><button class="k-chip" disabled>:8080</button></div>
+<b>Button</b><div class="r"><button class="k-btn">Open</button><button class="k-btn go">Save</button><button class="k-btn warn">New</button><button class="k-btn stop">Stop</button><button class="k-btn ghost">Cancel</button></div>
+<b>Small button</b><div class="r"><button class="k-btn sm">Open</button><button class="k-btn go sm">Save</button><button class="k-btn ghost sm">Cancel</button><button class="k-btn sm" disabled>Off</button></div>
+<b>Big button</b><div class="r"><button class="k-btn big" style="width:96px;min-height:72px"><i data-pic="term" data-size="2"></i>Terminal</button></div>
+<b>Icon button</b><div class="r"><button class="cb-i" aria-label="Add"><i data-pic="plus"></i></button><button class="cb-i go" aria-label="Send"><i data-pic="send"></i></button><button class="cb-i red" aria-label="Stop"><i data-pic="halt"></i></button><button class="cb-i" aria-pressed="true">B</button><button class="cb-i sm" aria-label="Again"><i data-pic="reload"></i></button><button class="cb-i sm" aria-label="More">⋯</button><button class="cb-i sm" aria-label="Close">✕</button></div>
+<b>Switch</b><div class="r"><button class="k-sw" role="switch" aria-checked="true" aria-label="on"></button><button class="k-sw" role="switch" aria-checked="false" aria-label="off"></button></div>
+<b>Tick</b><div class="r"><input class="k-tick" type="checkbox" checked aria-label="on"><input class="k-tick" type="checkbox" aria-label="off"><input class="k-tick" type="checkbox" disabled aria-label="cannot"></div>
+<b>Picker</b><div class="r"><button class="k-sel"><span class="k-t">Mac mini</span><span class="k-ar">▾</span></button></div>
+<b>Field</b><div class="r"><input class="k-find" style="width:180px" placeholder="Search" aria-label="Search"><input class="k-find sm" style="width:90px" value="Small" aria-label="Small"></div>
+<b>Tabs</b><div class="k-tabs" role="tablist"><button class="k-tab" role="tab" aria-selected="true"><span class="tt">Files</span></button><button class="k-tab" role="tab" aria-selected="false"><span class="tt">Changes</span></button><span class="k-tab" role="tab" aria-selected="false" tabindex="0"><span class="tt">Notes</span><button class="k-x" aria-label="Close">×</button></span></div>
+<b>Page</b><div class="r"><button class="k-page" style="width:96px" aria-selected="true" aria-label="Slide 1"><svg viewBox="0 0 16 9"><path fill="#fff" d="M0 0h16v9H0z"/></svg></button><button class="k-page" style="width:96px" aria-selected="false" aria-label="Slide 2"><svg viewBox="0 0 16 9"><path fill="#fff" d="M0 0h16v9H0z"/></svg></button><button class="k-page dim" style="width:96px" aria-selected="false" aria-label="Slide 3, hidden"><svg viewBox="0 0 16 9"><path fill="#fff" d="M0 0h16v9H0z"/></svg></button></div>
+<b>Bar</b><div class="r"><span class="k-bar" role="progressbar" aria-label="Test" aria-valuenow="67" style="--of:.67;width:180px"></span><span class="k-bar" role="progressbar" aria-label="Joined" aria-valuenow="33" style="--of:.33;--bar:#FF8CFF;width:120px"></span></div>
+<b>Choice</b><div class="k-picks" role="radiogroup" aria-label="Choice"><button class="k-pick" role="radio" aria-checked="true"><i data-pic="term"></i><span class="k-nm">Claude Code</span><span class="k-nt">Your own plan</span><span class="k-st good">Signed in</span></button><button class="k-pick" role="radio" aria-checked="false"><i data-pic="term"></i><span class="k-nm">Codex</span><span class="k-st">Not here yet</span></button></div>
+<b>Choice with pictures</b><div class="k-picks pics" role="radiogroup" aria-label="Choice with pictures"><button class="k-pick" role="radio" aria-checked="true"><svg viewBox="0 0 16 9"><path fill="#2389C4" d="M0 0h16v9H0z"/><path fill="#E8A860" d="M0 7h16v2H0z"/></svg><span class="k-nm">Day</span></button><button class="k-pick" role="radio" aria-checked="false"><svg viewBox="0 0 16 9"><path fill="#0A1030" d="M0 0h16v9H0z"/><path fill="#FFFFFF" d="M11 1h2v2h-2z"/></svg><span class="k-nm">Night</span></button></div>
+<b>Main button</b><div class="r"><button class="k-btn main">Next</button><button class="k-btn main" disabled>Off</button></div>
+<b>Menu</b><div class="k-menu"><button class="k-mi"><span class="k-ck">✓</span>MacBook</button><button class="k-mi"><span class="k-ck"></span>Mac mini</button><button class="k-mi"><span class="k-ck"></span>Server</button></div>
+<b>Tip</b><div class="r"><div class="k-tip">SUM(number1, <b>[number2]</b>, ...)</div></div>
+</main>
+<main data-win="paper">
+<b>Toggle bar</b><div class="r"><span class="k-seg" role="radiogroup"><button role="radio" aria-checked="false">Machine</button><button role="radio" aria-checked="true">Project</button></span><span class="k-seg" role="radiogroup"><button role="radio" aria-checked="true">Due</button><button role="radio" aria-checked="false">Board</button><button role="radio" aria-checked="false">List</button></span></div>
+<b>Filter bar</b><div class="k-fb" style="width:250px"></div>
+<b>Chip</b><div class="r"><button class="k-chip">:5173</button><button class="k-chip" aria-pressed="true">main</button><button class="k-chip" disabled>:8080</button></div>
+<b>Button</b><div class="r"><button class="k-btn">Open</button><button class="k-btn go">Save</button><button class="k-btn warn">New</button><button class="k-btn stop">Stop</button><button class="k-btn ghost">Cancel</button></div>
+<b>Small button</b><div class="r"><button class="k-btn sm">Open</button><button class="k-btn go sm">Save</button><button class="k-btn ghost sm">Cancel</button><button class="k-btn sm" disabled>Off</button></div>
+<b>Big button</b><div class="r"><button class="k-btn big" style="width:96px;min-height:72px"><i data-pic="term" data-size="2"></i>Terminal</button></div>
+<b>Icon button</b><div class="r"><button class="cb-i" aria-label="Add"><i data-pic="plus"></i></button><button class="cb-i go" aria-label="Send"><i data-pic="send"></i></button><button class="cb-i red" aria-label="Stop"><i data-pic="halt"></i></button><button class="cb-i" aria-pressed="true">B</button><button class="cb-i sm" aria-label="Again"><i data-pic="reload"></i></button><button class="cb-i sm" aria-label="More">⋯</button><button class="cb-i sm" aria-label="Close">✕</button></div>
+<b>Switch</b><div class="r"><button class="k-sw" role="switch" aria-checked="true" aria-label="on"></button><button class="k-sw" role="switch" aria-checked="false" aria-label="off"></button></div>
+<b>Tick</b><div class="r"><input class="k-tick" type="checkbox" checked aria-label="on"><input class="k-tick" type="checkbox" aria-label="off"><input class="k-tick" type="checkbox" disabled aria-label="cannot"></div>
+<b>Picker</b><div class="r"><button class="k-sel"><span class="k-t">Mac mini</span><span class="k-ar">▾</span></button></div>
+<b>Field</b><div class="r"><input class="k-find" style="width:180px" placeholder="Search" aria-label="Search"><input class="k-find sm" style="width:90px" value="Small" aria-label="Small"></div>
+<b>Tabs</b><div class="k-tabs" role="tablist"><button class="k-tab" role="tab" aria-selected="true"><span class="tt">Files</span></button><button class="k-tab" role="tab" aria-selected="false"><span class="tt">Changes</span></button><span class="k-tab" role="tab" aria-selected="false" tabindex="0"><span class="tt">Notes</span><button class="k-x" aria-label="Close">×</button></span></div>
+<b>Page</b><div class="r"><button class="k-page" style="width:96px" aria-selected="true" aria-label="Slide 1"><svg viewBox="0 0 16 9"><path fill="#fff" d="M0 0h16v9H0z"/></svg></button><button class="k-page" style="width:96px" aria-selected="false" aria-label="Slide 2"><svg viewBox="0 0 16 9"><path fill="#fff" d="M0 0h16v9H0z"/></svg></button><button class="k-page dim" style="width:96px" aria-selected="false" aria-label="Slide 3, hidden"><svg viewBox="0 0 16 9"><path fill="#fff" d="M0 0h16v9H0z"/></svg></button></div>
+<b>Bar</b><div class="r"><span class="k-bar" role="progressbar" aria-label="Test" aria-valuenow="67" style="--of:.67;width:180px"></span><span class="k-bar" role="progressbar" aria-label="Joined" aria-valuenow="33" style="--of:.33;--bar:#FF8CFF;width:120px"></span></div>
+<b>Choice</b><div class="k-picks" role="radiogroup" aria-label="Choice"><button class="k-pick" role="radio" aria-checked="true"><i data-pic="term"></i><span class="k-nm">Claude Code</span><span class="k-nt">Your own plan</span><span class="k-st good">Signed in</span></button><button class="k-pick" role="radio" aria-checked="false"><i data-pic="term"></i><span class="k-nm">Codex</span><span class="k-st">Not here yet</span></button></div>
+<b>Choice with pictures</b><div class="k-picks pics" role="radiogroup" aria-label="Choice with pictures"><button class="k-pick" role="radio" aria-checked="true"><svg viewBox="0 0 16 9"><path fill="#2389C4" d="M0 0h16v9H0z"/><path fill="#E8A860" d="M0 7h16v2H0z"/></svg><span class="k-nm">Day</span></button><button class="k-pick" role="radio" aria-checked="false"><svg viewBox="0 0 16 9"><path fill="#0A1030" d="M0 0h16v9H0z"/><path fill="#FFFFFF" d="M11 1h2v2h-2z"/></svg><span class="k-nm">Night</span></button></div>
+<b>Main button</b><div class="r"><button class="k-btn main">Next</button><button class="k-btn main" disabled>Off</button></div>
+<b>Menu</b><div class="k-menu"><button class="k-mi"><span class="k-ck">✓</span>MacBook</button><button class="k-mi"><span class="k-ck"></span>Mac mini</button><button class="k-mi"><span class="k-ck"></span>Server</button></div>
+<b>Tip</b><div class="r"><div class="k-tip">SUM(number1, <b>[number2]</b>, ...)</div></div>
+</main>
+<script type="module">
+import { markEl } from '../marks.ts';
+import { bake } from '../bake-icons.ts';
+for (const bar of document.querySelectorAll('.k-fb')) for (const [s, n] of [['needs', 3], ['done', 1], ['working', 3], ['idle', 0]]) { const b = document.createElement('button'), t = document.createElement('span'); b.className = `k-chip${n ? '' : ' none'}`; b.setAttribute('aria-pressed', String(s === 'working')); t.textContent = n; b.append(markEl(s), t); bar.append(b); }
+for (const i of document.querySelectorAll('[data-pic]')) i.replaceWith(bake(i.dataset.pic, Number(i.dataset.size ?? 1.6)));
+</script>
+</body></html>

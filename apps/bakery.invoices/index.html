@@ -1,0 +1,191 @@
+<style>
+  html { background: #0A1234; color: #D4EEFF; color-scheme: dark }   /* dark, as the desk's own windows; paper is white */
+  [hidden] { display: none !important }
+  body { display: flex; flex-direction: column }
+  .btn { min-height: 34px } .btn.alt, .btn[aria-pressed="false"] { background: #26325C; border-color: #26325C; color: var(--white) } .btn[aria-pressed="true"] { border-color: #B8C9E0 }
+  #bar, .foot { display: flex; flex-wrap: wrap; gap: 8px; align-items: center } #bar { padding: 8px 12px; border-bottom: 1px solid #B8C9E0 } #bar .btn.first { margin-left: auto }
+  main { flex: 1; min-height: 0; overflow: auto; padding: 12px }
+  #news { padding: 4px 12px; border-top: 1px solid rgba(184, 201, 224, .25); color: #B8C9E0; display: flex; flex-wrap: wrap; gap: 0 12px } #news:empty { display: none }
+  .link { font: inherit; padding: 0; border: 0; background: none; color: #B8C9E0; text-decoration: underline; cursor: pointer }
+  h1, h2 { font: inherit; color: var(--white); margin: 0 0 10px } p { margin: 0 0 10px }
+
+  .item { display: grid; grid-template-columns: 70px 1fr auto 80px; gap: 0 12px; width: 100%; min-height: 40px; align-items: center; padding: 4px 6px; font: inherit; color: inherit; text-align: left; background: none; border: 0; border-bottom: 1px solid rgba(184, 201, 224, .25); cursor: pointer } .item:hover { background: rgba(184, 201, 224, .15) }
+  .item span { min-width: 0; overflow-wrap: anywhere } .item .money { white-space: nowrap; font-variant-numeric: tabular-nums } .late { color: #FF8A8A } .soft { color: #B8C9E0 }
+
+  label { display: block; margin-bottom: 10px } input, select, textarea { display: block; width: 100%; min-height: 34px; padding: 4px 8px; border: 1px solid #B8C9E0; background: #050A20; color: var(--white) } textarea { min-height: 76px; resize: vertical }
+  [aria-invalid="true"] { border: 2px solid #FF8A8A } .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 0 12px }
+  .line { display: grid; grid-template-columns: 1fr 80px 100px 70px 110px 34px; gap: 6px; align-items: center; margin-bottom: 6px } .line .sum { text-align: right; color: var(--white); font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden }
+  .heads { color: #B8C9E0; margin-bottom: 2px } .line label { margin: 0; color: #B8C9E0 } .cap { display: none } .wrong { color: #FF8A8A } .wrong:empty { display: none } ::placeholder { color: #B8C9E0; opacity: 1 } #sums { margin: 12px 0 12px auto; width: min(320px, 100%) } #sums div { display: flex; justify-content: space-between; color: var(--white); padding: 2px 0; font-variant-numeric: tabular-nums } #sums .all { border-top: 2px solid #B8C9E0; font-weight: bold }
+  dialog { width: min(440px, calc(100vw - 16px)); max-height: calc(100vh - 16px); overflow: auto; padding: 12px 14px; border: 1px solid #B8C9E0; background: #0A1234; color: #D4EEFF } dialog::backdrop { background: rgba(0, 0, 0, .6) }
+  .paper { margin: 12px 0; padding: 28px; border: 1px solid rgba(184, 201, 224, .25) }
+  @media (max-width: 559px) {
+    .item { grid-template-columns: 52px 1fr auto } .item .state { grid-column: 2 / 4; text-align: right }
+    .heads { display: none } .cap { display: block } .line { grid-template-columns: 1fr 1fr 1fr 34px; padding-bottom: 8px; border-bottom: 1px solid rgba(184, 201, 224, .25) } .line .what { grid-column: 1 / 5 } .line .sum { grid-column: 1 / 4 } .paper { padding: 14px }
+  }
+</style>
+<!-- How an invoice looks, here and in the file that is saved: the script puts these same words into it. -->
+<style id="paper">
+  .paper { font: 14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; color: #000; background: #FFF; overflow-wrap: anywhere }
+  .paper h1 { font: bold 24px/1.2 system-ui, -apple-system, "Segoe UI", sans-serif; margin: 0 0 20px; color: #000 }
+  .paper p { margin: 0 } .paper .lines { white-space: pre-line } .paper .top { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 20px 40px; margin-bottom: 24px } .paper .top > div { flex: 1 1 200px } .paper .small { color: #555; font-size: 12px }
+  .paper table { width: 100%; border-collapse: collapse; margin-bottom: 20px } .paper th { text-align: left; font-weight: normal; font-size: 12px; color: #555; border-bottom: 1px solid #000 } .paper th, .paper td { padding: 6px 0 6px 10px; vertical-align: top } .paper th:first-child, .paper td:first-child { padding-left: 0 } .paper td { border-bottom: 1px solid #CCC }
+  .paper .n { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums } .paper tr { break-inside: avoid } .paper tfoot td { border: 0; padding-bottom: 0 } .paper tfoot tr:last-child td { font-weight: bold; font-size: 16px } .paper .void { font-weight: bold; margin-bottom: 12px }
+  @media (max-width: 559px) { .paper { font-size: 12px } .paper th, .paper td { padding-left: 6px } }
+  @media print { @page { margin: 18mm } }
+</style>
+
+<div id="bar"><button class="btn" data-view="list">Invoices</button><button class="btn" data-view="clients">Clients</button><button class="btn alt" id="me">Your details</button><button class="btn first" id="new">New invoice</button></div>
+<main id="main"></main>
+<div id="news" role="status"></div>
+<dialog id="ask" aria-labelledby="ask-title"><h2 id="ask-title"></h2><div id="ask-fields"></div><p class="wrong" id="ask-wrong" role="alert"></p><div class="foot"><button class="btn" id="ask-save">Save</button><button class="btn alt" id="ask-cancel">Cancel</button><button class="btn alt" id="ask-remove">Remove</button></div></dialog>
+
+<script>
+  // ==== Part 1: money and numbers. Nothing in this part touches the page, so the check runs it by itself (desk/e2e/app-invoices.mjs).
+  //
+  // Money is whole cents, and never a number with a point in it: 0.1 + 0.2 is not 0.3 for a computer. Words become whole numbers by their digits, and nothing is ever divided but in rounded().
+  //   price   cents                    12.50 is 1250
+  //   amount  thousandths              1.5 hours are 1500
+  //   tax     hundredths of a percent  19 % are 1900
+  const wholeFrom = (text, places, most, minus = false) => {   // "12.5" or "12,5" with 2 places is 1250; null when it is no such number
+    const m = /^(-?)(\d+)(?:[.,](\d+))?$/.exec(String(text).trim()); if (!m || (m[1] && !minus) || m[2].length > 9 || (m[3] ?? '').length > places) return null;
+    const n = Number(m[2] + (m[3] ?? '').padEnd(places, '0')); return n > most ? null : m[1] && n ? -n : n;
+  };
+  const centsFrom = (t) => wholeFrom(t, 2, 999_999_999, true), amountFrom = (t) => wholeFrom(t, 3, 99_999_999), taxFrom = (t) => (String(t).trim() ? wholeFrom(t, 2, 10_000) : 0);
+  // a times b, divided by c, to the nearest whole one; a half goes away from zero. BigInt, since the product can be longer than a plain number holds exactly.
+  function rounded(a, b, c) { const n = BigInt(a) * BigInt(b), d = BigInt(c), up = n < 0n ? -n : n, r = (up * 2n + d) / (d * 2n); return Number(n < 0n ? -r : r); }
+  const lineCents = (l) => rounded(l.amount, l.price, 1000);
+  // Each line is rounded, then added up; the tax is taken once from the sum of each rate.
+  function sumsOf(lines) {
+    const rates = new Map(); let net = 0; for (const l of lines) { const c = lineCents(l); net += c; rates.set(l.tax, (rates.get(l.tax) ?? 0) + c); }
+    const taxes = [...rates].filter(([rate]) => rate).sort((a, b) => a[0] - b[0]).map(([rate, of]) => ({ rate, of, tax: rounded(of, rate, 10_000) })); return { net, taxes, total: taxes.reduce((n, t) => n + t.tax, net) };
+  }
+  const digits = (n, places) => { const s = String(Math.abs(n)).padStart(places + 1, '0'); return [n < 0 ? '-' : '', s.slice(0, -places), s.slice(-places)]; };
+  const money = (cents, currency) => { const [minus, whole, rest] = digits(cents, 2); return `${minus}${whole.replace(/\B(?=(\d{3})+$)/g, ',')}.${rest}${currency ? ` ${currency}` : ''}`; };
+  const plain = (n, places) => { const [minus, whole, rest] = digits(n, places), r = rest.replace(/0+$/, ''); return `${minus}${whole}${r ? `.${r}` : ''}`; };   // 1500 with 3 places is "1.5"
+
+  // The whole book is one value, so a number and the invoice that has it are written in one go. `last` is the last number that was given out. It only ever goes up, and no invoice with a number is ever deleted.
+  const empty = () => ({ me: { name: '', address: '', tax: '', pay: '' }, currency: 'EUR', days: 14, last: 0, clients: [], list: [] });
+  const withInvoice = (book, id, how) => ({ ...book, list: book.list.map((v) => (v.id === id ? how(v) : v)) });
+  function numbered(book, id, today) {
+    const v = book.list.find((x) => x.id === id); if (!v || v.number) return book; const number = book.last + 1, client = book.clients.find((c) => c.id === v.client);
+    return { ...withInvoice(book, id, (x) => ({ ...x, number, day: today, due: dayAfter(today, book.days), me: { ...book.me }, to: { ...client } })), last: number };   // your details and the client's as they are today: a later change is none of this invoice's
+  }
+  // Drafts can be changed and deleted; an invoice with a number cannot. It is paid, or void.
+  const changed = (book, id, more) => withInvoice(book, id, (v) => (v.number ? v : { ...v, ...more })), deleted = (book, id) => ({ ...book, list: book.list.filter((v) => v.id !== id || v.number) });
+  const nextFrom = (book, n) => (n > book.last ? { ...book, last: n - 1 } : book);
+  function lacks(book, v) {   // what is missing before it can have a number, or ''
+    if (!book.me.name) return 'Fill in your details first'; if (!book.clients.some((c) => c.id === v.client)) return 'Choose a client'; if (!v.lines.length) return 'Add a line'; return v.lines.every((l) => l.words.trim()) ? '' : 'Say what each line is for';
+  }
+  const dayAfter = (day, n) => { const d = new Date(`${day}T12:00:00Z`); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
+  // ==== end of part 1
+
+  // ==== Part 2: what is kept
+  const $ = (id) => document.getElementById(id), CURRENCIES = ['EUR', 'USD', 'GBP', 'CHF', 'CAD', 'AUD', 'NZD', 'SEK', 'NOK', 'DKK', 'PLN', 'CZK'];   // each has 100 cents
+  const el = (tag, set, ...kids) => { const { aria = {}, ...rest } = set ?? {}, n = Object.assign(document.createElement(tag), rest); for (const [k, v] of Object.entries(aria)) n.setAttribute(`aria-${k}`, v); n.append(...kids.filter((k) => k || k === 0)); return n; };   // words go in as text, never as html
+  let book = empty(), kept = false, turn = Promise.resolve(), view = 'list', id = '', words = '', undo = null;   // kept: the desk has all of it. id: the invoice that is open
+  // One change after another. Another window may have written meanwhile: a write names the book it was made from, and is made again on the new one when that is not there any more.
+  // sure: only when it is really kept, never in this window alone. A number is given out like that: two windows can never give the same one.
+  const change = (how, sure = false) => (turn = turn.then(async () => {
+    let why = ''; for (let i = 0; i < 5; i++) try {
+      const was = await bakery.get('book'), from = kept || !was ? (was ?? book) : joined(was), now = how(from); if (now !== was) await bakery.set('book', now, was ?? ''); book = now; kept = true; return true;
+    } catch (e) { why = e.message; if (!/changed since/.test(why)) break; }
+    kept = false; if (!sure) book = how(book); say(/^Not granted/.test(why) ? (sure ? 'A number needs a place to be kept. Switch on its data in Mods' : 'It is gone when this window closes. Switch on its data in Mods') : `Not kept: ${why}`); return false;
+  }));
+  // What was written while nothing could be kept, put to what the desk has: the drafts and clients of both. The numbers are the desk's.
+  const joined = (was) => ({ ...was, me: was.me.name ? was.me : book.me, clients: [...was.clients, ...book.clients.filter((c) => !was.clients.some((x) => x.id === c.id))], list: [...was.list, ...book.list.filter((v) => !v.number && !was.list.some((x) => x.id === v.id))] });
+
+  // ==== Part 3: the page
+  const today = () => new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10), dayWords = (d) => new Date(`${d}T12:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
+  const newId = () => crypto.randomUUID?.() ?? `${Date.now()}-${Math.random()}`, nameOf = (n) => String(n).padStart(4, '0'), one = () => book.list.find((v) => v.id === id), clientOf = (v) => v.to ?? book.clients.find((c) => c.id === v.client);
+  const button = (text, onclick, more = {}) => el('button', { className: 'btn', onclick, ...more }, text), quiet = (text, onclick) => button(text, onclick, { className: 'btn alt' });
+  function say(text, back = null) { words = text; undo = back; $('news').replaceChildren(...[text && el('span', {}, text), back && el('button', { className: 'link', onclick: () => { const u = undo; say(''); void change(u).then(draw); } }, 'Undo')].filter(Boolean)); }
+  const did = (text, back) => say(kept ? text : `${text}. ${words}`, back);   // what was done, and that it is not kept when it is not
+  const go = (to, at = '') => { view = to; id = at; if (kept) say(''); draw(); $('main').scrollTop = 0; };
+  const stateOf = (v) => (!v.number ? 'Draft' : v.void ? 'Void' : v.paid ? 'Paid' : v.due < today() ? 'Overdue' : 'Open');
+
+  function drawList() {
+    if (!book.list.length) return [el('h1', {}, 'No invoices yet'), el('p', {}, 'Press New invoice to begin')];
+    const open = new Map(); for (const v of book.list) if (['Open', 'Overdue'].includes(stateOf(v))) open.set(v.currency, (open.get(v.currency) ?? 0) + sumsOf(v.lines).total);
+    const rows = [...book.list].sort((a, b) => (b.number ?? 1e12) - (a.number ?? 1e12)).map((v) => { const s = stateOf(v); return el('button', { className: 'item', onclick: () => go(v.number ? 'page' : 'edit', v.id) }, el('span', { className: v.number ? '' : 'soft' }, v.number ? nameOf(v.number) : '-'), el('span', {}, clientOf(v)?.name ?? 'No client'), el('span', { className: 'money' }, money(sumsOf(v.lines).total, v.currency)), el('span', { className: `state ${s === 'Overdue' ? 'late' : s === 'Open' ? '' : 'soft'}` }, s)); });
+    return [el('p', {}, open.size ? `Open: ${[...open].map(([c, n]) => money(n, c)).join(', ')}` : 'Nothing is open'), ...rows];
+  }
+  function drawClients() {
+    const rows = [...book.clients].sort((a, b) => a.name.localeCompare(b.name)).map((c) => el('button', { className: 'item', onclick: () => askClient(c) }, el('span', { style: 'grid-column: 1 / -1' }, c.name)));
+    return [...(rows.length ? rows : [el('h1', {}, 'No clients yet')]), el('p', { style: 'margin-top: 12px' }, button('New client', () => askClient(null)))];
+  }
+
+  // ---- a draft. Each field is kept when you leave it. The fields stay as they are; only the sums are written anew.
+  function drawEdit() {
+    const v = one(); if (!v) return go('list') ?? [];
+    const field = (label, set, tag = 'input') => el('label', {}, `${label} `, el(tag, { autocomplete: 'off', ...set })), set = (more) => change((b) => changed(b, v.id, typeof more === 'function' ? more(b.list.find((x) => x.id === v.id)) : more)).then(sums);
+    const client = el('select', { onchange: () => { if (client.value === 'new') { client.value = one().client; askClient(null, (c) => set({ client: c }).then(draw)); } else void set({ client: client.value }); } }, new Option('Choose', ''), ...book.clients.map((c) => new Option(c.name, c.id)), new Option('New client', 'new')); client.value = book.clients.some((c) => c.id === v.client) ? v.client : '';
+    const currency = el('select', { onchange: () => void set({ currency: currency.value }) }, ...CURRENCIES.map((c) => new Option(c, c))); currency.value = v.currency;
+    const setLine = (l, more) => set((x) => ({ lines: x.lines.map((y) => (y.id === l.id ? { ...y, ...more } : y)) }));
+    const number = (l, key, label, read, places) => { const i = el('input', { value: l[key] === null ? '' : plain(l[key], places), inputMode: 'decimal', maxLength: 14, autocomplete: 'off', aria: { label }, onchange: () => { const n = read(i.value); i.ariaInvalid = String(n === null); $('wrong').textContent = n === null ? `${label}: write it like ${key === 'price' ? '1234.50' : key === 'tax' ? '19 or 8.25' : '1.5'}` : ''; if (n !== null) { i.value = key === 'price' ? money(n).replaceAll(',', '') : plain(n, places); void setLine(l, { [key]: n }); } } }); if (key === 'price') i.value = money(l.price).replaceAll(',', ''); return el('label', {}, el('span', { className: 'cap' }, label), i); };   // on a phone the name stands over each field, since there is no row of heads
+    const lines = v.lines.map((l, n) => { const what = el('input', { className: 'what', value: l.words, maxLength: 300, autocomplete: 'off', placeholder: 'What it is for', aria: { label: `Line ${n + 1}, what it is for` }, onchange: () => void setLine(l, { words: what.value }) }); return el('div', { className: 'line' }, what, number(l, 'amount', 'Amount', amountFrom, 3), number(l, 'price', 'Price', centsFrom, 2), number(l, 'tax', 'Tax, %', taxFrom, 2), el('span', { className: 'sum', id: `s-${l.id}` }), button('x', () => void set((x) => ({ lines: x.lines.filter((y) => y.id !== l.id) })).then(draw), { className: 'btn alt', style: 'padding: 0', aria: { label: `Remove line ${n + 1}` } })); });
+    const add = quiet('Add line', () => { const l = { id: newId(), words: '', amount: 1000, price: 0, tax: v.lines.at(-1)?.tax ?? 0 }; void set((x) => ({ lines: [...x.lines, { ...l, tax: x.lines.at(-1)?.tax ?? 0 }] })).then(() => { draw(); document.querySelector('.line:last-of-type .what')?.focus(); }); });
+    return [el('h1', {}, 'Draft'), el('div', { className: 'pair' }, el('label', {}, 'Client ', client), el('label', {}, 'Currency ', currency)),
+      lines.length > 0 && el('div', { className: 'line heads' }, el('span', {}, 'What it is for'), el('span', {}, 'Amount'), el('span', {}, 'Price'), el('span', {}, 'Tax, %'), el('span', { className: 'sum soft' }, 'Total'), el('span')), el('div', { id: 'lines' }, ...lines), add, el('div', { id: 'sums' }),
+      field('Note on the invoice', { value: v.note, maxLength: 2000, onchange: (e) => void set({ note: e.target.value }) }, 'textarea'), el('p', { className: 'wrong', id: 'wrong', role: 'alert' }),
+      el('div', { className: 'foot' }, button('Give it a number', () => void number1()), quiet('Look at the page', () => go('page', v.id)), quiet('Delete draft', async () => { const gone = one(); await change((b) => deleted(b, v.id)); go('list'); did('Deleted', (b) => ({ ...b, list: [...b.list, gone] })); }))].filter(Boolean);
+  }
+  function sums() {
+    const v = one(), box = $('sums'); if (!v || !box) return; const s = sumsOf(v.lines), row = (a, b, all) => el('div', { className: all ? 'all' : '' }, el('span', {}, a), el('span', {}, b));
+    for (const l of v.lines) { const at = $(`s-${l.id}`); if (at) at.textContent = money(lineCents(l)); }
+    box.replaceChildren(...(s.taxes.length ? [row('Before tax', money(s.net)), ...s.taxes.map((t) => row(`Tax ${plain(t.rate, 2)} %`, money(t.tax)))] : []), row('Total', money(s.total, v.currency), true));
+  }
+  async function number1() {
+    await turn; const v = one(), why = document.querySelector('[aria-invalid="true"]') ? 'One field is not right yet' : lacks(book, v); $('wrong').textContent = why;
+    if (why) { if (!book.me.name) askMe(); return; } const at = v.id; if (await change((b) => (lacks(b, b.list.find((x) => x.id === at) ?? v) ? b : numbered(b, at, today())), true)) go('page', at);
+  }
+
+  // ---- the finished page
+  function paper(v) {
+    const me = v.me ?? book.me, to = clientOf(v), s = sumsOf(v.lines), p = (text, className = '') => text && el('p', { className }, text), cell = (text, n) => el('td', { className: n ? 'n' : '' }, text), taxed = s.taxes.length > 0, wide = taxed ? 4 : 3;
+    const foot = (a, b) => el('tr', {}, el('td', { colSpan: wide, className: 'n' }, a), cell(b, true)), head = (t, n) => el('th', { className: n ? 'n' : '', scope: 'col' }, t);
+    return el('article', { className: 'paper' }, v.void && p('Void', 'void'), el('h1', {}, v.number ? `Invoice ${nameOf(v.number)}` : 'Draft'),
+      el('div', { className: 'top' }, el('div', {}, p('To', 'small'), p(to?.name ?? 'No client'), p(to?.address, 'lines'), p(to?.tax && `Tax number ${to.tax}`)), el('div', {}, p('From', 'small'), p(me.name), p(me.address, 'lines'), p(me.tax && `Tax number ${me.tax}`)), v.number && el('div', {}, p('Date', 'small'), p(dayWords(v.day)), p('To be paid by', 'small'), p(dayWords(v.due)))),
+      el('table', {}, el('thead', {}, el('tr', {}, head('What it is for'), head('Amount', 1), head('Price', 1), taxed && head('Tax', 1), head('Total', 1))), el('tbody', {}, ...v.lines.map((l) => el('tr', {}, cell(l.words), cell(plain(l.amount, 3), 1), cell(money(l.price), 1), taxed && cell(`${plain(l.tax, 2)} %`, 1), cell(money(lineCents(l)), 1)))),
+        el('tfoot', {}, taxed && foot('Before tax', money(s.net)), ...s.taxes.map((t) => foot(`Tax ${plain(t.rate, 2)} % of ${money(t.of)}`, money(t.tax))), foot('Total', money(s.total, v.currency)))), p(v.note, 'lines'), me.pay && el('p', { style: 'margin-top: 16px' }, el('span', { className: 'small' }, 'How to pay')), p(me.pay, 'lines'));
+  }
+  function drawPage() {
+    const v = one(); if (!v) return go('list') ?? []; if (!v.number) return [el('div', { className: 'foot' }, quiet('Back to the draft', () => go('edit', v.id))), paper(v)];
+    const mark = (more, text) => { const was = v; return async () => { await change((b) => withInvoice(b, v.id, (x) => ({ ...x, ...more }))); draw(); did(text, (b) => withInvoice(b, v.id, (x) => ({ ...x, paid: was.paid, void: was.void }))); }; };
+    return [el('div', { className: 'foot' }, button('Save page', () => void save(v)), !v.void && (v.paid ? quiet('Not paid', mark({ paid: null }, 'Marked as not paid')) : quiet('Paid', mark({ paid: today() }, 'Marked as paid'))), quiet('Copy', async () => { const n = newId(); await change((b) => ({ ...b, list: [...b.list, { ...draft(n), client: b.clients.some((c) => c.id === v.client) ? v.client : '', currency: v.currency, note: v.note, lines: v.lines }] })); go('edit', n); }), !v.void && quiet('Void', mark({ void: true }, 'It is void. Its number is not used again'))), v.paid && !v.void && el('p', { className: 'soft', style: 'margin: 10px 0 0' }, `Paid on ${dayWords(v.paid)}`), paper(v)].filter(Boolean);
+  }
+  // The page as one file of its own. A page in the Bakery cannot print; the browser that opens the file can. The file may load and run nothing.
+  // A file of this name with other words in it is left alone, and the new one gets a 2.
+  async function save(v) {
+    const html = `<!doctype html>\n<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'"><title>Invoice ${nameOf(v.number)}</title>\n<style>body { max-width: 180mm; margin: 24px auto; padding: 0 12px } @media print { body { margin: 0; padding: 0; max-width: none } }${$('paper').textContent}</style></head>\n<body>${paper(v).outerHTML}</body></html>\n`;
+    try {
+      for (let i = 1; i < 100; i++) {
+        const name = `Invoice ${nameOf(v.number)}${i > 1 ? ` (${i})` : ''}.html`, there = await bakery.files.read('invoices', name).catch((e) => { if (/not there/.test(e.message)) return null; throw e; });
+        if (there && there.body !== html) continue; if (!there) await bakery.files.write('invoices', name, html); return say(`Saved: ${name}. Open it to print`);
+      }
+    } catch (e) { say(/^Not granted|^Nothing picked/.test(e.message) ? 'To save, pick a folder in Mods and let this app see and change it' : `Not saved: ${e.message}`); }
+  }
+
+  // ---- your details, and a client
+  let answer = null; function ask(title, fields, values, done, remove = null) {   // fields: [name, label, kind]. done: gives back what is wrong, or ''
+    $('ask-title').textContent = title; $('ask-wrong').textContent = ''; $('ask-remove').hidden = !remove; $('ask-remove').onclick = () => { $('ask').close(); remove(); };
+    const made = fields.map(([k, label, kind]) => { const i = kind === 'long' ? el('textarea', { maxLength: 600 }) : kind ? el('select', {}, ...kind.map((c) => new Option(c, c))) : el('input', { maxLength: 200, autocomplete: 'off' }); i.id = `a-${k}`; i.value = values[k] ?? ''; return [k, i, el('label', {}, `${label} `, i)]; });
+    $('ask-fields').replaceChildren(...made.map((m) => m[2])); answer = () => { const why = done(Object.fromEntries(made.map(([k, i]) => [k, i.value.trim()]))); $('ask-wrong').textContent = why; if (!why) $('ask').close(); }; $('ask').showModal(); made[0][1].focus();
+  }
+  const askClient = (c, then = null) => ask(c ? 'Client' : 'New client', [['name', 'Name'], ['address', 'Address', 'long'], ['tax', 'Tax number, if there is one']], c ?? {}, (v) => { if (!v.name) return 'A name is needed'; const now = { ...v, id: c?.id ?? newId() }; void change((b) => ({ ...b, clients: b.clients.some((x) => x.id === now.id) ? b.clients.map((x) => (x.id === now.id ? now : x)) : [...b.clients, now] })).then(() => (then ? then(now.id) : draw())); return ''; },
+    c && (async () => { await change((b) => ({ ...b, clients: b.clients.filter((x) => x.id !== c.id) })); draw(); did('Removed. Invoices with a number keep the name', (b) => ({ ...b, clients: [...b.clients, c] })); }));
+  const askMe = () => ask('Your details', [['name', 'Your name or company'], ['address', 'Address', 'long'], ['tax', 'Tax number, if there is one'], ['pay', 'How to pay you', 'long'], ['currency', 'Currency', CURRENCIES], ['days', 'Days to pay'], ['next', 'Next number']], { ...book.me, currency: book.currency, days: String(book.days), next: String(book.last + 1) }, ({ currency, days, next, ...me }) => {
+    if (!me.name) return 'A name is needed'; if (!/^\d{1,3}$/.test(days)) return 'Days to pay: a whole number'; if (!/^\d{1,9}$/.test(next) || Number(next) <= book.last) return `The next number is ${book.last + 1} or more, so that none comes twice`;
+    void change((b) => nextFrom({ ...b, me, currency, days: Number(days) }, Number(next))).then(draw); return '';
+  });
+  const draft = (n) => ({ id: n, number: null, client: '', currency: book.currency, lines: [{ id: newId(), words: '', amount: 1000, price: 0, tax: 0 }], note: '', paid: null, void: false });
+
+  function draw() {
+    for (const b of document.querySelectorAll('[data-view]')) b.ariaPressed = String(b.dataset.view === view); $('main').replaceChildren(...({ list: drawList, clients: drawClients, edit: drawEdit, page: drawPage })[view]()); sums();
+  }
+  // ==== Part 4: the start
+  for (const b of document.querySelectorAll('[data-view]')) b.onclick = () => go(b.dataset.view); $('me').onclick = askMe; $('new').onclick = async () => { const n = newId(); await change((b) => ({ ...b, list: [...b.list, { ...draft(n), currency: b.currency }] })); view = 'edit'; id = n; if (kept) say(''); draw(); };
+  $('ask-save').onclick = () => answer(); $('ask-cancel').onclick = () => $('ask').close(); $('ask').onkeydown = (e) => { if (e.key === 'Enter' && e.target.tagName === 'INPUT') { e.preventDefault(); answer(); } };
+  bakery.onChange((key, v) => { if (key !== 'book' || !v) return; book = v; if ($('main').contains(document.activeElement) && /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)) sums(); else draw(); });
+  addEventListener('focus', () => { if (!kept) setTimeout(() => void change((b) => b).then((ok) => { if (ok) { say(''); draw(); } }), 400); });   // you may come from Mods
+  bakery.get('book').then((v) => { kept = true; if (v) book = v; draw(); }, () => { say('It is gone when this window closes. Switch on its data in Mods'); draw(); });
+</script>

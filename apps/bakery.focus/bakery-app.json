@@ -1,0 +1,11 @@
+{
+  "id": "bakery.focus",
+  "version": "1.0.0",
+  "title": "Focus timer",
+  "publisher": "bakery",
+  "bakery": ">=1.0.0",
+  "platforms": ["darwin", "linux", "win32"],
+  "windows": [{ "id": "main", "page": "index.html", "icon": "sonar", "color": "green", "w": 380, "h": 480 }],
+  "widgets": [{ "id": "tile", "page": "index.html", "title": "Focus", "w": 220, "h": 150 }],
+  "rights": { "storage": true }
+}

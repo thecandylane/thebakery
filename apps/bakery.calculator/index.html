@@ -1,0 +1,138 @@
+<style>
+  html { background: #0A1234; color: #D4EEFF; color-scheme: dark }   /* dark, as the desk's own windows */
+  [hidden] { display: none !important }
+  body { display: flex; flex-direction: column; gap: 8px; padding: 10px; overflow: auto }
+  .row { display: flex; flex-wrap: wrap; gap: 6px 8px; align-items: center }
+  .btn { min-height: 34px } .btn.alt, .btn[aria-pressed="false"] { background: #26325C; border-color: #26325C; color: var(--white) } .btn[aria-pressed="true"] { border-color: #B8C9E0 }
+  select, #line { border: 1px solid #B8C9E0; background: #050A20; color: var(--white) } select { min-height: 34px }
+  #line { width: 100%; min-height: 44px; padding: 2px 8px; font-size: 1.5em; font-family: var(--k-mono) }
+  #out { min-height: 34px; color: var(--white); font-size: 1.5em; line-height: 1.3; overflow-wrap: anywhere; text-align: right; font-family: var(--k-mono) } .code #out:empty { display: none } #out.bad { color: #FF8A8A; font-size: 1em; font-family: inherit }
+
+  #past { flex: 1; min-height: 60px; overflow: auto; display: flex; flex-direction: column; border-bottom: 1px solid rgba(184, 201, 224, .25) }
+  #past button { display: block; flex: none; width: 100%; border: 0; padding: 4px 2px; background: none; color: #B8C9E0; font: inherit; text-align: right; overflow-wrap: anywhere; cursor: pointer } #past button:first-child { margin-top: auto } #past b { color: var(--white); font-weight: normal } #past button:hover { background: #1B2756 }
+  #past p { margin: auto 0 0; color: #B8C9E0 }
+
+  #all { display: grid; gap: 2px; margin: 0 } #all button { display: flex; gap: 10px; width: 100%; border: 0; padding: 2px 4px; background: none; color: var(--white); font: inherit; text-align: left; cursor: pointer } #all button:hover { background: #1B2756 } #all span { flex: none; width: 3em; color: #B8C9E0 } #all code { flex: 1; min-width: 0; overflow-wrap: break-word; font-family: var(--k-mono) }
+  .pad { display: grid; gap: 5px } #plain { grid-template-columns: repeat(4, 1fr) } #code { grid-template-columns: repeat(6, 1fr) }
+  .pad button { min-height: 44px; padding: 0 2px; border: 1px solid #26325C; background: #26325C; color: var(--white); font: inherit; font-size: 1.15em; cursor: pointer; touch-action: manipulation } #code button { min-height: 38px; font-size: 1em }
+  .pad .digit { background: #131E47 } .pad .equals { background: #0B5A28; border-color: #0B5A28 } .pad button:disabled { opacity: .35; cursor: default } .pad button:active { border-color: var(--white) }
+  .two { grid-column: span 2 } .three { grid-column: span 3 }
+  #note { margin: 0; color: #FF8A8A }
+</style>
+
+<div class="row"><button class="btn" id="to-plain" aria-pressed="true">Plain</button><button class="btn" id="to-code" aria-pressed="false">Programmer</button><button class="btn alt" id="forget">Clear list</button></div>
+<div id="past" role="group" aria-label="Last results"></div>
+<input id="line" aria-label="Calculation" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="400">
+<div id="out" role="status"></div>
+<div class="row" id="bits" hidden><select id="base" aria-label="Numbers are typed in"><option value="16">Hex</option><option value="10">Decimal</option><option value="8">Octal</option><option value="2">Binary</option></select><select id="signed" aria-label="Sign"><option value="yes">Signed, 64 bit</option><option value="no">Unsigned, 64 bit</option></select></div>
+<div id="all" hidden></div>
+<div class="pad" id="plain" role="group" aria-label="Keys"></div>
+<div class="pad" id="code" role="group" aria-label="Programmer keys" hidden></div>
+<p id="note" hidden></p>
+
+<script>
+  // ==== Part 1: the reckoning. Nothing in this part touches the page, so the check runs it by itself (desk/e2e/app-calculator.mjs).
+  // A line is cut into words and read from left to right by the usual rules. Nothing is ever run as a program: a word that is not known is an error.
+  // The plain side reckons in whole fractions [above, below], so 0.1 + 0.2 is 0.3 and 1 / 3 * 3 is 1. The programmer side reckons in 64 bits.
+  const stop = (words) => { throw new Error(words); }, abs = (n) => (n < 0n ? -n : n), size = (n) => abs(n).toString(16).length * 4, MOST = 12000;   // bits: more digits than anyone reads
+  const gcd = (a, b) => { a = abs(a); b = abs(b); while (b) [a, b] = [b, a % b]; return a; };
+  function frac(n, d = 1n) { if (!d) stop('Nothing can be divided by 0'); if (d < 0n) { n = -n; d = -d; } const g = gcd(n, d) || 1n; if (size(n / g) > MOST || size(d / g) > MOST) stop('The number is too long'); return [n / g, d / g]; }
+  const plainOps = { '+': ([a, b], [c, d]) => frac(a * d + c * b, b * d), '-': ([a, b], [c, d]) => frac(a * d - c * b, b * d), '*': ([a, b], [c, d]) => frac(a * c, b * d), '/': ([a, b], [c, d]) => frac(a * d, b * c) };
+  function power([a, b], [e, below]) { if (below !== 1n) stop('A power has to be a whole number'); if (abs(e) > 9999n || BigInt(Math.max(size(a), size(b))) * abs(e) > BigInt(MOST * 4)) stop('The number is too long'); return e < 0n ? frac(b ** -e, a ** -e) : frac(a ** e, b ** e); }
+  // 12, 1.5, .5, 2e6
+  function decimal(t) { const m = /^(\d*)(?:\.(\d*))?(?:e([+-]?\d+))?$/i.exec(t); if (!m || !(m[1] || m[2])) stop(`${t} is no number`); const e = Number(m[3] ?? 0) - (m[2] ?? '').length; if (Math.abs(e) > 3000) stop('The number is too long'); const n = BigInt((m[1] ?? '') + (m[2] ?? '')); return e < 0 ? frac(n, 10n ** BigInt(-e)) : frac(n * 10n ** BigInt(e)); }
+  function cut(line, side) {
+    const text = line.replace(/[×·]/g, '*').replace(/[÷:]/g, '/').replace(/[−–]/g, '-'), out = [], re = side === 'plain' ? /\s*(?:((?:\d|\.\d)[\d.]*(?:e[+-]?\d+)?|[a-z]+)|(\*\*|[-+*/%^()])|(\S))/giy : /\s*(?:([\da-z_]+)|(<<|>>|[-+*/%^&|~()])|(\S))/giy;
+    for (let m; re.lastIndex < text.trimEnd().length && (m = re.exec(text));) { if (m[3]) stop(m[3] === ',' ? 'Write decimals with a point: 1.5' : m[3] === '.' && side !== 'plain' ? 'Only whole numbers here' : `${m[3]} is not known here`); out.push(m[1] ?? m[2]); } return out;
+  }
+  // Each level reads the one under it, and then what binds as strongly as itself.
+  function reader(words) { let i = 0; return { at: () => words[i], next: () => words[i++], take(...ops) { return ops.includes(words[i]?.toLowerCase()) ? words[i++].toLowerCase() : null; }, close() { if (words[i++] !== ')') stop('A bracket is not closed'); }, end() { if (i < words.length) stop(words[i] === ')' ? 'A bracket is closed that was not opened' : `Something is missing before ${words[i]}`); } }; }
+  function plain(line, ans = [0n, 1n]) {
+    const r = reader(cut(line, 'plain')); let deep = 0;
+    const one = () => { const t = r.next(); if (t === undefined) stop('The line is not finished'); if (t === '(') { if (++deep > 100) stop('Too many brackets'); const v = sum(); r.close(); deep--; return v; } if (t.toLowerCase() === 'ans') return ans; if (/^[\d.]/.test(t)) return decimal(t); return stop(/^[a-z]/i.test(t) ? `${t} is not known here` : `Something is missing before ${t}`); };
+    const raised = () => { const v = one(); if (!r.take('^', '**')) return v; return power(v, signed()); };                       // 2 ^ 3 ^ 2 is 2 ^ 9, and -2 ^ 2 is -4
+    const signed = () => { let minus = false; for (let t; (t = r.take('-', '+'));) if (t === '-') minus = !minus; const v = raised(); return minus ? [-v[0], v[1]] : v; };
+    const part = () => { let v = signed(), share = false; while (r.take('%')) { v = frac(v[0], v[1] * 100n); share = true; } return { v, share }; };
+    const product = () => { let { v, share } = part(); for (let op; (op = r.take('*', '/') ?? (r.at() === '(' ? '*' : null));) { v = plainOps[op](v, part().v); share = false; } return { v, share }; };   // 2 (3 + 4) is 14
+    const sum = () => { let { v } = product(); for (let op; (op = r.take('+', '-'));) { const b = product(); v = plainOps[op](v, b.share ? plainOps['*'](v, b.v) : b.v); } return v; };   // 200 + 10 % is 220, as on a pocket calculator
+    const v = sum(); r.end(); return v;
+  }
+  const FULL = 1n << 64n, bits = (n) => BigInt.asUintN(64, n), signedOf = (n) => BigInt.asIntN(64, n), DIGITS = { 2: /^[01_]+$/, 8: /^[0-7_]+$/, 10: /^[\d_]+$/, 16: /^[\da-f_]+$/i };
+  // A number is read in the base that is chosen; 0x, 0b and 0o say another. In hex 0b1 is the number B1.
+  function whole(t, base) { let b = base, d = t; const m = /^0([xbo])(.+)$/i.exec(t); if (m && !(base === 16 && /b/i.test(m[1]))) { b = { x: 16, b: 2, o: 8 }[m[1].toLowerCase()]; d = m[2]; } if (!DIGITS[b].test(d) || !/[^_]/.test(d)) stop(/^[\da-f]+$/i.test(d) ? `${t} is not ${{ 2: 'binary', 8: 'octal', 10: 'decimal', 16: 'hex' }[b]}` : `${t} is not known here`); const n = BigInt({ 2: '0b', 8: '0o', 10: '', 16: '0x' }[b] + d.replaceAll('_', '')); if (n >= FULL) stop(`${t.slice(0, 20)} is more than 64 bits`); return n; }
+  function program(line, { base = 10, signed = true, ans = 0n } = {}) {
+    const r = reader(cut(line, 'code')), val = signed ? signedOf : bits, WORDS = ['and', 'or', 'xor', 'not', 'shl', 'shr', 'mod']; let deep = 0;
+    const far = (n) => { if (n < 0n) stop('A shift cannot be less than 0'); return n > 64n ? 64n : n; }, by = (n) => n || stop('Nothing can be divided by 0');
+    const one = () => { if (++deep > 300) stop('Too many brackets'); let v; const t = r.next(); if (t === undefined) stop('The line is not finished'); if (t === '(') { v = level(0); r.close(); } else if (t === '-') v = bits(-one()); else if (t === '+') v = one(); else if (t === '~' || t.toLowerCase() === 'not') v = bits(~one()); else if (t.toLowerCase() === 'ans') v = bits(ans); else if (/^\w/.test(t) && !WORDS.includes(t.toLowerCase())) v = whole(t, base); else stop(`Something is missing before ${t}`); deep--; return v; };
+    // From the loosest to the strongest, as in most languages. A division leaves out what is behind the point.
+    const LEVELS = [{ '|': (a, b) => a | b, or: (a, b) => a | b }, { '^': (a, b) => a ^ b, xor: (a, b) => a ^ b }, { '&': (a, b) => a & b, and: (a, b) => a & b }, { '<<': (a, b) => a << far(val(b)), shl: (a, b) => a << far(val(b)), '>>': (a, b) => val(a) >> far(val(b)), shr: (a, b) => val(a) >> far(val(b)) }, { '+': (a, b) => a + b, '-': (a, b) => a - b }, { '*': (a, b) => a * b, '/': (a, b) => val(a) / by(val(b)), '%': (a, b) => val(a) % by(val(b)), mod: (a, b) => val(a) % by(val(b)) }];
+    const level = (n) => { if (n === LEVELS.length) return one(); let v = level(n + 1); for (let op; (op = r.take(...Object.keys(LEVELS[n])));) v = bits(LEVELS[n][op](v, level(n + 1))); return v; };
+    const v = level(0); r.end(); return v;
+  }
+  // The fraction as people write it. exact: false when digits were left out. A long whole number is written to its end up to 40 digits.
+  function show([n, d]) {
+    const minus = n < 0n ? '-' : ''; n = abs(n); let twos = 0, fives = 0, rest = d; while (rest % 2n === 0n) { rest /= 2n; twos++; } while (rest % 5n === 0n) { rest /= 5n; fives++; }
+    const places = Math.max(twos, fives), all = rest === 1n && places <= 40 ? n * 10n ** BigInt(places) / d : null; if (all !== null && all.toString().length <= 40) { const t = all.toString().padStart(places + 1, '0'); return { text: minus + (places ? `${t.slice(0, -places)}.${t.slice(-places)}` : t), exact: true }; }
+    // Twenty digits, rounded, wherever the number begins.
+    let e = n.toString().length - d.toString().length; const at = (k) => (k >= 0 ? n * 10n ** BigInt(k) / d : n / (d * 10n ** BigInt(-k))); if (at(-e) === 0n) e--; const long = at(20 - e), up = (long + 5n) / 10n, t = up.toString(), exp = e + t.length - 20, digits = t.slice(0, 20);
+    const lean = (x) => x.replace(/\.?0+$/, ''), text = exp >= -7 && exp < 20 ? (exp < 0 ? lean(`0.${'0'.repeat(-exp - 1)}${digits}`) : exp === 19 ? digits : lean(`${digits.slice(0, exp + 1)}.${digits.slice(exp + 1)}`)) : `${lean(`${digits[0]}.${digits.slice(1)}`)}e${exp}`; return { text: minus + text, exact: false };
+  }
+  const inBase = (v, base, signed) => (base === 10 ? (signed ? signedOf(v) : v).toString() : v.toString(base).toUpperCase());
+  // ==== end of part 1
+
+  // ==== Part 2: what is typed, and the last results
+  const $ = (id) => document.getElementById(id), KEEP = 60;
+  let side = 'plain', base = 16, signed = true, past = [], ans = [0n, 1n], word = 0n, done = false, trouble = '', touched = false;   // ans, word: the last result of each side. done: = was pressed, and the next number begins a new line
+  const work = (line) => (side === 'plain' ? plain(line, ans) : program(line, { base, signed, ans: word })), written = (v) => (side === 'plain' ? show(v) : { text: inBase(v, base, signed), exact: true });
+  const failed = (e) => { trouble = /^Not granted/.test(e.message) ? 'The list is gone when the window closes. Switch on its data in Mods' : `Not kept: ${e.message}`; note(); };
+  let writing = Promise.resolve(); const keep = () => { writing = writing.then(async () => { await bakery.set('past', past); await bakery.set('look', { side, base, signed }); trouble = ''; note(); }).catch(failed); };
+  const note = () => { $('note').hidden = !trouble; $('note').textContent = trouble; };
+  function equals() {
+    const line = $('line').value.trim(); if (!line) return; let v; try { v = work(line); } catch (e) { say(e.message, true); return; }
+    const { text, exact } = written(v); if (side === 'plain') ans = v; else word = v; touched = true;
+    if (!(done && line === text)) { past = [...past, { side, line: line.slice(0, 400), text, ...(side === 'code' ? { base } : { exact }) }].slice(-KEEP); keep(); }
+    $('line').value = text; done = true; list(); live(); $('line').setSelectionRange(text.length, text.length);
+  }
+  const say = (words, bad = false) => { $('out').textContent = words; $('out').classList.toggle('bad', bad); };
+  // While you type, the result so far. A line that is not finished says nothing: only = tells what is wrong with it.
+  function live() { const line = $('line').value.trim(); let v = null; try { if (line) v = work(line); } catch { /* not finished */ } say(v === null || side === 'code' ? '' : `${show(v).exact ? '=' : '\u2248'} ${show(v).text}`); bases(v ?? 0n); }
+
+  // ==== Part 3: the page
+  function list() {
+    const all = past.filter((p) => p.side === side); $('past').replaceChildren(...all.map((p) => { const b = document.createElement('button'), r = document.createElement('b'), sign = p.exact === false ? '\u2248' : '='; r.textContent = p.text; b.append(`${p.line} ${sign} `, r); b.title = 'Use this result'; b.onclick = () => { type(p.side === 'code' && p.base !== base ? inBase(program(p.text, { base: p.base }), base, signed) : p.text.startsWith('-') ? `(${p.text})` : p.text); }; return b; }));
+    if (!all.length) { const p = document.createElement('p'); p.textContent = side === 'plain' ? 'Type a line, such as 12 * (3 + 4), and press Enter' : 'Type a line, such as FF and 0F << 4, and press Enter'; $('past').append(p); } $('past').scrollTop = 1e6; $('forget').hidden = !all.length;
+  }
+  function bases(v) { if (side !== 'code') return; for (const b of [16, 10, 8, 2]) { const t = inBase(v, b, signed), code = $(`in-${b}`); code.replaceChildren(); if (b === 2) for (const [i, g] of (t.padStart(Math.ceil(t.length / 4) * 4, '0').match(/.{4}/g)).entries()) code.append(i ? ' ' : '', g); else code.textContent = t; } }
+  function sideUp() {
+    const code = side === 'code'; $('plain').hidden = code; $('code').hidden = $('bits').hidden = $('all').hidden = !code; document.body.classList.toggle('code', code); $('to-plain').ariaPressed = String(!code); $('to-code').ariaPressed = String(code); $('base').value = base; $('signed').value = signed ? 'yes' : 'no';
+    for (const b of $('code').querySelectorAll('.digit')) b.disabled = parseInt(b.textContent, 16) >= base; list(); live();
+  }
+  // Puts words in where the mark stands. After = a number begins anew, and a sign goes on with the result.
+  function type(words) {
+    const f = $('line'); if (done) { if (/^\s*([*/%^&|+-]|<<|>>|and\b|x?or\b)/i.test(words)) { if (side === 'plain' && (!show(ans).exact || f.value.startsWith('-'))) f.value = 'ans'; f.setSelectionRange(f.value.length, f.value.length); } else f.value = ''; done = false; }
+    const a = f.selectionStart ?? f.value.length, b = f.selectionEnd ?? a; f.setRangeText(words, a, b, 'end'); f.scrollLeft = 1e6; live();
+  }
+  function back() { const f = $('line'); done = false; let a = f.selectionStart; const b = f.selectionEnd; if (a === b) { const w = /( ?(and|or|xor|not|ans) | ?<< | ?>> |ans| [-+*/] |.)$/i.exec(f.value.slice(0, a)); a -= w ? w[0].length : 0; } f.setRangeText('', a, b, 'end'); live(); }
+  const wipe = () => { $('line').value = ''; done = false; live(); };
+  // [what stands on the key, what it types, its name, its look]
+  const digit = (t) => [t, t, '', 'digit'], op = (t, name, words = ` ${t} `) => [{ '*': '\u00D7', '/': '\u00F7', '-': '\u2212' }[t] ?? t, words, name];
+  const CLEAR = ['Clear', wipe, ''], BACK = ['\u232B', back, 'Delete the last'], OPEN = ['(', '(', 'Open bracket'], CLOSE = [')', ')', 'Close bracket'], EQ = (cls) => ['=', equals, 'Equals', `equals ${cls}`];
+  const KEYS = {
+    plain: [CLEAR, BACK, OPEN, CLOSE, ['%', '%', 'Per cent'], ['^', '^', 'To the power of'], ['Ans', 'ans', 'Last result'], op('/', 'Divided by'), ...['7', '8', '9'].map(digit), op('*', 'Times'), ...['4', '5', '6'].map(digit), op('-', 'Minus'), ...['1', '2', '3'].map(digit), op('+', 'Plus'), digit('0'), ['.', '.', 'Point', 'digit'], EQ('two')],
+    code: [...['AND', 'OR', 'XOR'].map((w) => [w, ` ${w.toLowerCase()} `, '']), ['NOT', 'not ', ''], op('<<', 'Shift left'), op('>>', 'Shift right'), CLEAR, BACK, OPEN, CLOSE, op('%', 'Remainder'), op('/', 'Divided by'), ...['A', 'B', '7', '8', '9'].map(digit), op('*', 'Times'), ...['C', 'D', '4', '5', '6'].map(digit), op('-', 'Minus'), ...['E', 'F', '1', '2', '3'].map(digit), op('+', 'Plus'), ['Ans', 'ans', 'Last result'], ['0', '0', '', 'digit two'], EQ('three')],
+  };
+  for (const [pad, keys] of Object.entries(KEYS)) for (const [text, does, name, cls] of keys) { const b = document.createElement('button'); b.textContent = text; if (name) b.ariaLabel = name; if (cls) b.className = cls; b.onclick = (e) => { touched = true; if (typeof does === 'string') type(does); else does(); if (e.detail) $('line').focus({ preventScroll: true }); }; $(pad).append(b); }
+  for (const [b, name] of [[16, 'Hex'], [10, 'Dec'], [8, 'Oct'], [2, 'Bin']]) { const row = document.createElement('button'), s = document.createElement('span'), c = document.createElement('code'); s.textContent = name; c.id = `in-${b}`; row.append(s, c); row.title = 'Copy'; row.onclick = () => { const f = document.createElement('textarea'); f.value = c.textContent.replaceAll(' ', ''); f.ariaLabel = 'Copy'; document.body.append(f); f.select(); const ok = document.execCommand('copy'); f.remove(); row.focus(); say(ok ? `${name} copied` : 'It could not be copied', !ok); }; $('all').append(row); }
+
+  // ==== Part 4: the start
+  const f = $('line'); f.inputMode = matchMedia('(pointer: coarse)').matches ? 'none' : 'text'; addEventListener('pointerdown', (e) => { f.inputMode = e.pointerType === 'touch' ? 'none' : 'text'; }, true);   // for a finger the keys below are enough, and no keyboard comes up; the first touch is the desk's, and the page sees none
+  f.oninput = () => { touched = true; live(); };
+  f.onkeydown = (e) => { if (e.metaKey || e.ctrlKey || e.altKey) return; if (e.key === 'Enter' || e.key === '=') { e.preventDefault(); equals(); } else if (e.key === 'Escape') { e.preventDefault(); wipe(); } else if (done && e.key.length === 1) { e.preventDefault(); type(e.key); } else if (done) done = false; };
+  addEventListener('keydown', (e) => { if (e.metaKey || e.ctrlKey || e.altKey || e.target === f || e.target.tagName === 'SELECT' || e.key.length !== 1 || e.key === ' ') return; e.preventDefault(); f.focus(); if (e.key === '=') equals(); else { touched = true; type(e.key); } });
+  // A change of the base writes the line anew when it is one number; otherwise the line stays as it is typed.
+  $('base').onchange = () => { const to = Number($('base').value); touched = true; try { if (/^\s*-?\w+\s*$/.test(f.value)) f.value = inBase(program(f.value, { base, signed, ans: word }), to, signed); } catch { /* it stays */ } base = to; sideUp(); keep(); }; $('signed').onchange = () => { signed = $('signed').value === 'yes'; touched = true; sideUp(); keep(); };
+  for (const to of ['plain', 'code']) $(`to-${to}`).onclick = () => { if (side === to) return; touched = true; side = to; f.value = ''; done = false; sideUp(); keep(); };
+  $('forget').onclick = () => { past = past.filter((p) => p.side !== side); list(); keep(); f.focus(); };
+  sideUp();
+  (async () => { const old = await bakery.get('past'), look = await bakery.get('look'); if (Array.isArray(old)) past = [...old.filter((p) => typeof p?.line === 'string' && typeof p.text === 'string'), ...past].slice(-KEEP); if (look && !touched) ({ side, base, signed } = { side: look.side === 'code' ? 'code' : 'plain', base: [2, 8, 10, 16].includes(look.base) ? look.base : 16, signed: look.signed !== false }); sideUp(); })().catch(failed);
+</script>

@@ -1,0 +1,126 @@
+/* The phone's screens that load once they are opened (phone.ts, late): their looks come with the first of them, not with the first load. */
+/* ---- Changes: the desk's drawer and diff */
+#phone .gv { gap: 8px; padding: 0 14px calc(14px + env(safe-area-inset-bottom)); font: 16px/22px system-ui }
+#phone .gv :is(.gv-name, .gv-trhd, .cb-i, .k-btn) { min-width: 44px; min-height: 44px }
+#phone .gv .gv-msg { min-height: 44px; font-size: 16px }
+#phone .gv .gv-name { align-items: center }
+#phone .gv .gv-acts { display: flex }
+#phone .gv .gv-row { flex-wrap: wrap }
+#phone .gv .gv-row .gv-name { flex-basis: 60% }
+#phone .gv-diff { flex: 1; min-height: 0; overflow: hidden auto; padding: 0 8px calc(14px + env(safe-area-inset-bottom)); font: 13px/19px ui-monospace, 'SF Mono', Menlo, monospace }
+#phone .gv-diff .hunk { margin-bottom: 8px; border: 1px solid var(--mute) }
+#phone .gv-diff .hunk .hh { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; padding: 4px 6px; color: var(--mute); border-bottom: 1px solid var(--mute) }
+#phone .gv-diff .hunk .hh > :first-child { flex: 1 1 100%; min-width: 0; overflow-wrap: anywhere }
+#phone .gv-diff .hunk .grow { flex: 1 }
+#phone .gv-diff .hunk .good { color: var(--lgreen) }
+#phone .gv-diff .hunk .bad { color: var(--lred) }
+#phone .gv-diff .k-btn { min-width: 44px; min-height: 44px }
+#phone .gv-diff .hunk pre { margin: 0; font: inherit }
+#phone .gv-diff .gl { white-space: pre-wrap; overflow-wrap: anywhere }
+#phone .gv-diff .gl > span { min-width: 0 }
+
+/* ---- terminals */
+.ph-terr { padding: 12px 6px; font-size: 14px; color: var(--lred) }
+.ph-term { position: relative }
+#phone.typing .ph-term .ph-hd { padding: 0 14px }
+#phone .ph-tq { min-width: 44px; height: 44px; justify-content: center }
+.ph-tn { flex: none; padding: 4px 14px; font-size: 13px; line-height: 18px; text-align: center; color: var(--yellow); background: #000 }
+.ph-tx { flex: 1; min-height: 0; padding: 4px 0 0 6px; overflow: hidden; background: #000; touch-action: none }
+.ph-tx .xterm-helper-textarea { font-size: 16px !important }   /* under 16 px Safari enlarges the whole page */
+.ph-tks { flex: none; display: flex; gap: 6px; overflow: auto hidden; overscroll-behavior: contain; scrollbar-width: none; padding: 6px 8px calc(6px + env(safe-area-inset-bottom)); background: #0a1638 }
+#phone.typing .ph-tks { padding-bottom: 6px }
+.ph-tks .ph-tk { min-width: 46px; height: 44px; padding: 0 12px }
+.ph-tc { position: absolute; inset: 0; z-index: 5; display: flex; flex-direction: column; background: #000 }
+.ph-tc pre { flex: 1; min-height: 0; margin: 0; padding: 12px; overflow: auto; font: 13px/19px ui-monospace, Menlo, monospace; white-space: pre-wrap; overflow-wrap: anywhere; -webkit-user-select: text; user-select: text }
+.ph-tcb { flex: none; display: flex; gap: 10px; padding: 8px 14px calc(8px + env(safe-area-inset-bottom)) }
+#phone .ph-tcb .k-btn { flex: 1; height: 44px }
+
+/* ---- sheets (phone-sheets.ts): white like the paper of a document; the letters, the numbers and what is frozen stay while the rest scrolls */
+.ps-tabs { flex: none; overflow: auto hidden; scrollbar-width: none } #phone .ps-tabs { height: 44px } #phone .ps-tabs .k-tab { flex: none; height: 44px }
+.ps-b { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; background: #fff }
+.ps-t { position: relative; table-layout: fixed; border-collapse: separate; border-spacing: 0; color: #111; font: 16px/20px system-ui }
+.ps-t :is(th, td) { box-sizing: border-box; height: 44px; padding: 2px 6px; overflow: hidden; background: #fff; border: 0 solid #d5d9e0; border-width: 0 1px 1px 0; white-space: pre; text-overflow: ellipsis }
+.ps-t th { position: sticky; left: 0; z-index: 2; padding: 0 2px; color: #555; background: #f1f3f7; font: 13px/16px system-ui; text-align: center }
+.ps-t thead th { top: 0; height: 28px; z-index: 4 } .ps-t thead th:first-child { z-index: 5 }
+.ps-t .fz { position: sticky; z-index: 1 } .ps-t .fz2 { position: sticky; z-index: 3 } .ps-t thead .fz2 { z-index: 5 }
+.ps-t td.on { box-shadow: inset 0 0 0 2px #1a56db }
+.ps-bar { align-items: center } .ps-bar .ps-at { flex: none; min-width: 34px; text-align: center } #phone .ps-bar .ph-in { flex: 1; min-width: 0; min-height: 44px; height: 44px; font-size: 16px }
+/* data (phone-data.ts): the sheet's table to look at, and the chart */
+.pd-see { flex: none; display: flex; justify-content: center; padding: 6px 12px } #phone .pd-see .k-seg { height: 44px } #phone .pd-see .k-seg > button { min-width: 96px; line-height: 40px }
+.ph-data .dc { flex: 1; min-height: 0; height: auto }
+/* boards (phone-board.ts): one picture under the fingers */
+.pb-b { flex: 1; min-height: 0; position: relative; overflow: hidden; background: #fff; touch-action: none; user-select: none; -webkit-user-select: none } .pb-i { position: absolute; left: 0; top: 0; max-width: none; transform-origin: 0 0; pointer-events: none } .pb-fit { position: absolute; right: 12px; bottom: calc(12px + env(safe-area-inset-bottom)) }
+
+/* ---- Agents */
+.ph-sqs { flex: none; display: flex; gap: 4px }
+.ph-sqs i { width: 10px; height: 10px }
+.ph-test { padding: 11px 13px }
+#phone .ph-test h3 { display: flex; gap: 12px; margin: 0 0 7px; font: 600 16px/22px system-ui }
+.ph-test h3 span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+#phone .ph-test h3 small { flex: none; font: 13px/22px system-ui; color: #B8C9E0 }
+#phone .ph-test p { margin: 7px 0 0; font-size: 13px; line-height: 18px; color: #B8C9E0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+.ph-test > * + * { border-top: 0 }
+#phone .ph-test > .k-bar + h3 { margin-top: 12px }
+/* pictures (phone-pics.ts): the chosen one large on glass, the others in a row under the thumb */
+.pp { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 10px; padding: 0 14px calc(12px + env(safe-area-inset-bottom)) }
+.pp-big { position: relative; flex: 1; min-height: 0; overflow: hidden; border-radius: 14px; background: rgba(14, 26, 66, .84); box-shadow: inset 1px 1px 0 rgba(255, 255, 255, .22), inset -1px -1px 0 rgba(0, 0, 0, .35); touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none } .pp-big:focus { outline: 0 }
+.pp-big > img { position: absolute; left: 0; top: 0; max-width: none } .pp-gone { position: absolute; inset: 0; display: grid; place-items: center; color: #B8C9E0 }
+.pp-strip { flex: none; display: flex; gap: 8px; overflow: auto hidden; overscroll-behavior: contain; scrollbar-width: none }
+.pp-s { flex: none; display: flex; flex-direction: column; gap: 5px; width: 104px; padding: 6px; color: #B8C9E0; background: rgba(14, 26, 66, .84); border: 0; border-radius: 14px; box-shadow: inset 1px 1px 0 rgba(255, 255, 255, .22), inset -1px -1px 0 rgba(0, 0, 0, .35); font: 13px/17px system-ui } .pp-s[aria-selected="true"] { color: #fff; box-shadow: inset 0 0 0 2px var(--yellow) }
+.pp-t { display: grid; place-items: center; height: 62px; overflow: hidden; border-radius: 9px } .pp-t img { max-width: 100%; max-height: 62px; object-fit: contain } .pp-s .nm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: center }
+
+/* ---- Projects, and what a project opens */
+#phone .ph-mq { display: flex; align-items: center; gap: 9px; margin: 16px 6px 7px; font: 500 16px/18px var(--k-ui); text-shadow: 0 1px 3px rgba(0, 0, 0, .8) }
+.ph-mq .dot { width: 9px; height: 9px; background: #55FF55 }
+.ph-mq .dot.off { background: #777 }
+#phone .ph-mq small { font: 13px/18px system-ui; color: #B8C9E0 }
+.ph-row.away, .ph-card.away { opacity: .55 }
+.ph-set .ph-pj .k-btn { flex: none; min-height: 44px; height: auto }
+#phone .ph-empty { margin: 0 6px; font-size: 14px; color: #B8C9E0 }
+.ph-pj { display: flex; align-items: center; gap: 11px; width: 100%; min-height: 58px; padding: 12px 13px; color: inherit; background: none; border: 0; font: inherit; text-align: left }
+.ph-pj b { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600 }
+.ph-pj small { flex: none; max-width: 50%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; color: #B8C9E0 }
+.ph-pj .pen { flex: none; width: 0; height: 0; border-left: 15px solid var(--pc); border-top: 8px solid transparent; border-bottom: 8px solid transparent }
+.ph-body > .ph-card + .ph-card, .ph-set { margin-top: 14px }
+.ph-set .k-sw { pointer-events: none }
+.ph-set .cerr { padding: 0 13px 12px; font-size: 14px; color: var(--lred) }
+
+/* ---- a new chat, and the other forms */
+.ph-form { display: flex; flex-direction: column; gap: 14px }
+.ph-form:has(+ .ph-new) { flex: none }
+.ph-form label { display: flex; flex-direction: column; gap: 6px; font: 500 15px/18px var(--k-ui); color: #B8C9E0 }
+#phone .ph-in { height: auto; min-height: 48px; padding: 10px 12px }
+.ph-form .cerr { font-size: 14px; color: var(--lred); overflow-wrap: anywhere }
+
+/* the card of one that needs the owner: the desk's own (askCard) */
+.ph-who { display: block; padding: 0 13px 4px; font-size: 13px; color: #B8C9E0 }
+#phone .ph-need .acard { padding: 0 13px 13px; background: none; border: 0; -webkit-backdrop-filter: none; backdrop-filter: none }
+#phone .ph-need .acard > .ahd { display: none }
+#phone .ph-need .acard .q { font-size: 15px; line-height: 21px }
+#phone .ph-need .acard .q p { margin: 0 }
+#phone .ph-need .acard :is(.cmd, .where) { max-height: 30vh; overflow: auto; font: 13px/19px ui-monospace, 'SF Mono', Menlo, monospace; white-space: pre-wrap; overflow-wrap: anywhere }
+#phone .ph-need .acard .row { position: static; display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 0; background: none }
+#phone .ph-need .acard .row:has(.ans) { display: none }   /* words of the owner's own are written in the chat */
+#phone .ph-need .acard .k-btn { flex: 1; height: auto; min-height: 44px; white-space: normal }
+#phone .ph-need .acard[data-ask^="gate-"] .k-btn { white-space: nowrap; flex-basis: max-content }
+#phone .ph-need .acard .qopt { min-height: 44px; border-radius: 0 }
+#phone .ph-need .acard .qopt .note { font-size: 13px }
+.ph-open { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 44px; padding: 0 13px 13px; color: inherit; background: none; border: 0; font: 15px/21px system-ui; text-align: left }
+.ph-open span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+.ph-open b { min-height: 44px; padding: 0 18px }
+.ph-need > .cerr { padding: 0 13px 10px; font-size: 14px; color: var(--lred); overflow-wrap: anywhere }
+
+.ph-need > .wrote { padding: 0 13px 13px; font-size: 14px; color: #B8C9E0; overflow-wrap: anywhere }
+.ph-quiet { display: flex; align-items: center; gap: 8px; padding: 0 0 0 13px; font: 15px/21px system-ui }
+.ph-quiet .answered { flex: 1; min-width: 0; padding: 12px 0 }
+.ph-quiet .link { font: inherit }
+.ph-quiet .k-x { width: 44px; height: 44px }
+.ph-pj.off { color: #B8C9E0 }
+
+/* ---- the lists of chats */
+#phone .ph-gh { margin: 14px 6px 7px; font: 500 15px/18px var(--k-ui); letter-spacing: .04em; color: #B8C9E0; text-shadow: 0 1px 3px rgba(0, 0, 0, .8) }
+#phone .ph-gh.needs { color: #FF8A8A }
+#phone .ph-gh.done { color: #8BFF8B }
+.ph-more[aria-expanded=true]::after { margin-top: 4px; transform: rotate(225deg) }
+.ph-card.done { background: rgba(14, 62, 42, .86) }
+.ph-row .w { flex: none; font-size: 13px; color: #B8C9E0 }

@@ -1,0 +1,14 @@
+// The site: static files and no script, so nothing here is counted or can cost money, on the paid plan too.
+// https://developers.cloudflare.com/workers/static-assets/billing-and-limitations/: "Requests to static assets are free and unlimited", "no additional cost for storing Assets".
+// It goes to the account that has the zone. The model behind it is another Worker in another account: model.jsonc.
+// How: deploy the model first, then
+//   SITE_KEY=<Turnstile's public key> MODEL_URL=https://the-bakery-model.<name>.workers.dev node portal/build.ts && wrangler deploy -c portal/site.jsonc --domain <the site's host name>
+// Read 2026-12-27, there too: /workers/configuration/routing/custom-domains/ (it makes the DNS record and the certificate itself), /workers/static-assets/headers/. --domain: /workers/wrangler/commands/workers/#deploy, read 2027-01-01.
+// Look first that the zone has no record for this name: with no terminal wrangler replaces one, and a domain of another Worker, without asking (publishCustomDomains in wrangler 4.177.0).
+{
+  "name": "the-bakery",
+  "compatibility_date": "2026-12-26",
+  "workers_dev": false,
+  "preview_urls": false,
+  "assets": { "directory": "./dist/", "not_found_handling": "404-page" }
+}

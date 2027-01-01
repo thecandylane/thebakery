@@ -1,0 +1,6 @@
+{
+  "id": "try.files", "version": "1.0.0", "title": "Try files", "publisher": "try", "bakery": ">=1.0.0", "platforms": ["darwin", "linux", "win32"],
+  "windows": [{ "id": "main", "page": "index.html", "w": 380, "h": 220 }],
+  "rights": { "files": [{ "name": "box", "label": "A test folder", "pick": "folder", "write": true }, { "name": "one", "label": "A test file", "pick": "file" }] },
+  "server": { "run": "server.mjs", "calls": ["read", "look"] }
+}

@@ -1,0 +1,82 @@
+<style>
+  /* The water fills the window. It is one big button: a press turns the fish around. */
+  html { color-scheme: dark; background: #0A1234 }
+  #water { width: 100%; height: 100%; display: grid; place-items: center; overflow: hidden; background: none; border: 0; cursor: pointer }
+  #water.turned { scale: -1 1 }
+  #water:focus-visible { outline-offset: -2px; box-shadow: none }
+
+  /* Where the fish is in each state. This is also what you see when the desk is still. */
+  #fish { width: 40vmin }
+  .asleep #fish { translate: 0 25vh }
+  .waiting #fish { width: 70vmin }
+  .done #fish { translate: 0 -20vh }
+
+  /* How it moves in each state. The desk switches this off when it is still. */
+  .asleep #fish { animation: breathe 4s ease-in-out infinite }
+  .working #fish { animation: swim 9s ease-in-out infinite }
+  .waiting #fish { animation: breathe 2s ease-in-out infinite }
+  .done #fish { animation: jump 1s ease-out }
+  @keyframes breathe { 50% { scale: 1.05 } }
+  @keyframes swim { 0%, 100% { translate: -30vw; scale: 1 1 } 47% { translate: 30vw; scale: 1 1 } 50% { translate: 30vw; scale: -1 1 } 97% { translate: -30vw; scale: -1 1 } }
+  @keyframes jump { 0% { translate: 0 25vh } 50% { translate: 0 -30vh } }
+
+  /* One colour for each letter of the drawings below. Asleep, the eye closes. */
+  .o { fill: var(--brown) } .y { fill: var(--yellow) } .w, .e { fill: var(--white) } .k { fill: var(--black) }
+  .asleep .w { fill: var(--yellow) } .asleep .e { fill: var(--black) }
+</style>
+<button id="water"><svg id="fish" shape-rendering="crispEdges"></svg></button>
+<script>
+  // All the words of this app: what a screen reader says for each state.
+  const WORDS = { asleep: 'Asleep', working: 'Working', waiting: 'Waiting for you', done: 'Done' };
+
+  // The fish from the side and from the front. Each letter is one square, a dot is water.
+  const SIDE = [
+    '......ooooo.....',
+    'oo..ooyyyyyoo...',
+    'oyooyyyyyyywwo..',
+    'oyyyyyyyyyyekyo.',
+    'oyyyyyyyyyyyyyyo',
+    'oyooyyyyyyyyyyo.',
+    'oo..ooyyyyyoo...',
+    '......ooooo.....'];
+  const FRONT = [
+    '....oooooo....',
+    '..ooyyyyyyoo..',
+    '.oyyyyyyyyyyo.',
+    'oyywwyyyywwyyo',
+    'oyywkyyyykwyyo',
+    'oyyyyyyyyyyyyo',
+    '.oyyyykkyyyyo.',
+    '..ooyyyyyyoo..',
+    '....oooooo....'];
+
+  const water = document.getElementById('water'), fish = document.getElementById('fish');
+  water.onclick = () => water.classList.toggle('turned');
+
+  // Shows one state: its word, its place and movement, and its drawing.
+  function show(state) {
+    water.ariaLabel = WORDS[state];
+    water.classList.remove(...Object.keys(WORDS));
+    water.classList.add(state);
+    const drawing = state === 'waiting' ? FRONT : SIDE;
+    fish.setAttribute('viewBox', `0 0 ${drawing[0].length} ${drawing.length}`);
+    fish.innerHTML = drawing.map((row, y) => [...row].map((letter, x) => `<rect class="${letter}" x="${x}" y="${y}" width="1" height="1" fill="none"/>`).join('')).join('');
+  }
+
+  // Asks the desk for your agents every five seconds. Without the right it gets none, and the fish sleeps.
+  let shown = '', workedBefore = [];
+  async function look() {
+    const agents = await bakery.read('agents').catch(() => []);
+    const waits = agents.some((agent) => agent.state === 'waits');
+    const stopped = agents.some((agent) => agent.state === 'idle' && workedBefore.includes(agent.id));
+    const working = agents.filter((agent) => agent.state === 'works').map((agent) => agent.id);
+
+    // The first one that is true wins.
+    const state = waits ? 'waiting' : stopped ? 'done' : working.length ? 'working' : 'asleep';
+    if (state !== shown) show(state);
+    shown = state;
+    workedBefore = working;
+    setTimeout(look, 5000);
+  }
+  look();
+</script>

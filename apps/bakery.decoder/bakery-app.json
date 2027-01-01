@@ -1,0 +1,10 @@
+{
+  "id": "bakery.decoder",
+  "version": "1.0.0",
+  "title": "Decoder",
+  "publisher": "bakery",
+  "bakery": ">=1.0.0",
+  "platforms": ["darwin", "linux", "win32"],
+  "windows": [{ "id": "main", "page": "index.html", "icon": "keys", "color": "green", "w": 620, "h": 660 }],
+  "rights": { "storage": true }
+}

@@ -1,0 +1,18 @@
+{
+  "name": "Calm desk",
+  "about": "A clock, a notepad and a quiet sea",
+  "bakery": ">=1.0.0",
+  "apps": ["bakery.clock","bakery.creature","bakery.focus","bakery.solitaire"],
+  "windows": [
+    {"id": "notepad", "x": 12, "y": 14, "w": 48, "h": 58},
+    {"id": "bakery.clock:tile", "x": 77, "y": 3},
+    {"id": "bakery.focus:tile", "x": 77, "y": 36},
+    {"id": "bakery.creature:main", "x": 65, "y": 66}
+  ],
+  "look": {"sea":"quiet lagoon","time":"dusk","win":"glass","calm":true,"fish":true,"pins":["baker","notepad","bakery.solitaire:main","mods"]},
+  "baker": "away",
+  "prompts": [
+    {"title": "One thing", "text": "Help me choose the one thing to do today. Ask me what is on my mind first."},
+    {"title": "Look back", "text": "Ask me three short questions about my day, one at a time. Then sum it up in two lines."}
+  ]
+}

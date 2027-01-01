@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- Restarts the desk's server on a Mac from a chat, after a release that changed it. It runs outside the chat, so the restart does not end with it:
+     launchctl bootstrap gui/$(id -u) <that copy>, wait for "restart 0" in /tmp/desk-restart.log, launchctl bootout gui/$(id -u)/dev.bakery.desk-restart
+     CHECKOUT is replaced by the folder of this repository that the desk runs from, in a copy of this file.
+     Interactive: without it macOS holds the new server back as background work, below a job with nice 10, and it stands still for seconds on a busy Mac. -->
+<plist version="1.0">
+<dict>
+  <key>Label</key><string>dev.bakery.desk-restart</string>
+  <key>ProgramArguments</key>
+  <array><string>/bin/zsh</string><string>-ilc</string><string>cd CHECKOUT; { OLD=$(lsof -nP -iTCP:47911 -sTCP:LISTEN -t) node desk/control.ts restart; echo "restart $?"; } &gt; /tmp/desk-restart.log 2&gt;&amp;1</string></array>
+  <key>RunAtLoad</key><true/>
+  <key>AbandonProcessGroup</key><true/>
+  <key>ProcessType</key><string>Interactive</string>
+</dict>
+</plist>
